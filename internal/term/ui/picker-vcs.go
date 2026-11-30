@@ -314,8 +314,18 @@ func rowPaths(item *PickerItem) []string {
 
 func changedFileSections() []*PickerItem {
 	return []*PickerItem{
-		{Display: i18n.Text(statusPickerStagedKey), Group: changedFileStaged, Section: true},
-		{Display: i18n.Text(statusPickerUnstagedKey), Group: changedFileUnstaged, Section: true},
+		{
+			Display:     i18n.Text(statusPickerStagedKey),
+			Group:       changedFileStaged,
+			Section:     true,
+			Collapsible: true,
+		},
+		{
+			Display:     i18n.Text(statusPickerUnstagedKey),
+			Group:       changedFileUnstaged,
+			Section:     true,
+			Collapsible: true,
+		},
 	}
 }
 

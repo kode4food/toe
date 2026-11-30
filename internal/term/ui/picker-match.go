@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -81,6 +82,11 @@ func (p *Picker) narrowMatches() {
 	if !ok {
 		return
 	}
+	// rows folded under a collapsed section are not in the list, yet a query shows them again
+	if p.list.hidden > 0 {
+		p.rebuildMatches()
+		return
+	}
 	match := p.prepareMatcher(src)
 	out := p.list.matched[:0]
 	for _, prev := range p.list.matched {
@@ -98,22 +104,65 @@ func (p *Picker) narrowMatches() {
 
 func (p *Picker) insertSections() {
 	p.list.matchedSections = 0
+	p.list.hidden = 0
 	if len(p.list.sections) == 0 {
 		return
 	}
+	clear(p.list.groupCounts)
 	out := make([]pickerMatch, 0, len(p.list.matched)+len(p.list.sections))
 	group := 0
+	var label *PickerItem
 	for i, m := range p.list.matched {
 		if i == 0 || m.item.Group != group {
-			if label := p.sectionFor(m.item.Group); label != nil {
+			if label = p.sectionFor(m.item.Group); label != nil {
 				out = append(out, pickerMatch{item: label})
 				p.list.matchedSections++
 			}
 		}
 		group = m.item.Group
+		if label == nil || !label.Collapsible {
+			out = append(out, m)
+			continue
+		}
+		p.countInGroup(group)
+		if p.isFolded(label) {
+			p.list.hidden++
+			continue
+		}
 		out = append(out, m)
 	}
 	p.list.matched = out
+	p.labelSections()
+}
+
+// labels carry the fold state and row count, so they are built with the rows rather than per frame
+func (p *Picker) labelSections() {
+	for _, section := range p.list.sections {
+		if !section.Collapsible {
+			continue
+		}
+		if p.list.sectionLabels == nil {
+			p.list.sectionLabels = map[int]string{}
+		}
+		glyph := p.foldGlyph(section)
+		p.list.sectionLabels[section.Group] = fmt.Sprintf(
+			"%s %s (%d)", glyph, section.Display, p.list.groupCounts[section.Group],
+		)
+	}
+}
+
+func (p *Picker) foldGlyph(section *PickerItem) string {
+	nerd := p.editor.Options().NerdFonts
+	switch folded := p.isFolded(section); {
+	case folded && nerd:
+		return pickerCollapsedIcon
+	case folded:
+		return pickerCollapsedGlyph
+	case nerd:
+		return pickerExpandedIcon
+	default:
+		return pickerExpandedGlyph
+	}
 }
 
 func (p *Picker) sectionFor(group int) *PickerItem {
@@ -123,6 +172,72 @@ func (p *Picker) sectionFor(group int) *PickerItem {
 		}
 	}
 	return nil
+}
+
+func (p *Picker) countInGroup(group int) {
+	if p.list.groupCounts == nil {
+		p.list.groupCounts = map[int]int{}
+	}
+	p.list.groupCounts[group]++
+}
+
+func (p *Picker) isFolded(section *PickerItem) bool {
+	return section.Collapsible && p.list.query == "" && p.list.collapsed[section.Group]
+}
+
+func (p *Picker) cursorSection() *PickerItem {
+	if p.list.cursor < 0 || p.list.cursor >= len(p.list.matched) {
+		return nil
+	}
+	if item := p.list.matched[p.list.cursor].item; item.Section && item.Collapsible {
+		return item
+	}
+	return nil
+}
+
+func (p *Picker) toggleSection() {
+	if section := p.cursorSection(); section != nil {
+		p.foldSection(section, !p.isFolded(section))
+	}
+}
+
+func (p *Picker) collapseSection() {
+	section := p.cursorSection()
+	if section == nil && p.list.cursor < len(p.list.matched) {
+		section = p.sectionFor(p.list.matched[p.list.cursor].item.Group)
+	}
+	if section != nil && section.Collapsible {
+		p.foldSection(section, true)
+	}
+}
+
+func (p *Picker) expandSection() {
+	if section := p.cursorSection(); section != nil {
+		p.foldSection(section, false)
+	}
+}
+
+func (p *Picker) foldSection(section *PickerItem, folded bool) {
+	if p.list.query != "" {
+		return
+	}
+	if p.list.collapsed == nil {
+		p.list.collapsed = map[int]bool{}
+	}
+	p.list.collapsed[section.Group] = folded
+	p.rebuildMatches()
+	p.selectSection(section.Group)
+	p.clampScroll()
+}
+
+func (p *Picker) selectSection(group int) bool {
+	for i, m := range p.list.matched {
+		if m.item.Section && m.item.Group == group {
+			p.list.cursor = i
+			return true
+		}
+	}
+	return false
 }
 
 func (p *Picker) scoreItem(match PickerMatcher, item *PickerItem, index int) (pickerMatch, bool) {
@@ -218,7 +333,7 @@ func (p *PickerItem) labelIndices(col int, indices []int) []int {
 }
 
 func (p *Picker) matchedCount() int {
-	return len(p.list.matched) - p.list.matchedSections
+	return len(p.list.matched) - p.list.matchedSections + p.list.hidden
 }
 
 func (p *Picker) selection() *PickerItem {
@@ -255,33 +370,53 @@ func (p *Picker) moveBy(n int) {
 	p.load.wantSet = false
 }
 
+func (p *Picker) moveToEdge(step int) {
+	from := -1
+	if step < 0 {
+		from = len(p.list.matched)
+	}
+	if next := p.nextSelectable(nextSelectableArgs{
+		from: from,
+		step: step,
+	}); next != from {
+		p.list.cursor = next
+	}
+}
+
+func (p *Picker) selectableAt(i int) bool {
+	item := p.list.matched[i].item
+	return !item.Section || item.Collapsible
+}
+
 func (p *Picker) ensureSelectable() {
 	if p.selection() != nil || len(p.list.matched) == 0 {
 		return
 	}
-	next := p.nextSelectable(nextSelectableArgs{
-		from: p.list.cursor,
-		step: 1,
-	})
-	if next != p.list.cursor {
-		p.list.cursor = next
-		return
+	from := p.list.cursor
+	for _, args := range [...]nextSelectableArgs{
+		{from: from, step: 1, itemsOnly: true},
+		{from: from, step: -1, itemsOnly: true},
+		{from: from, step: 1},
+		{from: from, step: -1},
+	} {
+		if next := p.nextSelectable(args); next != from {
+			p.list.cursor = next
+			return
+		}
 	}
-	p.list.cursor = p.nextSelectable(nextSelectableArgs{
-		from: p.list.cursor,
-		step: -1,
-	})
 }
 
 type nextSelectableArgs struct {
-	from int
-	step int
+	from      int
+	step      int
+	itemsOnly bool
 }
 
 func (p *Picker) nextSelectable(args nextSelectableArgs) int {
 	step := args.step
 	for i := args.from + step; i >= 0 && i < len(p.list.matched); i += step {
-		if !p.list.matched[i].item.Section {
+		if item := p.list.matched[i].item; !item.Section ||
+			(!args.itemsOnly && item.Collapsible) {
 			return i
 		}
 	}

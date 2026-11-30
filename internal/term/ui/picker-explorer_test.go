@@ -28,6 +28,16 @@ func TestFileExplorer(t *testing.T) {
 		assert.Contains(t, out, "\U000f024b ../")
 	})
 
+	t.Run("home skips the directory header", func(t *testing.T) {
+		dir := t.TempDir()
+		assert.NoError(t, os.WriteFile(filepath.Join(dir, "alpha.txt"), []byte("x"), 0o644))
+		m := sendSpecial(explorerModel(t, dir), tea.KeyEnd)
+		assert.Contains(t, selectedPickerLine(m), "alpha.txt")
+
+		m = sendSpecial(m, tea.KeyHome)
+		assert.Contains(t, selectedPickerLine(m), "../")
+	})
+
 	t.Run("heads list with directory", func(t *testing.T) {
 		dir := t.TempDir()
 		assert.NoError(t, os.WriteFile(filepath.Join(dir, "alpha.txt"), []byte("x"), 0o644))
@@ -389,14 +399,17 @@ func explorerHeads(t *testing.T, m ui.Model, dir string) bool {
 
 func explorerHeader(t *testing.T, m ui.Model) string {
 	t.Helper()
-	lines := strings.Split(stripANSI(viewContent(m)), "\n")
-	parent := slices.IndexFunc(lines, func(l string) bool {
-		return strings.Contains(l, "> \U000f024b ../")
-	})
+	content := viewContent(m)
+	selected := selectedPickerRow(content)
+	if !strings.Contains(stripANSI(selected), "\U000f024b ../") {
+		return ""
+	}
+	lines := strings.Split(content, "\n")
+	parent := slices.Index(lines, selected)
 	if parent < 1 {
 		return ""
 	}
-	cells := strings.Split(lines[parent-1], "│")
+	cells := strings.Split(stripANSI(lines[parent-1]), "│")
 	if len(cells) < 2 {
 		return ""
 	}

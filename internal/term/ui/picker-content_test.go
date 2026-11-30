@@ -50,7 +50,7 @@ func TestPickerRender(t *testing.T) {
 		assert.Contains(t, out, "┬")
 		assert.Contains(t, out, "┤")
 		assert.NotContains(t, out, "┼")
-		assert.Contains(t, out, " > \U000f07d3 main.go")
+		assert.Contains(t, selectedPickerLine(m), "\U000f07d3 main.go")
 		row := rawLineContaining(t, content, "main.go")
 		assert.Contains(t, row, "\x1b[38;2;116;199;236m")
 		assert.NotContains(t, out, "►")
@@ -76,7 +76,7 @@ func TestPickerRender(t *testing.T) {
 		m = sendKey(m, 'p')
 		out := stripANSI(viewContent(m))
 
-		assert.Contains(t, out, " > main.go")
+		assert.Contains(t, selectedPickerLine(m), "main.go")
 		assert.NotContains(t, out, "\U000f07d3")
 	})
 
@@ -230,7 +230,7 @@ func TestPickerRender(t *testing.T) {
 
 		assert.Contains(t, out, "┬")
 		assert.Contains(t, out, "┤")
-		assert.Contains(t, out, " > plain")
+		assert.Contains(t, selectedPickerLine(m), "plain")
 	})
 
 	t.Run("plain source small single pane", func(t *testing.T) {
@@ -249,7 +249,7 @@ func TestPickerRender(t *testing.T) {
 		m = sendKey(m, 'p')
 		out := stripANSI(viewContent(m))
 
-		assert.Contains(t, out, " > plain")
+		assert.Contains(t, selectedPickerLine(m), "plain")
 		assert.NotContains(t, out, "┬")
 	})
 
@@ -265,7 +265,7 @@ func TestPickerRender(t *testing.T) {
 			[]command.KeyEvent{char('p')},
 		)
 
-		m = resize(m, 30, 12)
+		m = resize(m, 28, 12)
 		m = sendKey(m, 'p')
 		for _, ch := range "abcdefghijklmnopqrstuvwxyz" {
 			m = sendKey(m, ch)
@@ -273,7 +273,7 @@ func TestPickerRender(t *testing.T) {
 		out := stripANSI(viewContent(m))
 
 		assert.Contains(t, out, "uvwxyz")
-		assert.Contains(t, out, " > go")
+		assert.Contains(t, selectedPickerLine(m), "go")
 		assert.Contains(t, out, "kind path description")
 		assert.Contains(t, out, "inte")
 		assert.Contains(t, out, "non")
@@ -291,7 +291,7 @@ func TestPickerRender(t *testing.T) {
 			[]command.KeyEvent{char('p')},
 		)
 
-		m = resize(m, 30, 12)
+		m = resize(m, 28, 12)
 		m = sendKey(m, 'p')
 		narrow := stripANSI(viewContent(m))
 

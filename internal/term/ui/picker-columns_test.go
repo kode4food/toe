@@ -25,7 +25,7 @@ func TestPickerColumnSpacing(t *testing.T) {
 			cols := make([]string, hidden+1)
 			cols[hidden] = strings.Repeat("x", 100)
 			m := sizingPickerModel(t, []*ui.PickerItem{{Display: cols[hidden], Columns: cols}})
-			row := stripANSI(rawLineContaining(t, viewContent(m), " > "))
+			row := stripANSI(selectedPickerRow(viewContent(m)))
 			// The name fills the row up to its single trailing margin.
 			assert.Contains(t, row, strings.Repeat("x", 39)+" │")
 		})

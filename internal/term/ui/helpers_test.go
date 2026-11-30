@@ -25,6 +25,9 @@ type feedPickerSource struct {
 	paths []string
 }
 
+// selectedRowBg is the default theme's ui.menu.selected background (surface1)
+const selectedRowBg = "48;2;69;71;90"
+
 func viewContent(m ui.Model) string {
 	if f, ok := m.View().Frame.(*tui.Frame); ok {
 		return f.String()
@@ -69,6 +72,29 @@ func rawLineContaining(t *testing.T, content, want string) string {
 	}
 	t.Fatalf("no row found containing %q", want)
 	return ""
+}
+
+func selectedPickerRow(content string) string {
+	for raw := range strings.SplitSeq(content, "\n") {
+		if _, rest, ok := strings.Cut(raw, "\u2502"); ok && opensOnBg(rest, selectedRowBg) {
+			return raw
+		}
+	}
+	return ""
+}
+
+func opensOnBg(s, bg string) bool {
+	for strings.HasPrefix(s, "\x1b[") {
+		sgr, rest, ok := strings.Cut(s, "m")
+		if !ok {
+			return false
+		}
+		if strings.Contains(sgr, bg) {
+			return true
+		}
+		s = rest
+	}
+	return false
 }
 
 func assertRenderedWidth(t *testing.T, out string, w int) {

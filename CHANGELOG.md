@@ -2,6 +2,12 @@
 
 Notable changes to toe.
 
+## 0.4.21
+
+### Interface
+
+- Picker groups, such as Staged Changes, collapse and expand with `←` / `→`, `Return`, or a click
+
 ## 0.4.20
 
 ### Editing

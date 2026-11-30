@@ -20,8 +20,14 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 	case k.Code.Special == command.Escape ||
 		(k.Code.Char == 'c' && k.Mods == command.ModCtrl):
 		return dismiss()
+	case k.Code.Special == command.Enter && ps.cursorSection() != nil:
+		ps.toggleSection()
 	case k.Code.Special == command.Enter:
 		return p.acceptItem(cx, ps, PickerAcceptReplace, dismiss)
+	case k.Code.Special == command.Left:
+		ps.collapseSection()
+	case k.Code.Special == command.Right:
+		ps.expandSection()
 	case k.Code.Char == 's' && k.Mods == command.ModCtrl:
 		return p.acceptItem(cx, ps, PickerAcceptHorizontalSplit, dismiss)
 	case k.Code.Char == 'v' && k.Mods == command.ModCtrl:
@@ -41,11 +47,9 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 		(k.Code.Char == 'u' && k.Mods == command.ModCtrl):
 		ps.pageUp()
 	case k.Code.Special == command.Home:
-		ps.list.cursor = 0
+		ps.moveToEdge(1)
 	case k.Code.Special == command.End:
-		if len(ps.list.matched) > 0 {
-			ps.list.cursor = len(ps.list.matched) - 1
-		}
+		ps.moveToEdge(-1)
 	case k.Code.Special == command.Backspace ||
 		(k.Code.Char == 'h' && k.Mods == command.ModCtrl):
 		runes := []rune(ps.list.query)

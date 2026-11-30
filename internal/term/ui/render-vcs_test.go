@@ -228,6 +228,98 @@ func TestChangedFilePicker(t *testing.T) {
 		assert.Equal(t, 2, strings.Count(out, "both.txt"))
 	})
 
+	t.Run("left and right fold a section", func(t *testing.T) {
+		repo := stagedAndUnstagedRepo(t)
+		m := changedFilePicker(t, repo)
+		assert.Contains(t, selectedPickerLine(m), "fa.txt")
+
+		m = sendSpecial(m, tea.KeyLeft)
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, selectedPickerLine(m), "\ueab6 Staged Changes (1)")
+		assert.NotContains(t, out, "fa.txt")
+		assert.Contains(t, out, "2/2")
+
+		m = sendSpecial(m, tea.KeyRight)
+		assert.Contains(t, selectedPickerLine(m), "\ueab4 Staged Changes (1)")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "fa.txt")
+	})
+
+	t.Run("triangles without nerd fonts", func(t *testing.T) {
+		e := view.NewEditor(stagedAndUnstagedRepo(t))
+		e.Options().NerdFonts = false
+		s := vcs.Attach(e)
+		t.Cleanup(s.Close)
+		m := ui.New(e, command.NewKeymaps()).WithInitialPicker(ui.NewChangedFilePicker)
+		m = updateAndFeed(m, tea.WindowSizeMsg{
+			Width:  120,
+			Height: 24,
+		})
+		assert.Contains(t, stripANSI(viewContent(m)), "\u25be Staged Changes (1)")
+
+		m = sendSpecial(m, tea.KeyLeft)
+		assert.Contains(t, selectedPickerLine(m), "\u25b8 Staged Changes (1)")
+	})
+
+	t.Run("enter toggles a section", func(t *testing.T) {
+		repo := stagedAndUnstagedRepo(t)
+		m := changedFilePicker(t, repo)
+		m = sendSpecial(m, tea.KeyLeft)
+		assert.Contains(t, selectedPickerLine(m), "\ueab6 Staged Changes")
+
+		m = sendSpecial(m, tea.KeyEnter)
+		assert.Contains(t, selectedPickerLine(m), "\ueab4 Staged Changes")
+		m = sendSpecial(m, tea.KeyEnter)
+		assert.Contains(t, selectedPickerLine(m), "\ueab6 Staged Changes")
+	})
+
+	t.Run("moves onto sections", func(t *testing.T) {
+		repo := stagedAndUnstagedRepo(t)
+		m := changedFilePicker(t, repo)
+		m = sendSpecial(m, tea.KeyUp)
+		assert.Contains(t, selectedPickerLine(m), "\ueab4 Staged Changes")
+
+		m = sendSpecial(m, tea.KeyDown)
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "\ueab4 Changes")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "fb.txt")
+	})
+
+	t.Run("query shows folded rows", func(t *testing.T) {
+		repo := stagedAndUnstagedRepo(t)
+		m := changedFilePicker(t, repo)
+		m = sendSpecial(m, tea.KeyLeft)
+		m = sendKey(m, 'f')
+		m = sendKey(m, 'a')
+		assert.Contains(t, selectedPickerLine(m), "fa.txt")
+
+		m = sendSpecial(m, tea.KeyBackspace)
+		m = sendSpecial(m, tea.KeyBackspace)
+		assert.NotContains(t, stripANSI(viewContent(m)), "\ueab4 Staged Changes")
+	})
+
+	t.Run("fold survives reopening", func(t *testing.T) {
+		repo := stagedAndUnstagedRepo(t)
+		e := view.NewEditor(repo)
+		s := vcs.Attach(e)
+		t.Cleanup(s.Close)
+		km := command.NewKeymaps()
+		m := ui.New(e, km)
+		t.Cleanup(m.Close)
+		bindNormalTestAction(
+			km, "changed_file_picker", m.PickerAction(ui.NewChangedFilePicker),
+			[]command.KeyEvent{char('g')},
+		)
+		m = resize(m, 120, 24)
+		m = sendKeyAndFeed(m, 'g')
+		m = sendSpecial(m, tea.KeyLeft)
+		m = sendSpecial(m, tea.KeyEscape)
+
+		m = sendKeyAndFeed(m, 'g')
+		assert.Contains(t, stripANSI(viewContent(m)), "\ueab6 Staged Changes (1)")
+	})
+
 	t.Run("section hides when its group empties", func(t *testing.T) {
 		repo := testutil.GitRepo(t)
 		testutil.WriteFile(t, filepath.Join(repo, "solo.txt"), []byte("new\n"))
@@ -581,7 +673,7 @@ func TestChangedFilePicker(t *testing.T) {
 		assert.Contains(t, out, "+ two")
 		assert.NotContains(t, out, "+ three")
 
-		m = sendSpecial(m, tea.KeyDown)
+		m = sendSpecial(sendSpecial(m, tea.KeyDown), tea.KeyDown)
 
 		out = stripANSI(viewContent(m))
 		assert.Contains(t, out, "- two")
@@ -613,18 +705,18 @@ func TestChangedFilePicker(t *testing.T) {
 		}
 
 		m := changedFilePicker(t, repo)
-		assert.Contains(t, stripANSI(viewContent(m)), "> \uf459 a.txt")
+		assert.Contains(t, selectedPickerLine(m), "\uf459 a.txt")
 
 		m = sendCtrl(m, 'a')
-		assert.Contains(t, stripANSI(viewContent(m)), "> \uf459 b.txt")
+		assert.Contains(t, selectedPickerLine(m), "\uf459 b.txt")
 
 		m = sendCtrl(m, 'a')
-		assert.Contains(t, stripANSI(viewContent(m)), "> \uf459 c.txt")
+		assert.Contains(t, selectedPickerLine(m), "\uf459 c.txt")
 
 		m = sendCtrl(m, 'a')
 		out := stripANSI(viewContent(m))
 		assert.Equal(t, -1, sectionRow(out, "Changes"))
-		assert.Contains(t, out, "> \uf459 c.txt")
+		assert.Contains(t, selectedPickerLine(m), "\uf459 c.txt")
 	})
 
 	t.Run("staging the last visible row", func(t *testing.T) {
@@ -655,14 +747,14 @@ func TestChangedFilePicker(t *testing.T) {
 		}
 
 		m := changedFilePicker(t, repo)
-		assert.Contains(t, stripANSI(viewContent(m)), "> \uf459 a.txt")
+		assert.Contains(t, selectedPickerLine(m), "\uf459 a.txt")
 
 		testutil.RunGit(t, repo, "add", "a.txt")
 		m = drainFileWatch(t, m)
 
 		out := stripANSI(viewContent(m))
 		assert.GreaterOrEqual(t, sectionRow(out, "Staged Changes"), 0)
-		assert.Contains(t, out, "> \uf459 a.txt")
+		assert.Contains(t, selectedPickerLine(m), "\uf459 a.txt")
 	})
 
 	t.Run("staging re-anchors the row", func(t *testing.T) {
@@ -722,7 +814,7 @@ func TestChangedFilePicker(t *testing.T) {
 		testutil.WriteFile(t, filepath.Join(repo, "a.txt"), []byte(strings.Join(changed, "")))
 
 		m := changedFilePicker(t, repo)
-		m = sendSpecialAndFeed(m, tea.KeyDown)
+		m = sendSpecialAndFeed(sendSpecial(m, tea.KeyDown), tea.KeyDown)
 		assert.Contains(t, stripANSI(viewContent(m)), "+ CHANGED-AGAIN")
 		for range 40 {
 			m = updateAndFeed(m, tea.MouseWheelMsg{
@@ -736,7 +828,7 @@ func TestChangedFilePicker(t *testing.T) {
 		m = sendCtrl(m, 'a')
 
 		out := stripANSI(viewContent(m))
-		assert.Contains(t, out, ">  b.txt")
+		assert.Contains(t, selectedPickerLine(m), " b.txt")
 		assert.Contains(t, out, "+ CHANGED-DEEP")
 	})
 
@@ -918,6 +1010,15 @@ func popupRow(m ui.Model, text string) string {
 	return ""
 }
 
+func stagedAndUnstagedRepo(t *testing.T) string {
+	t.Helper()
+	repo := testutil.GitRepo(t)
+	testutil.WriteFile(t, filepath.Join(repo, "fa.txt"), []byte("staged\n"))
+	testutil.RunGit(t, repo, "add", "fa.txt")
+	testutil.WriteFile(t, filepath.Join(repo, "fb.txt"), []byte("untracked\n"))
+	return repo
+}
+
 func changedFilePicker(t *testing.T, repo string) ui.Model {
 	t.Helper()
 	e := view.NewEditor(repo)
@@ -1002,6 +1103,10 @@ func repoEditorNoWait(
 func sectionRow(out string, label sectionLabel) int {
 	for i, line := range strings.Split(out, "\n") {
 		body := strings.Trim(line, " \u2502")
+		body = strings.TrimLeft(body, "\u25be\u25b8\ueab4\ueab6 ")
+		if pfx, _, ok := strings.Cut(body, " ("); ok {
+			body = pfx
+		}
 		if strings.TrimSpace(body) == string(label) {
 			return i
 		}

@@ -134,7 +134,7 @@ func TestDiagnosticPicker(t *testing.T) {
 		doc.ReplaceDiagnostics("test", []view.Diagnostic{
 			{
 				Severity: view.DiagnosticSeverityError,
-				Message:  "expected type\r\n   found other\n   in this call",
+				Message:  "expected type\r\n   found other\n   in call",
 				Source:   "test",
 				Provider: "test",
 			},
@@ -144,7 +144,7 @@ func TestDiagnosticPicker(t *testing.T) {
 		out := stripANSI(viewContent(m))
 
 		rows := map[int]bool{}
-		for _, want := range []string{"expected type", "found other", "in this call"} {
+		for _, want := range []string{"expected type", "found other", "in call"} {
 			row := rowContaining(out, want)
 			assert.GreaterOrEqual(t, row, 0, want)
 			rows[row] = true

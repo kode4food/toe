@@ -470,6 +470,14 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 | `Ctrl+v` | Open in vertical split |
 | `Escape` / `Ctrl+c` | Close picker |
 
+Pickers that group their rows, such as the changed-file and diagnostics pickers, can collapse a group to its heading. A collapsed heading shows how many rows it holds, and the picker remembers which groups are collapsed until the session ends. Typing a filter shows every match, collapsed or not.
+
+| Key | Action |
+|-----|--------|
+| `←` | Collapse the group of the selected row |
+| `→` | Expand the selected heading |
+| `Return` / click | Collapse or expand the selected heading |
+
 The changed-file picker adds:
 
 | Key | Action |

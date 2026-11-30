@@ -76,12 +76,10 @@ func TestPickerMatch(t *testing.T) {
 		_ = m.View()
 
 		m = sendSpecialText(m, tea.KeyPgDown, "pgdown")
-		out := stripANSI(viewContent(m))
-		assert.Contains(t, out, " > \U000f07d3 file-13.go")
+		assert.Contains(t, selectedPickerLine(m), "\U000f07d3 file-13.go")
 
 		m = sendSpecialText(m, tea.KeyPgUp, "pgup")
-		out = stripANSI(viewContent(m))
-		assert.Contains(t, out, " > \U000f07d3 file-00.go")
+		assert.Contains(t, selectedPickerLine(m), "\U000f07d3 file-00.go")
 	})
 
 	t.Run("buffer picker filters by field", func(t *testing.T) {
@@ -213,7 +211,7 @@ func TestPickerSectionScroll(t *testing.T) {
 
 		out := stripANSI(viewContent(m))
 		assert.Contains(t, out, "First Group")
-		assert.Contains(t, out, "> row-00")
+		assert.Contains(t, selectedPickerLine(m), "row-00")
 	})
 
 	t.Run("arrowing up reveals the first header", func(t *testing.T) {
@@ -230,7 +228,7 @@ func TestPickerSectionScroll(t *testing.T) {
 
 		out := stripANSI(viewContent(m))
 		assert.Contains(t, out, "First Group")
-		assert.Contains(t, out, "> row-00")
+		assert.Contains(t, selectedPickerLine(m), "row-00")
 	})
 
 	t.Run("group header scrolls in with its row", func(t *testing.T) {

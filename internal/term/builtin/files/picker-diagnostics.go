@@ -208,9 +208,10 @@ func diagnosticSections() []*ui.PickerItem {
 	out := make([]*ui.PickerItem, 0, view.DiagnosticSeverityError)
 	for sev := view.DiagnosticSeverityError; sev > 0; sev-- {
 		out = append(out, &ui.PickerItem{
-			Display: i18n.Text(diagnosticSeverityLabels[sev]),
-			Group:   diagnosticSeverityGroup(sev),
-			Section: true,
+			Display:     i18n.Text(diagnosticSeverityLabels[sev]),
+			Group:       diagnosticSeverityGroup(sev),
+			Section:     true,
+			Collapsible: true,
 		})
 	}
 	return out

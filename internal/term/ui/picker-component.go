@@ -247,8 +247,11 @@ func (p *PickerComponent) handleMouseClick(
 		scroll: p.state.list.scroll,
 		count:  len(p.state.list.matched),
 	}
-	if idx, ok := list.indexAt(p.listBounds, clickPt); ok {
+	if idx, ok := list.indexAt(p.listBounds, clickPt); ok && p.state.selectableAt(idx) {
 		p.state.list.cursor = idx
+		if primary {
+			p.state.toggleSection()
+		}
 	}
 	return consumed(), nil
 }

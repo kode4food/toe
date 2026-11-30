@@ -314,7 +314,8 @@ func TestChangedFileRows(t *testing.T) {
 				return
 			}
 			if tc.wantStaged != "" {
-				m = sendSpecial(m, tea.KeyDown)
+				// past the unstaged section's heading to its first row
+				m = sendSpecial(sendSpecial(m, tea.KeyDown), tea.KeyDown)
 			}
 			out := stripANSI(viewContent(m))
 			assert.Contains(t, out, tc.wantUnstaged)
@@ -656,7 +657,7 @@ func TestPickerFileWatch(t *testing.T) {
 		// the staged row holds the selection, so its preview is unmoved
 		assert.Contains(t, out, "+ two")
 
-		out = stripANSI(viewContent(sendSpecial(m, tea.KeyDown)))
+		out = stripANSI(viewContent(sendSpecial(sendSpecial(m, tea.KeyDown), tea.KeyDown)))
 		assert.Contains(t, out, "+ four")
 	})
 
@@ -821,12 +822,7 @@ func pickerRowCount(m ui.Model, name string) int {
 }
 
 func selectedPickerLine(m ui.Model) string {
-	for line := range strings.SplitSeq(stripANSI(viewContent(m)), "\n") {
-		if strings.Contains(line, " > ") {
-			return line
-		}
-	}
-	return ""
+	return stripANSI(selectedPickerRow(viewContent(m)))
 }
 
 func drainFileWatch(t *testing.T, m ui.Model) ui.Model {

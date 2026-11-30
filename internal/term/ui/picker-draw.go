@@ -15,6 +15,7 @@ type pickerRender struct {
 	columns     []string
 	widths      []int
 	width       int
+	inset       int
 	matchColumn int
 	header      bool
 	frame       pickerBoxFrame
@@ -74,8 +75,12 @@ func (p *pickerRender) drawList(area geom.Area) {
 	}
 	ps.list.rows = max(area.Height-2-headerH, 1)
 	p.width = area.Width
+	p.inset = overlayPadX
+	if len(ps.list.sections) > 0 {
+		p.inset += pickerSectionIndent
+	}
 	if len(p.columns) > 1 {
-		p.widths = pickerColumnWidths(ps, max(p.width-pickerMarkerW-1, 0))
+		p.widths = pickerColumnWidths(ps, max(p.width-p.inset-1, 0))
 	}
 	p.component.caret = p.writePromptRow(area)
 	itemY := area.Y + 2 // row 1 is the cut-separator, skip it

@@ -14,8 +14,13 @@ import (
 )
 
 const (
-	pickerMarkerW  = 3
-	pickerEllipsis = "\u2026" // '…' - horizontal ellipsis
+	pickerSectionIndent = 2 // a fold glyph and the space after it
+
+	pickerEllipsis       = "\u2026" // '…' - horizontal ellipsis
+	pickerExpandedGlyph  = "\u25be" // '▾' - small down-pointing triangle
+	pickerCollapsedGlyph = "\u25b8" // '▸' - small right-pointing triangle
+	pickerExpandedIcon   = "\ueab4" // '' - nf-cod-chevron_down
+	pickerCollapsedIcon  = "\ueab6" // '' - nf-cod-chevron_right
 
 	pickerSplitFrameOverhead = 3
 	pickerMinSplitPaneWidth  = 20
@@ -78,12 +83,12 @@ func (p *pickerRender) writeHeader(area geom.Area) {
 	underlineColor := p.theme.Get("ui.text.inactive").FgColor()
 	colTUI := bgTUI.UlStyle(tui.UnderlineLine).UlColor(underlineColor)
 	buf.FillRange(area.Point, area.Width, bgTUI)
-	cur := area.X + pickerMarkerW
+	cur := area.X + p.inset
 	for i, col := range cols {
 		if widths[i] == 0 {
 			continue
 		}
-		if cur > area.X+pickerMarkerW {
+		if cur > area.X+p.inset {
 			cur++
 		}
 		text := runewidth.Truncate(col, widths[i], "")
@@ -95,43 +100,47 @@ func (p *pickerRender) writeHeader(area geom.Area) {
 	}
 }
 
-func (p *pickerRender) writeSection(at geom.Point, m pickerMatch) {
+func (p *pickerRender) writeSection(at geom.Point, m pickerMatch, selected bool) {
 	buf := p.buffer
 	base := p.section
+	if selected {
+		base = p.selectStyle.Mod(tui.ModifierBold)
+	}
 	buf.FillRange(at, p.width, base)
-	label := collapsePath(m.item.Display, max(p.width-overlayPadX-1, 0))
+	label := collapsePath(p.sectionLabel(m.item), max(p.width-overlayPadX-1, 0))
 	buf.SetString(geom.Point{
 		X: at.X + overlayPadX,
 		Y: at.Y,
 	}, label, base)
 }
 
+func (p *pickerRender) sectionLabel(section *PickerItem) string {
+	if label, ok := p.component.state.list.sectionLabels[section.Group]; ok && section.Collapsible {
+		return label
+	}
+	return section.Display
+}
+
 func (p *pickerRender) writeItem(at geom.Point, m pickerMatch, selected bool) {
 	ps := p.component.state
 	buf := p.buffer
 	if m.item.Section {
-		p.writeSection(at, m)
+		p.writeSection(at, m, selected)
 		return
 	}
-	var marker string
-	var base, match tui.Style
+	base := p.itemStyle
+	match := p.matchStyle
 	if selected {
-		marker = " > "
 		base = p.selectStyle
 		match = p.selectMatch
-	} else {
-		marker = strings.Repeat(" ", pickerMarkerW)
-		base = p.itemStyle
-		match = p.matchStyle
 	}
 
 	buf.FillRange(at, p.width, base)
-	buf.SetString(at, marker, base)
 
 	// Reserve 1 trailing cell for the right margin (matching the original base.Width(w)
 	// right-padding that kept the highlight flush to the border)
-	cellW := max(p.width-pickerMarkerW-1, 0)
-	cx2 := at.X + pickerMarkerW
+	cellW := max(p.width-p.inset-1, 0)
+	cx2 := at.X + p.inset
 	cols := p.columns
 	matchColumn := p.matchColumn
 	fileIcon, iconColumn := pickerItemFileIcon(ps, m.item)

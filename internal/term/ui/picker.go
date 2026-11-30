@@ -36,6 +36,10 @@ type (
 		sections        []*PickerItem
 		matched         []pickerMatch
 		matchedSections int
+		collapsed       map[int]bool
+		groupCounts     map[int]int
+		sectionLabels   map[int]string
+		hidden          int
 		scores          map[pickerScoreKey]*MatchResult
 		query           string
 	}
@@ -57,6 +61,7 @@ type (
 		group    int
 		ordinal  int
 		keepFile bool
+		section  bool
 	}
 
 	loadState struct {
@@ -161,7 +166,7 @@ type (
 	}
 
 	// PickerItem is a single row shown in the picker list. A Section row labels the group its Group
-	// ordinal names. It never matches a query and the cursor skips it
+	// ordinal names. It never matches a query, and the cursor skips it unless it is Collapsible
 	PickerItem struct {
 		Display     string
 		Columns     []string
@@ -169,9 +174,10 @@ type (
 		SecFrom     int
 		Content     string
 
-		Group     int
-		Section   bool
-		Directory bool
+		Group       int
+		Section     bool
+		Collapsible bool
+		Directory   bool
 
 		Preview  PreviewRenderer
 		Location PickerLocation
@@ -619,7 +625,9 @@ func (p *Picker) rematchPreservingSelection(target selectedTarget) {
 	p.rebuildMatches()
 	p.restoreSelection(target)
 	p.applyWantedSelection()
-	p.ensureSelectable()
+	if !target.section || p.cursorSection() == nil {
+		p.ensureSelectable()
+	}
 	p.clampScroll()
 }
 
@@ -638,11 +646,12 @@ func (p *Picker) selectedTarget() selectedTarget {
 		PickerTarget: item.Location.Target,
 		group:        item.Group,
 		ordinal:      ordinal,
+		section:      item.Section,
 	}
 }
 
 func (p *Picker) restoreSelection(target selectedTarget) {
-	if target.Valid() && p.selectRestored(target) {
+	if (target.Valid() || target.section) && p.selectRestored(target) {
 		return
 	}
 	if p.list.cursor >= len(p.list.matched) {
@@ -651,6 +660,9 @@ func (p *Picker) restoreSelection(target selectedTarget) {
 }
 
 func (p *Picker) selectRestored(target selectedTarget) bool {
+	if target.section {
+		return p.selectSection(target.group)
+	}
 	if p.selectTarget(target.PickerTarget) {
 		return true
 	}

@@ -4,6 +4,7 @@ import (
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/term/theme"
 	"github.com/kode4food/toe/internal/tui"
+	"github.com/kode4food/toe/internal/view"
 )
 
 type pickerRender struct {
@@ -25,46 +26,24 @@ type pickerRender struct {
 	selectMatch tui.Style
 	section     tui.Style
 	count       tui.Style
+	background  tui.Color
 }
 
-func newPickerRender(p *PickerComponent, cx *Context, buf *tui.Buffer) *pickerRender {
-	ps := p.state
-	cols := ps.source.Columns()
-	return &pickerRender{
-		component:   p,
-		context:     cx,
-		buffer:      buf,
-		theme:       cx.Theme(),
-		columns:     cols,
-		matchColumn: ps.source.MatchColumn(),
-		header:      pickerHasHeader(cols) && len(ps.list.matched) > 0,
-		frame: pickerBoxFrame{
-			borderStyle:  pickerFrameStyle(cx),
-			contentStyle: pickerContentStyle(cx),
-			title:        ps.source.Title(),
-		},
-		itemStyle:   pickerItemStyle(cx),
-		matchStyle:  pickerMatchStyle(cx),
-		selectStyle: pickerSelStyle(cx),
-		selectMatch: pickerSelMatchStyle(cx),
-		section:     pickerSectionStyle(cx),
-		count:       pickerCountStyle(cx),
-	}
-}
+const pickerPromptRows = 2
 
 func (p *pickerRender) drawBox(area geom.Area, lw int) {
 	areas := p.frame.drawSplit(drawSplitArgs{
 		buffer:    p.buffer,
 		area:      area,
 		leftWidth: lw,
-		cutY:      2,
+		cutY:      pickerPromptRows,
 	})
 	p.drawList(areas.left)
-	p.drawPreview(areas.right)
+	p.component.drawPreview(p.context, p.buffer, areas.right, p.background)
 }
 
 func (p *pickerRender) drawPane(area geom.Area) {
-	p.drawList(p.frame.drawSingle(p.buffer, area, 2))
+	p.drawList(p.frame.drawSingle(p.buffer, area, pickerPromptRows))
 }
 
 func (p *pickerRender) drawList(area geom.Area) {
@@ -73,7 +52,11 @@ func (p *pickerRender) drawList(area geom.Area) {
 	if p.header {
 		headerH = 1
 	}
-	ps.list.rows = max(area.Height-2-headerH, 1)
+	minRows := 0
+	if p.component.pane == nil {
+		minRows = 1
+	}
+	ps.list.rows = max(area.Height-pickerPromptRows-headerH, minRows)
 	p.width = area.Width
 	p.inset = overlayPadX
 	if len(ps.list.sections) > 0 || ps.list.hasBranches {
@@ -83,8 +66,8 @@ func (p *pickerRender) drawList(area geom.Area) {
 		p.widths = pickerColumnWidths(ps, max(p.width-p.inset-1, 0))
 	}
 	p.component.caret = p.writePromptRow(area)
-	itemY := area.Y + 2 // row 1 is the cut-separator, skip it
-	if p.header {
+	itemY := area.Y + pickerPromptRows
+	if p.header && itemY < area.Y+area.Height {
 		p.writeHeader(geom.Area{
 			X:      area.X,
 			Y:      itemY,
@@ -119,13 +102,17 @@ func (p *pickerRender) drawList(area geom.Area) {
 	}
 }
 
-func (p *pickerRender) drawPreview(area geom.Area) {
-	cx := p.context
-	comp := p.component
-	ps := comp.state
+func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Area, bg tui.Color) {
+	ps := p.state
 
-	comp.previewBounds = area
+	p.previewBounds = area
 	item := ps.selection()
+	var hit *previewHitMap
+	if p.pane != nil {
+		hit = &p.previewHit
+		hit.item = item
+		hit.rows = hit.rows[:0]
+	}
 	var target PickerTarget
 	if item != nil {
 		target = item.Location.Target
@@ -142,12 +129,16 @@ func (p *pickerRender) drawPreview(area geom.Area) {
 		return
 	}
 	innerW := previewInnerWidth(area.Width, cx.Editor.Options().Scrollbar)
-	if comp.previewTheme != p.theme {
-		comp.previewTheme = p.theme
-		comp.previewStyle = previewHighlighter(p.theme)
+	th := cx.Theme()
+	if p.previewTheme != th || p.previewBackground != bg {
+		p.previewTheme = th
+		p.previewBackground = bg
+		p.previewStyle = previewHighlighter(th)
+		p.styles = buildStylesWithBackground(th, view.ModeNormal, bg)
 	}
 	ctx := previewCtx{
-		highlight: comp.previewStyle,
+		hit:       hit,
+		highlight: p.previewStyle,
 		picker:    ps,
 		item:      item,
 		editor:    ps.editor,
@@ -157,14 +148,57 @@ func (p *pickerRender) drawPreview(area geom.Area) {
 			Width:  innerW,
 			Height: area.Height,
 		},
-		wrap:   comp.previewWrapWidth(innerW),
-		theme:  p.theme,
-		styles: comp.styles,
-		hlFrom: -1,
+		wrap:       p.previewWrapWidth(innerW),
+		theme:      th,
+		styles:     p.styles,
+		background: bg,
+		hlFrom:     -1,
 	}
 	if lr := item.TargetLines(); lr != nil {
 		ctx.hlFrom = lr.From
 		ctx.hlTo = lr.To
 	}
-	ctx.renderInto(p.buffer, area.Point.Add(geom.Point{X: overlayPadX}))
+	ctx.renderInto(buf, area.Point.Add(geom.Point{X: overlayPadX}))
+	if hit != nil {
+		hit.origin = hit.origin.Sub(area.Point)
+	}
+}
+
+func newPickerRender(p *PickerComponent, cx *Context, buf *tui.Buffer) *pickerRender {
+	ps := p.state
+	cols := ps.source.Columns()
+	th := cx.Theme()
+	r := &pickerRender{
+		component:   p,
+		context:     cx,
+		buffer:      buf,
+		theme:       th,
+		columns:     cols,
+		matchColumn: ps.source.MatchColumn(),
+		header:      pickerHasHeader(cols) && len(ps.list.matched) > 0,
+		frame: pickerBoxFrame{
+			borderStyle:  pickerFrameStyle(cx),
+			contentStyle: pickerContentStyle(cx),
+			title:        ps.source.Title(),
+			pinLabel:     " " + p.pinGlyph(cx.Editor.Options().NerdFonts) + " ",
+		},
+		itemStyle:   pickerItemStyle(cx),
+		matchStyle:  pickerMatchStyle(cx),
+		selectStyle: pickerSelStyle(cx),
+		selectMatch: pickerSelMatchStyle(cx),
+		section:     pickerSectionStyle(cx),
+		count:       pickerCountStyle(cx),
+		background:  th.Get("ui.popup").BgColor(),
+	}
+	if p.pane != nil {
+		focused := cx.Editor.Tree().Focus() == p.pane.ID()
+		r.theme = cx.ThemeFor(focused)
+		r.background = r.theme.Get("ui.background").BgColor()
+		r.frame.borderStyle = r.theme.Get("ui.border").Bg(r.background)
+		r.itemStyle = r.itemStyle.Bg(r.background)
+		r.matchStyle = r.matchStyle.Bg(r.background)
+		r.section = r.section.Bg(r.background)
+		r.count = r.count.Bg(r.background)
+	}
+	return r
 }

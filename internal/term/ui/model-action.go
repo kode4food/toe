@@ -43,6 +43,9 @@ func (m Model) PickerAction(fn PickerFunc) command.Action {
 	ec := m.component
 	cx := m.context
 	opener := func(e *view.Editor) layerFunc {
+		if pane := cx.pinnedPicker(); pane != nil && e.FocusedPane() == pane {
+			pane.focusTarget()
+		}
 		p := fn(e)
 		if p == nil {
 			return nil
@@ -62,8 +65,11 @@ func (m Model) PickerAction(fn PickerFunc) command.Action {
 }
 
 // CmdModeAction opens the command prompt
-func (m Model) CmdModeAction(_ *view.Editor) {
+func (m Model) CmdModeAction(e *view.Editor) {
 	ec := m.component
+	if pane := m.context.pinnedPicker(); pane != nil && e.FocusedPane() == pane {
+		pane.focusTarget()
+	}
 	head := ec.overlayHead()
 	ec.queueNextLayer(func(cx *Context) (Component, tea.Cmd) {
 		return newPromptComponent(promptComponentArgs{
@@ -130,17 +136,7 @@ func (m Model) ShellAction(prompt i18n.Key, fn promptHandler) command.Action {
 
 // CommandPaletteAction opens the command palette
 func (m Model) CommandPaletteAction(e *view.Editor) {
-	ec := m.component
-	cx := m.context
-	opener := func(e *view.Editor) layerFunc {
-		p := m.CommandPalettePicker(e)
-		return func(cx *Context) (Component, tea.Cmd) {
-			return cx.mountPicker(p)
-		}
-	}
-
-	cx.lastLayer = opener
-	ec.queueNextLayer(opener(e))
+	m.PickerAction(m.CommandPalettePicker)(e)
 }
 
 // LastPickerAction reopens the picker used most recently

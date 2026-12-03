@@ -230,7 +230,7 @@ func TestDefaults(t *testing.T) {
 		}
 
 		assert.Equal(t, []string{
-			"w", "y", "Y", "p", "P", "R",
+			":", "w", "y", "Y", "p", "P", "R",
 			"h", "a", "k", "r", "s", "S",
 			"f", "F", "e", ".", "b", "j",
 			"d", "D", "/", "?", "'", "c",
@@ -302,6 +302,20 @@ func TestDefaults(t *testing.T) {
 
 			assert.True(t, ok)
 			assert.False(t, lookup.Prefix)
+		}
+	})
+
+	t.Run("leader opens command prompt", func(t *testing.T) {
+		km := defaultKeymaps(t)
+		for _, mode := range command.AllModes.Split() {
+			match, ok := km.Lookup(mode, []command.KeyEvent{ctrl('\\'), test.Char(':')})
+			assert.True(t, ok)
+			assert.Equal(t, "enter_command_mode", match.Name)
+		}
+		for _, mode := range command.CmdKeyModes.Split() {
+			match, ok := km.Lookup(mode, []command.KeyEvent{test.Char(' '), test.Char(':')})
+			assert.True(t, ok)
+			assert.Equal(t, "enter_command_mode", match.Name)
 		}
 	})
 

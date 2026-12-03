@@ -12,6 +12,7 @@ import (
 	"github.com/kode4food/toe/internal/term/builtin/vcs"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
+	"github.com/kode4food/toe/internal/view"
 )
 
 // Register installs the default command registry for an editor and returns the registry so callers
@@ -64,6 +65,7 @@ func registerDefaultCommands(r *command.Registry, model ui.Model) error {
 }
 
 func labelLeaders(km *command.Keymaps) {
+	km.LabelNode(view.ModeInsert, kit.Ctrl('\\'), "Leader")
 	for _, mode := range command.PaneModes.Split() {
 		km.LabelNode(mode, kit.LeaderBinding, "Leader")
 		km.LabelNode(mode, kit.Char('['), "Prev")

@@ -26,12 +26,18 @@ type (
 	}
 
 	sessEditor struct {
-		Version   int            `json:"version"`
-		Options   sessOptions    `json:"options,omitempty"`
-		Registers sessRegisters  `json:"registers,omitempty"`
-		Maximized bool           `json:"maximized,omitempty"`
-		Documents []sessDocument `json:"documents"`
-		Layout    sessNode       `json:"layout"`
+		Version   int             `json:"version"`
+		Options   sessOptions     `json:"options,omitempty"`
+		Registers sessRegisters   `json:"registers,omitempty"`
+		Maximized bool            `json:"maximized,omitempty"`
+		Documents []sessDocument  `json:"documents"`
+		Layout    sessNode        `json:"layout"`
+		Pinned    *sessPinnedPane `json:"left-pane,omitempty"`
+	}
+
+	sessPinnedPane struct {
+		Node  sessNode `json:"pane"`
+		Ratio float64  `json:"ratio"`
 	}
 
 	sessOptions map[string]string
@@ -216,14 +222,15 @@ func (e *Editor) RestoreSession(path string) (map[string]string, bool, error) {
 		return nil, false, ErrSessionEmpty
 	}
 	// read before compacting, while a zero sequence still means never focused
-	if id, ok := t.leafWithLatestFocus(); ok {
+	if id, ok := t.LatestContentPane(); ok {
 		t.focus = id
 	} else {
 		t.focus = t.Traverse()[0].ID()
 	}
+	e.restoreSessionPinned(t, s.Pinned, base)
 	t.compactFocusSeq()
 	t.advanceFocusSeq(t.focus)
-	if s.Maximized && t.Count() > 1 {
+	if s.Maximized && t.focus != t.pinned && t.contentCount() > 1 {
 		t.maximized = t.focus
 	}
 	t.recalculate()
@@ -304,7 +311,14 @@ func (e *Editor) prepareSession(base string, opts map[string]string) *sessEditor
 		docIndex[d.ID()] = len(s.Documents) + 1
 		s.Documents = append(s.Documents, e.sessionDocument(d, base))
 	}
-	s.Layout = e.sessionNodeFor(e.panes.tree.root, docIndex, base)
+	s.Layout = e.sessionNodeFor(e.panes.tree.contentRoot(), docIndex, base)
+	if t := e.panes.tree; t.pinned != 0 {
+		node := e.sessionNodeFor(t.pinned, docIndex, base)
+		s.Pinned = &sessPinnedPane{
+			Node:  node,
+			Ratio: t.nodes[t.root].container.ratios[0],
+		}
+	}
 	if len(s.Documents) == 0 && !layoutHasReopenablePane(&s.Layout) {
 		return nil
 	}

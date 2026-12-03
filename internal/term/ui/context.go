@@ -35,8 +35,9 @@ type (
 	}
 
 	pickerState struct {
-		saved  map[string]*Picker
-		layout PickerLayoutOptions
+		saved     map[string]*Picker
+		restorers map[string]pickerRestorer
+		layout    PickerLayoutOptions
 	}
 
 	themeState struct {

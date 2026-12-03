@@ -119,7 +119,8 @@ const (
 		view.ModeInsert |
 		view.ModeTerminal |
 		view.ModeImage |
-		view.ModeBinary
+		view.ModeBinary |
+		view.ModePicker
 
 	// DocNormalModes is the non-insert document modes
 	DocNormalModes = view.ModeNormal |
@@ -135,7 +136,8 @@ const (
 		view.ModeSelect |
 		view.ModeTerminal |
 		view.ModeImage |
-		view.ModeBinary
+		view.ModeBinary |
+		view.ModePicker
 
 	// CmdKeyModes is every pane mode except terminal, where keystrokes belong to the shell
 	CmdKeyModes = view.ModeNormal |

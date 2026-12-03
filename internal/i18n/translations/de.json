@@ -43,6 +43,7 @@
   "status.pickerSearching": "Wird gesucht…",
   "status.pickerStaged": "Gestagete Änderungen",
   "status.pickerTypeToSearch": "Zum Suchen tippen…",
+  "title.preview": "Vorschau",
   "status.pickerUnstaged": "Änderungen",
   "status.reloadFailed": "Neu laden fehlgeschlagen: {error}",
   "status.terminalStarting": "Terminal wird gestartet…",

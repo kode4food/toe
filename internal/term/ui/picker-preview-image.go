@@ -30,7 +30,7 @@ func (p *previewImageEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom
 		return
 	}
 	start := area.Center(cells)
-	bg := ctx.theme.Get("ui.popup").BgColor()
+	bg := ctx.background
 	style = tui.Style{}.Fg(tui.ImageColor(p.id)).UlColor(tui.ImageColor(imagePlacementID(cells))).
 		Bg(bg)
 	for row := range cells.Height {
@@ -79,13 +79,16 @@ func (p *PickerComponent) previewImage(cx *Context, screen geom.Size) (previewIm
 	if item == nil || !isImagePath(item.Location.Target.Path) {
 		return previewImageRes{}, false
 	}
+	size := p.previewImageSize(cx, screen)
+	if size.IsEmpty() {
+		return previewImageRes{}, false
+	}
 	entry, ok := p.state.preview.cache.path(
 		cx.Syntax, cx.Editor.Languages(), item.Location.Target.Path,
 	).(*previewImageEntry)
 	if !ok {
 		return previewImageRes{}, false
 	}
-	size := p.previewImageSize(cx, screen)
 	pixels := entry.image.Size()
 	cells := imageCellSize(imageCellSizeArgs{
 		maxCells: size,
@@ -101,6 +104,17 @@ func (p *PickerComponent) previewImage(cx *Context, screen geom.Size) (previewIm
 }
 
 func (p *PickerComponent) previewImageSize(cx *Context, screen geom.Size) geom.Size {
+	if p.pane != nil {
+		area, ok := p.previewPopup.Layout(cx, screen)
+		if !ok {
+			return geom.Size{}
+		}
+		area = (popup{}).innerArea(area)
+		return geom.Size{
+			Width:  previewInnerWidth(area.Width, cx.Editor.Options().Scrollbar),
+			Height: area.Height,
+		}
+	}
 	size := pickerOverlaySize(cx, screen, p.state.source.ID())
 	if size.Width <= pickerMinPreviewArea || !previewEnabled(p.state.source) {
 		return geom.Size{}

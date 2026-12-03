@@ -78,3 +78,13 @@ func (e *Editor) hasView(pred func(*View) bool) bool {
 		return ok && pred(v)
 	})
 }
+
+func (e *Editor) focusContentPane() {
+	t := e.panes.tree
+	if t.Focus() != t.pinned {
+		return
+	}
+	if id, ok := t.LatestContentPane(); ok {
+		e.FocusPane(id)
+	}
+}

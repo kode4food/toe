@@ -8,6 +8,35 @@ type sessionRestore struct {
 	docIndex map[DocumentId]*Document
 }
 
+func (e *Editor) restoreSessionPinned(t *Tree, pinned *sessPinnedPane, base string) {
+	if pinned == nil || pinned.Node.Kind == "" {
+		return
+	}
+	node := &pinned.Node
+	pane, err := e.restorePane(restorePaneArgs{
+		kind: node.Kind,
+		session: &PaneSession{
+			path: sessionAbsPath(sessRef{
+				base: base,
+				path: node.Path,
+			}),
+			values: node.Values,
+		},
+	})
+	if err != nil || pane == nil {
+		return
+	}
+	ratio := pinned.Ratio
+	if ratio <= 0 || ratio >= 1 {
+		ratio = defaultPinnedPaneRatio
+	}
+	t.attachPinnedPane(pane, ratio)
+	t.nodes[t.pinned].focusSeq = node.FocusSeq
+	if node.FocusSeq > t.nodes[t.focus].focusSeq {
+		t.focus = t.pinned
+	}
+}
+
 func (e *Editor) restoreSessionRoot(t *Tree, root Id, sn *sessNode, rs *sessionRestore) error {
 	if sn.Kind == SessionKindView || sn.Kind == SessionKindImage ||
 		sn.Kind == SessionKindTerminal || sn.Kind == SessionKindBinary {

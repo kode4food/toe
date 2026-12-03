@@ -111,6 +111,7 @@ const (
 	// ModeCompletion is not a pane mode. It is the keymap dispatch bucket used only while the
 	// completion popup owns key handling
 	ModeCompletion // COM
+	ModePicker     // PCK
 )
 
 const (
@@ -124,7 +125,7 @@ var (
 	// allModes lists every single-bit Mode value, for decomposing an ORed set
 	allModes = []Mode{
 		ModeNormal, ModeInsert, ModeSelect, ModeTerminal, ModeImage, ModeBinary,
-		ModeCompletion,
+		ModeCompletion, ModePicker,
 	}
 
 	modeScopes = map[Mode]string{
@@ -134,6 +135,7 @@ var (
 		ModeTerminal: "terminal",
 		ModeImage:    "image",
 		ModeBinary:   "binary",
+		ModePicker:   "picker",
 	}
 )
 

@@ -7,20 +7,17 @@ import (
 	"github.com/kode4food/toe/internal/view"
 )
 
-type dismissFunc func() (EventResult, tea.Cmd)
-
 func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResult, tea.Cmd) {
 	k := FromTeaKey(msg)
 	ps := p.state
 	_, navigable := ps.source.(NavigablePickerSource)
 	p.markDirty()
-	dismiss := func() (EventResult, tea.Cmd) {
-		return p.dismiss(consumed())
-	}
 	switch {
+	case k.Code.Char == 't' && k.Mods == command.ModCtrl:
+		return consumedWith(p.togglePin), nil
 	case k.Code.Special == command.Escape ||
 		(k.Code.Char == 'c' && k.Mods == command.ModCtrl):
-		return dismiss()
+		return p.dismiss(consumed())
 	case k.Code.Special == command.Enter && k.Mods == command.ModCtrl && navigable:
 		if r, cmd, ok := p.navigateItem(cx, ps, ps.selection()); ok {
 			return r, cmd
@@ -28,15 +25,15 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 	case k.Code.Special == command.Enter && ps.cursorSection() != nil:
 		ps.toggleSection()
 	case k.Code.Special == command.Enter:
-		return p.acceptItem(cx, ps, PickerAcceptReplace, dismiss)
+		return p.acceptItem(cx, PickerAcceptReplace, nil)
 	case k.Code.Special == command.Left:
 		ps.collapseSection()
 	case k.Code.Special == command.Right:
 		ps.expandSection()
 	case k.Code.Char == 's' && k.Mods == command.ModCtrl:
-		return p.acceptItem(cx, ps, PickerAcceptHorizontalSplit, dismiss)
+		return p.acceptItem(cx, PickerAcceptHorizontalSplit, nil)
 	case k.Code.Char == 'v' && k.Mods == command.ModCtrl:
-		return p.acceptItem(cx, ps, PickerAcceptVerticalSplit, dismiss)
+		return p.acceptItem(cx, PickerAcceptVerticalSplit, nil)
 	case k.Code.Special == command.Up ||
 		(k.Code.Char == 'p' && k.Mods == command.ModCtrl) ||
 		(k.Code.Special == command.Tab && k.Mods == command.ModShift):
@@ -55,16 +52,16 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 		ps.moveToEdge(1)
 	case k.Code.Special == command.End:
 		ps.moveToEdge(-1)
+	case (k.Code.Char == 'w' || k.Code.Special == command.Backspace) && k.Mods == command.ModCtrl:
+		runes := []rune(ps.list.query)
+		start := wordLeft(runes, len(runes))
+		return consumed(), ps.setQuery(string(runes[:start]))
 	case k.Code.Special == command.Backspace ||
 		(k.Code.Char == 'h' && k.Mods == command.ModCtrl):
 		runes := []rune(ps.list.query)
 		if len(runes) > 0 {
 			return consumed(), ps.setQuery(string(runes[:len(runes)-1]))
 		}
-	case k.Code.Char == 'w' && k.Mods == command.ModCtrl:
-		runes := []rune(ps.list.query)
-		start := wordLeft(runes, len(runes))
-		return consumed(), ps.setQuery(string(runes[:start]))
 	default:
 		if r, cmd, ok := p.sourceKey(k); ok {
 			return r, cmd
@@ -79,20 +76,29 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 }
 
 func (p *PickerComponent) acceptItem(
-	cx *Context, ps *Picker, action PickerAcceptAction, dismiss dismissFunc,
+	cx *Context, action PickerAcceptAction, jump GotoSelector,
 ) (EventResult, tea.Cmd) {
+	ps := p.state
 	item := ps.selection()
 	if item == nil {
-		return dismiss()
+		return p.dismiss(consumed())
 	}
 	if action == PickerAcceptReplace {
 		if r, cmd, ok := p.navigateItem(cx, ps, item); ok {
 			return r, cmd
 		}
 	}
+	if p.pane != nil {
+		action = p.pane.focusAcceptTarget(item, action)
+	}
 	ps.source.Accept(item, action)
-	alignAcceptedItem(cx.Editor, item)
-	return dismiss()
+	alignAcceptedItem(cx.Editor, item, jump)
+	if p.pane != nil {
+		return consumedWith(func(_ *Context, comp *Compositor) tea.Cmd {
+			return comp.refreshEditorHighlight()
+		}), nil
+	}
+	return p.dismiss(consumed())
 }
 
 func (p *PickerComponent) navigateItem(
@@ -111,10 +117,14 @@ func (p *PickerComponent) navigateItem(
 		return EventResult{}, nil, false
 	}
 	return consumedWith(func(_ *Context, comp *Compositor) tea.Cmd {
-		cx.savePickerState(ps)
+		if p.pane == nil {
+			cx.savePickerState(ps)
+		}
 		layer, cmd := cx.mountPicker(next)
-		comp.Pop()
-		comp.Push(layer)
+		if layer != nil {
+			comp.Pop()
+			comp.Push(layer)
+		}
 		return cmd
 	}), nil, true
 }
@@ -143,8 +153,8 @@ func (p *PickerComponent) sourceKey(k command.KeyEvent) (EventResult, tea.Cmd, b
 	return consumed(), nil, true
 }
 
-func alignAcceptedItem(e *view.Editor, item *PickerItem) {
-	if item.TargetLines() == nil {
+func alignAcceptedItem(e *view.Editor, item *PickerItem, jump GotoSelector) {
+	if item.TargetLines() == nil && jump == nil {
 		return
 	}
 	v := e.FocusedView()
@@ -161,6 +171,12 @@ func alignAcceptedItem(e *view.Editor, item *PickerItem) {
 	}
 	if target.Path != "" && target.Path != doc.Path() {
 		return
+	}
+	if jump != nil {
+		if sel, ok := jump(doc.Text()); ok {
+			v.EndFreeScroll()
+			doc.SetSelectionFor(v.ID(), sel)
+		}
 	}
 	alignAcceptedView(e, v, doc)
 	alignAcceptedSelection(e, v, doc)

@@ -151,7 +151,7 @@ func (e *Editor) ClosePane(id Id) {
 	if p == nil {
 		return
 	}
-	if e.panes.tree.Count() <= 1 {
+	if id != e.panes.tree.pinned && e.panes.tree.contentCount() <= 1 {
 		doc := e.newDocument()
 		e.documents.byID[doc.ID()] = doc
 		v := &View{

@@ -11,6 +11,7 @@ type (
 	// Tree manages the spatial layout of views as a split tree
 	Tree struct {
 		root      Id
+		pinned    Id
 		focus     Id
 		maximized Id
 		area      geom.Area
@@ -138,6 +139,9 @@ func (t *Tree) Redraw() {
 // Insert adds a pane as the next sibling after the currently focused pane
 func (t *Tree) Insert(p Pane) Id {
 	focus := t.focus
+	if focus == t.pinned {
+		focus, _ = t.LatestContentPane()
+	}
 	parent := t.nodes[focus].parent
 
 	id := t.allocID()
@@ -226,6 +230,9 @@ func (t *Tree) CanSplit(layout Layout) bool {
 	if t.IsEmpty() {
 		return true
 	}
+	if t.focus == t.pinned {
+		return false
+	}
 	focus := t.focus
 	c := t.nodes[t.nodes[focus].parent].container
 	if c.layout == layout {
@@ -254,6 +261,9 @@ func (t *Tree) CanSplit(layout Layout) bool {
 // new sub-container is created
 func (t *Tree) Split(p Pane, layout Layout) Id {
 	focus := t.focus
+	if focus == t.pinned {
+		return 0
+	}
 	parent := t.nodes[focus].parent
 
 	id := t.allocID()
@@ -290,12 +300,19 @@ func (t *Tree) Split(p Pane, layout Layout) Id {
 // Remove removes a view from the tree. Focus is moved to the previous view before removal. Empty
 // containers are collapsed
 func (t *Tree) Remove(id Id) {
+	if t.pinned != 0 && id == t.pinned {
+		t.removePinnedPane()
+		return
+	}
+	if t.pinned != 0 && t.contentCount() == 1 {
+		return
+	}
 	if t.focus == id {
 		t.setFocus(t.Prev())
 	}
 
 	parent := t.nodes[id].parent
-	parentIsRoot := parent == t.root
+	parentIsRoot := parent == t.contentRoot()
 
 	t.removeOrReplace(removeOrReplaceArgs{child: id})
 
@@ -309,7 +326,7 @@ func (t *Tree) Remove(id Id) {
 		})
 	}
 
-	if t.Count() < 2 {
+	if t.Count() < 2 || t.maximized == id {
 		t.maximized = 0
 	}
 	t.recalculate()
@@ -346,11 +363,14 @@ func (t *Tree) Maximized() bool {
 
 // ToggleMaximized maximizes the focused pane or restores the split layout
 func (t *Tree) ToggleMaximized() {
+	if t.focus == t.pinned {
+		return
+	}
 	if t.maximized != 0 {
 		t.Unmaximize()
 		return
 	}
-	if t.Count() > 1 {
+	if t.contentCount() > 1 {
 		t.maximized = t.focus
 	}
 	t.recalculate()
@@ -395,6 +415,9 @@ func (t *Tree) Range(fn func(Pane) bool) {
 // RangeVisible calls fn for each pane currently visible in the layout
 func (t *Tree) RangeVisible(fn func(Pane) bool) {
 	if t.maximized != 0 {
+		if t.pinned != 0 && !fn(t.Get(t.pinned)) {
+			return
+		}
 		fn(t.nodes[t.maximized].pane)
 		return
 	}
@@ -477,20 +500,21 @@ func (t *Tree) advanceFocusSeq(id Id) {
 	}
 }
 
-func (t *Tree) leafWithLatestFocus() (Id, bool) {
+func (t *Tree) leafWithLatestFocus(accept func(Pane) bool) (Id, bool) {
 	var best Id
 	var seq int
 	for id, n := range t.nodes {
-		if n.pane == nil {
+		if n.pane == nil || id == t.pinned || (accept != nil && !accept(n.pane)) {
 			continue
 		}
 		// only a corrupt session ties, so lowest id keeps it deterministic
 		tie := n.focusSeq == seq && (best == 0 || id < best)
 		if n.focusSeq > seq || tie {
-			best, seq = id, n.focusSeq
+			best = id
+			seq = n.focusSeq
 		}
 	}
-	return best, seq > 0
+	return best, best != 0
 }
 
 func (t *Tree) compactFocusSeq() {

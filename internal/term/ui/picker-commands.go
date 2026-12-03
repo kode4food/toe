@@ -15,11 +15,13 @@ type commandPaletteSource struct {
 	editor  *EditorComponent
 }
 
+const commandPaletteID = "command-palette"
+
 // CommandPalettePicker opens a picker listing all registered commands
 func (m Model) CommandPalettePicker(e *view.Editor) *Picker {
 	return NewPicker(e, &commandPaletteSource{
 		Editor:      e,
-		Ident:       "command-palette",
+		Ident:       commandPaletteID,
 		Label:       "Command Palette",
 		Cols:        []string{"name", "bindings", "description"},
 		Proportions: []int{0, 1, 2},

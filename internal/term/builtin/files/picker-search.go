@@ -37,7 +37,7 @@ type (
 func NewGlobalSearchPicker(e *view.Editor) *ui.Picker {
 	return ui.NewPicker(e, &globalSearchSource{
 		Editor: e,
-		Ident:  "global-search",
+		Ident:  globalSearchPickerID,
 		Label:  "Search Workspace",
 		Cols:   []string{""},
 		Scope:  filepath.Clean(e.Cwd()),

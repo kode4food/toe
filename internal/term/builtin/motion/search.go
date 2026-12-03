@@ -41,6 +41,9 @@ func SearchModule(model ui.Model) command.Module {
 	cfg := new(searchSection)
 	z := kit.Prefixed(kit.Char('z'))
 	Z := kit.Prefixed(kit.Char('Z'))
+	prompt := kit.Char(':')
+	leaderPrompt := kit.LeaderPrefix(prompt)
+	directPrompt := kit.Or(prompt, leaderPrompt)
 
 	return command.Module{
 		Translations: i18n.LoadTranslations(searchFS),
@@ -49,8 +52,15 @@ func SearchModule(model ui.Model) command.Module {
 				Name:      actCommandMode,
 				DocString: "Enter command mode",
 				Run:       kit.Runner(model.CmdModeAction),
-				Modes:     command.CmdKeyModes,
-				Keys:      kit.Keys(kit.Char(':')),
+				Modes:     command.AllModes,
+				Keys: map[view.Mode]command.KeyBinding{
+					view.ModeAny:    leaderPrompt,
+					view.ModeInsert: kit.Seq(kit.Ctrl('\\'), prompt),
+					view.ModeNormal: directPrompt,
+					view.ModeSelect: directPrompt,
+					view.ModeImage:  directPrompt,
+					view.ModeBinary: directPrompt,
+				},
 			},
 			{
 				Name:      actSearch,

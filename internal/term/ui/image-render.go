@@ -67,7 +67,7 @@ func (r *renderPass) renderImageStatus(args renderImageStatusArgs) {
 		Path:    args.pane.Path(),
 		BaseDir: cx.Editor.Cwd(),
 	})
-	r.paintStatus(args.buf, statusRow{
+	r.paintStatus(args.buf, &statusRow{
 		at:        args.at,
 		width:     args.width,
 		baseStyle: baseTUI,

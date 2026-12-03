@@ -941,7 +941,7 @@ func TestPendingKeyPopup(t *testing.T) {
 		top := lineIndexWith(lines, "\u256d")
 		assert.GreaterOrEqual(t, top, 0)
 		assert.Contains(t, lines[top+2], "\u251c")
-		assert.Contains(t, lines[top+3], "Window")
+		assert.Contains(t, lines[top+3], "Enter command mode")
 	})
 
 	t.Run("a hintless node is breadcrumb only", func(t *testing.T) {
@@ -969,7 +969,7 @@ func TestPendingKeyPopup(t *testing.T) {
 		lines := strings.Split(stripANSI(viewContent(m)), "\n")
 		top := lineIndexWith(lines, "╭")
 		assert.Contains(t, lines[top], "Leader")
-		assert.Contains(t, lines[top+3], "Window")
+		assert.Contains(t, lines[top+3], "Enter command mode")
 	})
 
 	t.Run("continuation may keep backspace", func(t *testing.T) {

@@ -49,13 +49,11 @@ func (p *pickerRender) writePromptRow(area geom.Area) geom.Point {
 	}
 	gap := max(queryArea-ql, 0)
 
-	popup := th.Get("ui.popup")
-	popupBg := tui.Style{}.Bg(popup.BgColor())
+	bgTUI := tui.Style{}.Bg(p.background)
 	promptSt := th.Get("ui.prompt")
 
-	bgTUI := popupBg
 	queryTUI := applyAccentStyle(styleOverlay{
-		base:    popupBg,
+		base:    bgTUI,
 		overlay: promptSt,
 	})
 	countTUI := p.count
@@ -79,7 +77,7 @@ func (p *pickerRender) writeHeader(area geom.Area) {
 	buf := p.buffer
 	cols := p.columns
 	widths := p.widths
-	bgTUI := pickerHeaderStyle(p.context)
+	bgTUI := pickerHeaderStyle(p.context).Bg(p.background)
 	underlineColor := p.theme.Get("ui.text.inactive").FgColor()
 	colTUI := bgTUI.UlStyle(tui.UnderlineLine).UlColor(underlineColor)
 	buf.FillRange(area.Point, area.Width, bgTUI)

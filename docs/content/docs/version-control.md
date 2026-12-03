@@ -47,6 +47,8 @@ Each entry carries its change status. With `nerd-fonts` disabled, the short labe
 
 The preview marks added and removed lines with `+` and `-` and a tinted background.
 
+Pin Changed Files with `Ctrl+t` to see the selected diff in a popup over the right-hand panes while the picker has focus. Click a removed line to jump to the start of the deletion in the working file.
+
 ## Resetting Changes
 
 Use `:reset-diff-change` to reset the changed hunk under each selection back to the git base version.

@@ -1,0 +1,582 @@
+package ui_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/mattn/go-runewidth"
+	"github.com/stretchr/testify/assert"
+
+	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/term/builtin"
+	"github.com/kode4food/toe/internal/term/command"
+	"github.com/kode4food/toe/internal/term/ui"
+	"github.com/kode4food/toe/internal/testutil"
+	"github.com/kode4food/toe/internal/tui"
+	"github.com/kode4food/toe/internal/vcs"
+	"github.com/kode4food/toe/internal/view"
+)
+
+func TestPinnedPicker(t *testing.T) {
+	t.Run("renders as an editor pane", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		e.Options().InactiveDim = 0
+		path := filepath.Join(e.Cwd(), "alpha.txt")
+		testutil.WriteFile(t, path, []byte("EDITOR"))
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		m = sendKey(m, 'a')
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		assert.Equal(t, view.ModePicker, e.Mode())
+		lines := strings.Split(viewContent(m), "\n")
+		a := pinned.Area()
+		prompt := stripANSI(lines[a.Y])
+		assert.True(t, strings.HasPrefix(prompt, " a"))
+		styles := styledRuneStyles(lines[a.Y])
+		assert.NotEmpty(t, styles['D'].bg)
+		assert.Equal(t, styles['D'].bg, styles['a'].bg)
+		assert.NotContains(t, prompt, "\U000f0404")
+		rule := []rune(stripANSI(lines[a.Y+1]))
+		if assert.Greater(t, len(rule), a.Width) {
+			assert.Equal(t, strings.Repeat(tui.BorderH, a.Width), string(rule[:a.Width]))
+			assert.Equal(t, tui.BorderMR, string(rule[a.Width]))
+		}
+		status := stripANSI(lines[a.Bottom()])
+		assert.Contains(t, status, "PCK")
+		assert.Contains(t, status, "File Explorer")
+		assert.NotContains(t, status, tui.BorderBL)
+		pickerStatus := string([]rune(status)[:a.Width])
+		assert.True(t, strings.HasSuffix(strings.TrimSpace(pickerStatus), "\U000f0404"))
+	})
+
+	t.Run("supports the leader", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		content := e.Tree().Focus()
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		m = sendModified(m, '\\', tea.ModCtrl)
+		assert.Contains(t, stripANSI(viewContent(m)), "Leader")
+		m = sendKey(m, 'b')
+		assert.Equal(t, pinned, e.FocusedPane())
+		assert.Contains(t, stripANSI(viewContent(m)), "Buffers")
+		m = sendModified(m, '\\', tea.ModCtrl)
+		m = sendKey(sendKey(m, 'w'), 'l')
+		assert.Equal(t, content, e.Tree().Focus())
+		m = sendWindowKey(m, 'h')
+		m = sendKey(sendModified(m, '\\', tea.ModCtrl), ':')
+		assert.Contains(t, stripANSI(viewContent(m)), "Command")
+		assert.Equal(t, content, e.Tree().Focus())
+		assert.Equal(t, pinned, e.Tree().PinnedPane())
+		m = sendSpecial(m, tea.KeyEscape)
+		m = sendWindowKey(m, 'h')
+		m = sendKey(sendModified(m, '\\', tea.ModCtrl), '?')
+		for _, ch := range "fmt" {
+			m = sendKey(m, ch)
+		}
+		assert.Equal(t, pinned, e.FocusedPane())
+		assert.Contains(t, stripANSI(viewContent(m)), "Format the")
+	})
+
+	t.Run("opens in the last active pane", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		dir := e.Cwd()
+		topPath := filepath.Join(dir, "top.txt")
+		bottomPath := filepath.Join(dir, "bottom.txt")
+		pickedPath := filepath.Join(dir, "picked.txt")
+		for _, path := range []string{topPath, bottomPath, pickedPath} {
+			testutil.WriteFile(t, path, []byte("example"))
+		}
+		top, err := e.OpenFile(topPath)
+		assert.NoError(t, err)
+		doc, err := e.SwitchOrOpenDoc(bottomPath)
+		assert.NoError(t, err)
+		bottom := e.HSplit(doc.ID())
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		assert.Equal(t, pinned.ID(), e.Tree().Focus())
+		assert.Equal(t, 0, pinned.Area().X)
+		assert.Equal(t, top.Area().X, bottom.Area().X)
+		assert.Less(t, pinned.Area().X, top.Area().X)
+		assert.Less(t, top.Area().Y, bottom.Area().Y)
+		assert.Contains(t, stripANSI(viewContent(m)), "File Explorer")
+
+		m = sendWindowKey(m, 'l')
+		assert.Equal(t, top.ID(), e.Tree().Focus())
+		m = sendWindowKey(m, 'j')
+		assert.Equal(t, bottom.ID(), e.Tree().Focus())
+		m = sendWindowKey(m, 'h')
+		assert.Equal(t, pinned.ID(), e.Tree().Focus())
+		for _, ch := range "picked zz" {
+			m = sendKey(m, ch)
+		}
+		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl)
+		m = sendSpecial(m, tea.KeyBackspace)
+		m = sendSpecial(m, tea.KeyEnter)
+		assert.Equal(t, bottom.ID(), e.Tree().Focus())
+		assert.Equal(t, pickedPath, bottom.Path())
+		assert.Equal(t, topPath, top.Path())
+		assert.Equal(t, pinned, e.Tree().PinnedPane())
+
+		m = sendWindowKey(m, 'z')
+		assert.True(t, e.Tree().Maximized())
+		assert.Equal(t, pinned.Area().Height, bottom.Area().Height)
+		assert.Contains(t, stripANSI(viewContent(m)), "File Explorer")
+		mouse(m, tea.MouseClickMsg{
+			X:      1,
+			Y:      1,
+			Button: tea.MouseLeft,
+		})
+		assert.Equal(t, pinned.ID(), e.Tree().Focus())
+	})
+
+	t.Run("reuses and closes the pinned pane", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		content := e.Tree().Focus()
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		_ = viewContent(m)
+		m = sendSpecial(m, tea.KeyEscape)
+		assert.Equal(t, content, e.Tree().Focus())
+		m = sendWindowKey(m, 'w')
+		assert.Equal(t, pinned.ID(), e.Tree().Focus())
+		m = sendWindowKey(m, 'w')
+		assert.Equal(t, content, e.Tree().Focus())
+		m = sendKey(sendKey(m, ' '), 'b')
+		assert.Equal(t, 2, e.Tree().Count())
+		assert.Equal(t, pinned, e.FocusedPane())
+		assert.NotContains(t, stripANSI(viewContent(m)), "File Explorer")
+
+		m = sendModified(m, 't', tea.ModCtrl)
+		assert.Nil(t, e.Tree().PinnedPane())
+		assert.Equal(t, 1, e.Tree().Count())
+		m = sendModified(m, 't', tea.ModCtrl)
+		sendWindowKey(m, 'q')
+		assert.Nil(t, e.Tree().PinnedPane())
+		assert.Equal(t, content, e.Tree().Focus())
+		assert.Equal(t, 1, e.Tree().Count())
+	})
+
+	t.Run("previews files across splits", func(t *testing.T) {
+		dir := t.TempDir()
+		m, e := pickerPaneModel(t, dir)
+		topPath := filepath.Join(dir, "top.txt")
+		bottomPath := filepath.Join(dir, "bottom.txt")
+		path := filepath.Join(dir, "picked.txt")
+		testutil.WriteFile(t, topPath, []byte("first buffer\n"))
+		testutil.WriteFile(t, bottomPath, []byte("second buffer\n"))
+		text := strings.Repeat("prefix ", 16) + "\t界file preview\n"
+		testutil.WriteFile(t, path, []byte(text))
+		folder := filepath.Join(dir, "folder")
+		assert.NoError(t, os.Mkdir(folder, 0o755))
+		testutil.WriteFile(t, filepath.Join(folder, "hidden-child.txt"), []byte("child"))
+		e.Options().SoftWrap.Enable = new(true)
+		top, err := e.OpenFile(topPath)
+		assert.NoError(t, err)
+		doc, err := e.SwitchOrOpenDoc(bottomPath)
+		assert.NoError(t, err)
+		bottom := e.HSplit(doc.ID())
+		if !assert.NotNil(t, bottom) {
+			return
+		}
+		m = sendKeyAndFeed(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		for _, ch := range "folder" {
+			m = sendKeyAndFeed(m, ch)
+		}
+		frame := stripANSI(viewContent(m))
+		assert.Contains(t, frame, "folder")
+		assert.NotContains(t, frame, "hidden-child.txt")
+		assert.Contains(t, frame, "second buffer")
+		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl)
+		for _, ch := range "picked" {
+			m = sendKeyAndFeed(m, ch)
+		}
+		frame = stripANSI(viewContent(m))
+		assert.Contains(t, frame, "file preview")
+		assert.Contains(t, frame, "first buffer")
+		assert.NotContains(t, frame, "second buffer")
+		assert.Contains(t, frame, tui.BorderTL+" Preview ")
+		assert.Contains(t, frame, tui.BorderML)
+		lines := strings.Split(frame, "\n")
+		pinnedArea := e.Tree().PinnedPane().Area()
+		titleRow := lines[pinnedArea.Y+1]
+		before, _, ok := strings.Cut(titleRow, tui.BorderTL)
+		assert.True(t, ok)
+		assert.Equal(t, pinnedArea.Right()+4, runewidth.StringWidth(before))
+		assert.True(t, strings.HasSuffix(titleRow, tui.BorderTR+"  "))
+		assert.Contains(t, lines[pinnedArea.Bottom()-2], tui.BorderBR)
+		assert.Contains(t, lines[pinnedArea.Bottom()], "bottom.txt")
+
+		m = sendSpecial(m, tea.KeyEscape)
+		frame = stripANSI(viewContent(m))
+		assert.Contains(t, frame, "first buffer")
+		assert.Contains(t, frame, "second buffer")
+		assert.NotContains(t, frame, "file preview")
+		assert.NotContains(t, frame, tui.BorderTL+" Preview ")
+		assert.Contains(t, frame, tui.BorderML)
+		assert.Equal(t, bottom.ID(), e.Tree().Focus())
+		assert.Equal(t, topPath, top.Path())
+		assert.Equal(t, bottomPath, bottom.Path())
+		lines = strings.Split(viewContent(m), "\n")
+		a := e.Tree().PinnedPane().Area()
+		prompt := styledRuneStyles(lines[a.Y])['p']
+		divider := styledRuneStyles(lines[a.Y+1])['─']
+		assert.NotEmpty(t, prompt.bg)
+		assert.Equal(t, prompt.bg, divider.bg)
+
+		m = sendWindowKey(m, 'h')
+		clickPickerText(t, m, "preview")
+		assert.Equal(t, path, bottom.Path())
+		opened := e.FocusedDocument()
+		pos := len([]rune(strings.SplitN(text, "preview", 2)[0]))
+		assert.Equal(t, pos, opened.SelectionFor(bottom.ID()).Primary().Cursor(opened.Text()))
+	})
+
+	t.Run("resizes preview around its center", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		testutil.WriteFile(t, filepath.Join(e.Cwd(), "picked.txt"), []byte("preview body\n"))
+		m = sendKeyAndFeed(sendKey(m, ' '), 'e')
+		for _, ch := range "picked" {
+			m = sendKeyAndFeed(m, ch)
+		}
+		m = sendModified(m, 't', tea.ModCtrl)
+		pinned := e.Tree().PinnedPane().Area()
+		right := e.Tree().Traverse()[1].Area().Right()
+		from := geom.Point{
+			X: right - 2,
+			Y: pinned.Bottom() - 2,
+		}
+		maximum := geom.Point{
+			X: right,
+			Y: pinned.Bottom() - 1,
+		}
+		m = dragOverlayBorder(m, from, maximum)
+		opts := m.PickerLayoutOptions()
+		assert.Equal(t, 1.0, opts.Scales["file-explorer.width"])
+		assert.Equal(t, 1.0, opts.Scales["file-explorer.height"])
+		lines := strings.Split(stripANSI(viewContent(m)), "\n")
+		before, _, ok := strings.Cut(lines[pinned.Y], tui.BorderTL)
+		assert.True(t, ok)
+		assert.Equal(t, pinned.Right()+2, runewidth.StringWidth(before))
+		assert.True(t, strings.HasSuffix(lines[maximum.Y], tui.BorderBR))
+		assert.Contains(t, lines[pinned.Bottom()], "NOR")
+
+		m = dragOverlayBorder(m, maximum, from)
+		assert.Less(t, m.PickerLayoutOptions().Scales["file-explorer.width"], 1.0)
+		assert.Less(t, m.PickerLayoutOptions().Scales["file-explorer.height"], 1.0)
+		assert.Contains(t, stripANSI(viewContent(m)), "preview body")
+	})
+
+	t.Run("hides preview while keys pend", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		testutil.WriteFile(t, filepath.Join(e.Cwd(), "picked.txt"), []byte("preview body\n"))
+		m = sendKeyAndFeed(sendKey(m, ' '), 'e')
+		for _, ch := range "picked" {
+			m = sendKeyAndFeed(m, ch)
+		}
+		m = sendModified(m, 't', tea.ModCtrl)
+		title := tui.BorderTL + " Preview "
+		assert.Contains(t, stripANSI(viewContent(m)), title)
+		m = sendModified(m, '\\', tea.ModCtrl)
+		frame := stripANSI(viewContent(m))
+		assert.NotContains(t, frame, title)
+		assert.Contains(t, frame, "Leader")
+		m = sendSpecial(m, tea.KeyEscape)
+		assert.Contains(t, stripANSI(viewContent(m)), title)
+	})
+
+	t.Run("toggles pin by mouse", func(t *testing.T) {
+		for _, tc := range []struct {
+			name  string
+			nerd  bool
+			pin   string
+			unpin string
+		}{
+			{name: "nerd font", nerd: true, pin: "\U000f0403", unpin: "\U000f0404"},
+			{name: "plain text", nerd: false, pin: "[+]", unpin: "[-]"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				m, e := pickerPaneModel(t, t.TempDir())
+				e.Options().NerdFonts = tc.nerd
+				m = sendKey(sendKey(m, ' '), 'e')
+				line := rawLineContaining(t, viewContent(m), tc.pin)
+				plain := stripANSI(line)
+				assert.Less(t, strings.Index(plain, tc.pin), strings.Index(plain, "┬"))
+				styles := styledRuneStyles(line)
+				assert.Equal(t, styles['F'].bg, styles[[]rune(tc.pin)[0]].bg)
+				m = clickPickerText(t, m, tc.pin)
+				assert.NotNil(t, e.Tree().PinnedPane())
+				m = sendSpecial(m, tea.KeyEscape)
+				m = clickPickerText(t, m, tc.unpin)
+				assert.Nil(t, e.Tree().PinnedPane())
+				assert.Contains(t, stripANSI(viewContent(m)), "File Explorer")
+			})
+		}
+	})
+
+	t.Run("restores root, filter, and focus", func(t *testing.T) {
+		dir := t.TempDir()
+		m, e := pickerPaneModel(t, dir)
+		folder := filepath.Join(dir, "folder")
+		nested := filepath.Join(folder, "nested")
+		assert.NoError(t, os.MkdirAll(nested, 0o755))
+		testutil.WriteFile(t, filepath.Join(folder, "note.txt"), []byte("x"))
+		testutil.WriteFile(t, filepath.Join(nested, "child.txt"), []byte("x"))
+		m = sendKey(sendKey(m, ' '), 'e')
+		for _, ch := range "folder" {
+			m = sendKey(m, ch)
+		}
+		m = sendModified(m, tea.KeyEnter, tea.ModCtrl)
+		m = sendModified(m, 't', tea.ModCtrl)
+		m = sendSpecial(m, tea.KeyDown)
+		m = sendSpecial(m, tea.KeyRight)
+		for _, ch := range "child" {
+			m = sendKey(m, ch)
+		}
+		m = sendSpecial(m, tea.KeyDown)
+		line := rawLineContaining(t, viewContent(m), "child.txt")
+		assert.Equal(t, selectedRowBg, styledRuneStyles(line)['c'].bg)
+		width := e.Tree().PinnedPane().Area().Width
+		session := filepath.Join(dir, ".toe", "session.json")
+		assert.NoError(t, e.SaveSession(session, nil))
+
+		next, restored := pickerPaneModel(t, dir)
+		_, ok, err := restored.RestoreSession(session)
+		assert.NoError(t, err)
+		assert.True(t, ok)
+		next = resize(next, 120, 30)
+		pinned := restored.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		assert.Equal(t, width, pinned.Area().Width)
+		assert.Equal(t, pinned.ID(), restored.Tree().Focus())
+		out := stripANSI(viewContent(next))
+		assert.Contains(t, out, "folder")
+		assert.Contains(t, out, "nested/")
+		assert.NotContains(t, out, "note.txt")
+		line = rawLineContaining(t, viewContent(next), "child.txt")
+		assert.Equal(t, selectedRowBg, styledRuneStyles(line)['c'].bg)
+	})
+
+	t.Run("keeps the last terminal running", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: opens a real pty")
+		}
+		m, e := pickerPaneModel(t, t.TempDir())
+		path := filepath.Join(e.Cwd(), "picked.txt")
+		testutil.WriteFile(t, path, []byte("example"))
+		terminal, err := ui.NewTerminalPane(e, "/bin/cat", geom.Size{})
+		if !assert.NoError(t, err) {
+			return
+		}
+		t.Cleanup(func() { ui.CloseAllTerminalPanes(e) })
+		id := e.Tree().Focus()
+		e.DisplacePane(id, terminal)
+		m = sendKey(sendModified(m, '\\', tea.ModCtrl), ':')
+		assert.Contains(t, stripANSI(viewContent(m)), "Command")
+		assert.Equal(t, terminal, e.FocusedPane())
+		m = sendSpecial(m, tea.KeyEscape)
+		m = sendKey(sendModified(m, '\\', tea.ModCtrl), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		for _, ch := range "picked" {
+			m = sendKey(m, ch)
+		}
+		m = sendSpecial(m, tea.KeyEnter)
+		assert.Equal(t, terminal, e.Tree().Get(id))
+		assert.Equal(t, path, e.FocusedView().Path())
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+
+		first := e.Tree().Focus()
+		second := e.HSplitNew()
+		if !assert.NotNil(t, second) {
+			return
+		}
+		e.FocusPane(id)
+		e.FocusPane(pinned.ID())
+		sendSpecial(m, tea.KeyEnter)
+		assert.Equal(t, second.ID(), e.Tree().Focus())
+		assert.Equal(t, path, second.Path())
+		assert.Equal(t, path, e.Tree().Get(first).Path())
+		assert.Equal(t, terminal, e.Tree().Get(id))
+		assert.Equal(t, 4, e.Tree().Count())
+	})
+}
+
+func TestPinnedChangedFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("slow: creates a Git repository")
+	}
+	testutil.RequireGit(t)
+	dir, err := filepath.EvalSymlinks(testutil.GitRepo(t))
+	assert.NoError(t, err)
+	body := strings.Repeat("diff context\n", 40)
+	shared := "keep context\nremove only\nbefore second\n"
+	base := "header\ncommitted\n" + shared + "old second\n" + body
+	staged := "header\nstaged version\n" + shared + "staged second\n" + body
+	work := "new heading\nheader\nworking version\nkeep context\n" +
+		"before second\nstaged second\n" + body
+	path := testutil.GitCommitFile(t, dir, "change.txt", []byte(base))
+	testutil.WriteFile(t, path, []byte(staged))
+	testutil.RunGit(t, dir, "add", "change.txt")
+	testutil.WriteFile(t, path, []byte(work))
+
+	m, e := pickerPaneModel(t, dir)
+	e.Options().InactiveDim = 0
+	s := vcs.Attach(e)
+	t.Cleanup(s.Close)
+	topPath := filepath.Join(dir, "top.txt")
+	bottomPath := filepath.Join(dir, "bottom.txt")
+	testutil.WriteFile(t, topPath, []byte("top buffer\n"))
+	testutil.WriteFile(t, bottomPath, []byte(strings.Repeat("bottom buffer\n", 40)))
+	top, err := e.OpenFile(topPath)
+	assert.NoError(t, err)
+	doc, err := e.SwitchOrOpenDoc(bottomPath)
+	assert.NoError(t, err)
+	bottom := e.HSplit(doc.ID())
+	if !assert.NotNil(t, bottom) {
+		return
+	}
+	assert.Equal(t, bottom.ID(), e.Tree().Focus())
+	_ = viewContent(m)
+	m = mouse(m, tea.MouseWheelMsg{
+		X:      bottom.Area().X + 3,
+		Y:      bottom.Area().Y + 2,
+		Button: tea.MouseWheelDown,
+	})
+	_ = viewContent(m)
+	sel := doc.SelectionFor(bottom.ID())
+	before := bottom.Offset()
+	assert.Positive(t, before.Anchor)
+
+	m = sendKeyAndFeed(sendKey(m, ' '), 'g')
+	for _, ch := range "change.txt" {
+		m = sendKeyAndFeed(m, ch)
+	}
+	row := rawLineContaining(t, viewContent(m), "keep context")
+	popupBg := styledRuneStyles(row)['x'].bg
+	m = sendModified(m, 't', tea.ModCtrl)
+	frame := stripANSI(viewContent(m))
+	assert.Contains(t, frame, "+ staged version")
+	assert.NotContains(t, frame, "working version")
+	assert.Contains(t, frame, "bottom buffer")
+	assert.Contains(t, frame, "top buffer")
+	diffRow := rawLineContaining(t, viewContent(m), "keep context")
+	assert.Equal(t, popupBg, styledRuneStyles(diffRow)['x'].bg)
+
+	m = sendSpecial(m, tea.KeyDown)
+	assert.Contains(t, stripANSI(viewContent(m)), "bottom buffer")
+	m = sendSpecial(m, tea.KeyDown)
+	frame = stripANSI(viewContent(m))
+	assert.Contains(t, frame, "- staged version")
+	assert.Contains(t, frame, "+ working version")
+	m = mouse(m, tea.MouseWheelMsg{
+		X:      bottom.Area().X + 3,
+		Y:      bottom.Area().Y + 2,
+		Button: tea.MouseWheelDown,
+	})
+	m = mouse(m, tea.MouseWheelMsg{
+		X:      bottom.Area().X + 3,
+		Y:      bottom.Area().Y + 2,
+		Button: tea.MouseWheelDown,
+	})
+	assert.NotContains(t, stripANSI(viewContent(m)), "working version")
+	assert.Equal(t, e.Tree().PinnedPane().ID(), e.Tree().Focus())
+
+	m = sendSpecial(m, tea.KeyEscape)
+	frame = stripANSI(viewContent(m))
+	assert.Contains(t, frame, "bottom buffer")
+	assert.Contains(t, frame, "top buffer")
+	assert.NotContains(t, frame, "diff context")
+	assert.Equal(t, before, bottom.Offset())
+	assert.Equal(t, sel, doc.SelectionFor(bottom.ID()))
+
+	m = sendWindowKey(m, 'h')
+	_ = viewContent(m)
+	m = mouse(m, tea.MouseClickMsg{
+		X:      top.Area().Right() - 3,
+		Y:      top.Area().Y + 2,
+		Button: tea.MouseLeft,
+	})
+	assert.Equal(t, e.Tree().PinnedPane().ID(), e.Tree().Focus())
+	m = mouse(m, tea.MouseReleaseMsg{Button: tea.MouseLeft})
+	m = clickPickerText(t, m, "king version")
+	assert.Equal(t, bottom.ID(), e.Tree().Focus())
+	assert.Equal(t, path, bottom.Path())
+	assert.Equal(t, topPath, top.Path())
+	picked := e.FocusedDocument()
+	assert.Equal(t,
+		strings.Index(work, "king version"),
+		picked.SelectionFor(bottom.ID()).Primary().Cursor(picked.Text()),
+	)
+
+	m = sendWindowKey(m, 'h')
+	m = clickPickerText(t, m, "move only")
+	assert.Equal(t,
+		strings.Index(work, "before second"),
+		picked.SelectionFor(bottom.ID()).Primary().Cursor(picked.Text()),
+	)
+
+	m = sendWindowKey(m, 'h')
+	m = sendSpecial(m, tea.KeyUp)
+	m = sendSpecial(m, tea.KeyUp)
+	clickPickerText(t, m, "aged second")
+	assert.Equal(t,
+		strings.Index(work, "aged second"),
+		picked.SelectionFor(bottom.ID()).Primary().Cursor(picked.Text()),
+	)
+}
+
+func clickPickerText(t *testing.T, m ui.Model, text string) ui.Model {
+	t.Helper()
+	for y, line := range strings.Split(stripANSI(viewContent(m)), "\n") {
+		if prefix, _, ok := strings.Cut(line, text); ok {
+			return mouse(m, tea.MouseClickMsg{
+				X:      runewidth.StringWidth(prefix),
+				Y:      y,
+				Button: tea.MouseLeft,
+			})
+		}
+	}
+	assert.Fail(t, "missing picker text "+text)
+	return m
+}
+
+func pickerPaneModel(t *testing.T, dir string) (ui.Model, *view.Editor) {
+	t.Helper()
+	e := view.NewEditor(dir)
+	km := command.NewKeymaps()
+	m := ui.New(e, km)
+	t.Cleanup(m.Close)
+	_, err := builtin.Register(m, km)
+	assert.NoError(t, err)
+	return resize(m, 120, 30), e
+}
+
+func sendWindowKey(m ui.Model, key rune) ui.Model {
+	return sendKey(sendModified(m, 'w', tea.ModCtrl), key)
+}

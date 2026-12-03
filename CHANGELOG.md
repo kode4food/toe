@@ -2,6 +2,14 @@
 
 Notable changes to toe.
 
+## 0.4.23
+
+### Interface
+
+- Pin a picker on the left with `Ctrl+t` or the pin icon. The picker comes back when you restore your session
+- Pinned pickers show a Preview popup over the right-hand panes while focused
+- Press `Ctrl+\`, then `:` to open the command prompt from any pane, including terminals and pinned pickers
+
 ## 0.4.22
 
 ### Interface

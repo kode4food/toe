@@ -60,7 +60,7 @@ func New(e *view.Editor, km *command.Keymaps) Model {
 	registerBinaryPane(e)
 	comp := &Compositor{}
 	comp.Push(ec)
-	return Model{
+	m := Model{
 		compositor: comp,
 		context:    cx,
 		component:  ec,
@@ -73,10 +73,15 @@ func New(e *view.Editor, km *command.Keymaps) Model {
 			}),
 		),
 	}
+	m.registerPickerPanes()
+	return m
 }
 
 // Close releases the model's long-lived resources, such as file watches
 func (m Model) Close() {
+	if p := m.context.pinnedPicker(); p != nil && pickerStateKey(p.component.state.source) == "" {
+		p.Shutdown()
+	}
 	for _, p := range m.context.picker.saved {
 		p.stop()
 	}
@@ -112,7 +117,7 @@ func (m Model) SetCompletionOptions(opts CompletionOptions) {
 
 // Init fires the startup cmd if one was set before the program started
 func (m Model) Init() tea.Cmd {
-	return m.initCmd
+	return tea.Batch(m.initCmd, m.restorePinnedPicker())
 }
 
 // Update delegates events to the compositor, except terminal and image ones
@@ -149,6 +154,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.imageDisplayFrameCmd()
 	default:
 		picker, feedCmd := handlePickerMessage(msg)
+		if p := cx.pinnedPicker(); p != nil && p.component.state == picker {
+			p.MarkDirty()
+		}
 		for _, layer := range m.compositor.layers {
 			if p, ok := layer.(*PickerComponent); ok && p.state == picker {
 				p.markDirty()
@@ -156,7 +164,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.component.cancelAutoSizeFor(msg)
 		cmd := m.compositor.HandleEvent(cx, msg)
-		cmd = tea.Batch(cmd, feedCmd, m.pushNextLayer())
+		cmd = tea.Batch(cmd, feedCmd, m.restorePinnedPicker(), m.pushNextLayer())
 		cx.fileWatcher.sync(cx.Editor)
 		return m, tea.Batch(
 			cmd, m.component.autoSizeCmd(), m.imageDisplayFrameCmd(), cellSizeQueryCmd(msg),
@@ -217,7 +225,7 @@ func (m Model) resume() tea.Cmd {
 }
 
 func (m Model) pickerImageCmd() tea.Cmd {
-	if p, ok := m.compositor.activePreviewImager(); ok {
+	if p, ok := m.compositor.activePreviewImager(m.context); ok {
 		return p.previewImageCmd(m.context, m.compositor.size)
 	}
 	return nil
@@ -248,12 +256,11 @@ func (m Model) hasImageSurface() bool {
 }
 
 func (m Model) previewHasImage() bool {
-	p, ok := m.compositor.activePreviewImager()
-	if !ok {
-		return false
-	}
 	cx := m.context
-	return cx.images.graphics || p.hasPreviewImage(cx, m.compositor.size)
+	if p, ok := m.compositor.activePreviewImager(cx); ok {
+		return cx.images.graphics || p.hasPreviewImage(cx, m.compositor.size)
+	}
+	return false
 }
 
 func (m Model) markImageDirty() {
@@ -265,7 +272,7 @@ func (m Model) markImageDirty() {
 		}
 		return true
 	})
-	if p, ok := m.compositor.activePreviewImager(); ok {
+	if p, ok := m.compositor.activePreviewImager(cx); ok {
 		p.markDirty()
 	}
 }

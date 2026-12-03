@@ -33,6 +33,13 @@ type (
 	}
 )
 
+const (
+	lspLocationsPickerID        = "lsp-locations"
+	lspSymbolsPickerID          = "lsp-symbols"
+	lspWorkspaceSymbolsPickerID = "lsp-workspace-symbols"
+	lspWorkspaceCommandPickerID = "lsp-workspace-command"
+)
+
 // PickerStateKey starts each location request with fresh picker state
 func (l *lspLocationSource) PickerStateKey() string {
 	return ""
@@ -41,7 +48,7 @@ func (l *lspLocationSource) PickerStateKey() string {
 func newLSPLocationPicker(e *view.Editor, request locationRequest) *Picker {
 	return NewPicker(e, &lspLocationSource{
 		Editor:  e,
-		Ident:   "lsp-locations",
+		Ident:   lspLocationsPickerID,
 		Label:   "Locations",
 		Cols:    []string{""},
 		request: request,
@@ -51,7 +58,7 @@ func newLSPLocationPicker(e *view.Editor, request locationRequest) *Picker {
 func newLSPSymbolPicker(e *view.Editor, docID view.DocumentId, symbols []view.Symbol) *Picker {
 	return NewPicker(e, &lspSymbolSource{
 		Editor:      e,
-		Ident:       "lsp-symbols",
+		Ident:       lspSymbolsPickerID,
 		Label:       "Document Symbols",
 		Cols:        []string{"", ""},
 		MatchCol:    1,
@@ -64,7 +71,7 @@ func newLSPSymbolPicker(e *view.Editor, docID view.DocumentId, symbols []view.Sy
 func newLSPWorkspaceSymbolPicker(e *view.Editor) *Picker {
 	return NewPicker(e, &lspWorkspaceSymbolSource{
 		Editor:      e,
-		Ident:       "lsp-workspace-symbols",
+		Ident:       lspWorkspaceSymbolsPickerID,
 		Label:       "Workspace Symbols",
 		Cols:        []string{"", ""},
 		MatchCol:    1,
@@ -243,7 +250,7 @@ func LSPWorkspaceCommandPicker(e *view.Editor) *Picker {
 	}
 	return NewPicker(e, &lspWorkspaceCommandSource{
 		Editor:   e,
-		Ident:    "lsp-workspace-command",
+		Ident:    lspWorkspaceCommandPickerID,
 		Label:    "Language Server Commands",
 		Cols:     []string{"command"},
 		commands: commands,

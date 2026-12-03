@@ -10,10 +10,8 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 	highlight := args.highlight
 	ws := args.opts.Whitespace
 	ig := args.opts.IndentGuides
-	// syntax spans have stripped backgrounds, so patch popup bg onto every row rather than letting
-	// the terminal default show through
-	fillTUI := tui.Style{}.Bg(args.theme.Get("ui.popup").BgColor())
-	popupBg := fillTUI.BgColor()
+	// Syntax spans have stripped backgrounds, so fill each row with the picker background
+	fillTUI := tui.Style{}.Bg(args.background)
 
 	markerW := 0
 	if len(args.diffLines) > 0 {
@@ -62,6 +60,12 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 		})
 	}
 	args.hScroll = hOff
+	if args.hit != nil {
+		args.hit.setViewport(args.text, geom.Point{
+			X: contentX,
+			Y: args.area.Y,
+		}, args.format, hOff)
+	}
 	var hlBg tui.Color
 	if args.hlFrom >= 0 {
 		hlBg = args.theme.Get("ui.highlight").BgColor()
@@ -105,7 +109,10 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 			colWidth:   contentW,
 		},
 		afterRow: func(at geom.Point, row viewRowEntry, first bool) {
-			bg := popupBg
+			if args.hit != nil {
+				args.hit.rows = append(args.hit.rows, previewHitRow{entry: row})
+			}
+			bg := args.background
 			if args.hlFrom >= 0 && row.logLine >= args.hlFrom &&
 				row.logLine <= args.hlTo {
 				bg = hlBg
@@ -118,7 +125,7 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 			buf.FillRange(markerAt, markerW, fillTUI)
 			if kind, ok := args.diffLines[row.logLine]; ok && first {
 				marker, style := previewDiffMarker(kind, args.styles)
-				buf.SetString(markerAt, marker, style.Bg(popupBg))
+				buf.SetString(markerAt, marker, style.Bg(args.background))
 			}
 		},
 	}

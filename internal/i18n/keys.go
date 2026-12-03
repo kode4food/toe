@@ -3,6 +3,7 @@ package i18n
 const (
 	PromptCommand Key = "prompt.command"
 	ToastTitle    Key = "toast.title"
+	TitlePreview  Key = "title.preview"
 
 	ErrorMessage       Key = "error.message"
 	ErrorNoDocument    Key = "error.noDocument"

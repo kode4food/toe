@@ -31,6 +31,8 @@ type (
 )
 
 const (
+	changedFilesPickerID = "changed-files"
+
 	fileModifiedIcon  = "\uf459" // '' - nf-oct-diff_modified
 	fileAddedIcon     = "\uf457" // '' - nf-oct-diff_added
 	fileRemovedIcon   = "\uf458" // '' - nf-oct-diff_removed
@@ -84,7 +86,7 @@ var (
 func NewChangedFilePicker(e *view.Editor) *Picker {
 	return NewPicker(e, &changedFilePickerSource{
 		Editor:      e,
-		Ident:       "changed-files",
+		Ident:       changedFilesPickerID,
 		Label:       "Changed Files",
 		Cols:        []string{"", ""},
 		MatchCol:    1,

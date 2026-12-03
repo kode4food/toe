@@ -36,6 +36,7 @@ func (e *Editor) Save(force bool) error {
 
 // NewDocument creates a new empty scratch document and makes it the focused view
 func (e *Editor) NewDocument() *View {
+	e.focusContentPane()
 	doc := e.newDocument()
 	doc.SetDisplayName(e.nextScratchName())
 	e.documents.byID[doc.ID()] = doc
@@ -287,6 +288,7 @@ func (e *Editor) SwitchBuffer(did DocumentId) bool {
 
 // ShowDocument displays an open document in the focused pane
 func (e *Editor) ShowDocument(did DocumentId) *View {
+	e.focusContentPane()
 	if e.SwitchBuffer(did) {
 		return e.FocusedView()
 	}

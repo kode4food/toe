@@ -289,6 +289,7 @@ func (r *renderPass) renderEditorContent(buf *tui.Buffer) {
 	th := cx.Theme()
 	cache := r.editor.cache
 
+	picker := cx.pinnedPicker()
 	redrawAll := r.needsFullRedraw(cache)
 	bgTUI := th.Get("ui.background")
 	if redrawAll {
@@ -301,8 +302,9 @@ func (r *renderPass) renderEditorContent(buf *tui.Buffer) {
 		y0 = 1
 	}
 
-	focus := cx.Editor.Tree().Focus()
-	cx.Editor.Tree().RangeVisible(func(p view.Pane) bool {
+	tree := cx.Editor.Tree()
+	focus := tree.Focus()
+	tree.RangeVisible(func(p view.Pane) bool {
 		focused := p.ID() == focus
 		paneBg := cx.ThemeFor(focused).Get("ui.background")
 		switch pane := p.(type) {
@@ -366,14 +368,32 @@ func (r *renderPass) renderEditorContent(buf *tui.Buffer) {
 			}) {
 				r.renderBinaryPane(buf, pane, y0, focused)
 			}
+		case *pickerPane:
+			r.renderPickerPane(buf, pane, y0, focused)
 		}
 		return true
 	})
-
 	sepTUI := th.Get("ui.border")
+	var pickerRule geom.Area
+	var pickerRuleStyle tui.Style
 	vertCells := make(map[[2]int]bool)
 	horizCells := make(map[[2]int]bool)
-	cx.Editor.Tree().WalkSeparators(func(s view.Separator) {
+	if picker != nil && !picker.component.bounds.IsEmpty() {
+		a := picker.Area()
+		pickerRule = geom.Area{
+			X:      a.X,
+			Y:      a.Y + pickerPromptRows - 1,
+			Width:  a.Width,
+			Height: 1,
+		}
+		pickerTheme := cx.ThemeFor(picker.ID() == focus)
+		pickerBg := pickerTheme.Get("ui.background").BgColor()
+		pickerRuleStyle = pickerTheme.Get("ui.border").Bg(pickerBg)
+		for x := range a.Width {
+			horizCells[[2]int{a.X + x, pickerRule.Y}] = true
+		}
+	}
+	tree.WalkSeparators(func(s view.Separator) {
 		if s.Layout == view.LayoutVertical {
 			for row := s.Y; row < s.Y+s.Height; row++ {
 				vertCells[[2]int{s.X, row}] = true
@@ -420,10 +440,16 @@ func (r *renderPass) renderEditorContent(buf *tui.Buffer) {
 				right: horizCells[[2]int{x + 1, y}],
 			})
 		}
-		buf.SetString(geom.Point{
+		at := geom.Point{
 			X: x,
-			Y: y0 + y,
-		}, ch, sepTUI)
+			Y: y,
+		}
+		st := sepTUI
+		if pickerRule.Contains(at) {
+			st = pickerRuleStyle
+		}
+		at.Y += y0
+		buf.SetString(at, ch, st)
 	}
 
 	r.renderDiagnosticPopup(buf)

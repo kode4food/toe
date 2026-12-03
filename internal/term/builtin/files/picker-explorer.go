@@ -64,7 +64,7 @@ func newFileExplorerSource(
 ) *fileExplorerSource {
 	return &fileExplorerSource{
 		Editor: e,
-		Ident:  "file-explorer",
+		Ident:  explorerPickerID,
 		Label:  "File Explorer",
 		Cols:   []string{"name"},
 		Scope:  filepath.Clean(root),

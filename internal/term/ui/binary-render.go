@@ -83,7 +83,7 @@ func (r *renderPass) renderBinaryStatus(buf *tui.Buffer, pane *BinaryPane, y0 in
 		text:  fmt.Sprintf("%d / %d bytes", pane.offset, pane.size),
 		style: baseTUI,
 	}}
-	r.paintStatus(buf, statusRow{
+	r.paintStatus(buf, &statusRow{
 		at: geom.Point{
 			X: a.X,
 			Y: y0 + a.Bottom(),

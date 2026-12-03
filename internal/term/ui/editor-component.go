@@ -203,6 +203,9 @@ func (m Model) SetAnimation(enabled bool) {
 // HandleEvent routes keys, mouse, and editor messages to the panes
 func (ec *EditorComponent) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea.Cmd) {
 	cx.fileWatcher.sync(cx.Editor)
+	if result, cmd := ec.handlePinnedPicker(msg); result.Consumed {
+		return result, cmd
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		return ec.handleWindowSize(msg)
@@ -461,6 +464,10 @@ func (ec *EditorComponent) autoSaveCmd() tea.Cmd {
 	return tea.Tick(d, func(time.Time) tea.Msg {
 		return autoSaveMsg{gen: gen}
 	})
+}
+
+func (k *keyState) pending() bool {
+	return k != nil && (len(k.path) > 0 || k.continuation != nil)
 }
 
 func (a *animationState) start() int {

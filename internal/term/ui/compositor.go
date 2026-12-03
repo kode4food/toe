@@ -107,7 +107,7 @@ func (c *Compositor) Render(cx *Context) *tui.Frame {
 	if len(c.layers) == 0 {
 		return nil
 	}
-	cx.composition.singleLayer = len(c.layers) == 1
+	cx.composition.singleLayer = len(c.layers) == 1 && len(cx.composition.regions) == 0
 	cx.composition.changed = !slices.Equal(c.lastOverlays, c.layers[1:])
 	c.lastOverlays = slices.Clone(c.layers[1:])
 	return c.renderViaBuffer(cx)
@@ -184,11 +184,14 @@ func (c *Compositor) refreshEditorHighlight() tea.Cmd {
 	return nil
 }
 
-func (c *Compositor) activePreviewImager() (previewImager, bool) {
+func (c *Compositor) activePreviewImager(cx *Context) (previewImager, bool) {
 	for _, v := range slices.Backward(c.layers) {
 		if p, ok := v.(previewImager); ok {
 			return p, true
 		}
+	}
+	if p := cx.pinnedPicker(); p != nil {
+		return p.component, true
 	}
 	return nil, false
 }
@@ -196,6 +199,9 @@ func (c *Compositor) activePreviewImager() (previewImager, bool) {
 func (c *Compositor) renderViaBuffer(cx *Context) *tui.Frame {
 	br := c.layers[0].(BufferRenderer)
 	placements := make([]bufferOverlayPlacement, 0, len(c.layers)-1)
+	if pl, ok := cx.pinnedPreviewPlacement(c.size); ok {
+		placements = append(placements, pl)
+	}
 	for i := 1; i < len(c.layers); i++ {
 		ov := c.layers[i].(BufferOverlayComponent)
 		if pl, active := ov.Layout(cx, c.size); active {

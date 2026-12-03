@@ -16,7 +16,7 @@ func (t *Tree) recalculate() {
 		t.focus = t.root
 		return
 	}
-	if t.maximized != 0 {
+	if t.maximized != 0 && t.pinned == 0 {
 		t.nodes[t.maximized].pane.SetArea(t.area)
 		return
 	}
@@ -28,6 +28,11 @@ func (t *Tree) recalculate() {
 		stack = stack[:len(stack)-1]
 
 		n := t.nodes[item.id]
+		if t.maximized != 0 && item.id == t.contentRoot() {
+			n.container.area = item.area
+			t.nodes[t.maximized].pane.SetArea(item.area)
+			continue
+		}
 		if n.pane != nil {
 			n.pane.SetArea(item.area)
 			continue
@@ -78,6 +83,8 @@ func (t *Tree) recalculate() {
 				switch {
 				case i == ln-1:
 					childW = max(a.X+a.Width-childX, 1)
+				case child == t.pinned:
+					childW = pinnedPaneWidth(usable, c.ratios[i])
 				case c.ratios != nil && i < len(c.ratios):
 					childW = max(ratioCells(usable, c.ratios[i]), minPaneWidth)
 				default:
@@ -101,4 +108,9 @@ func (t *Tree) recalculate() {
 
 func ratioCells(usable int, ratio float64) int {
 	return int(math.Round(float64(usable) * ratio))
+}
+
+func pinnedPaneWidth(usable int, ratio float64) int {
+	width := max(ratioCells(usable, ratio), minPaneWidth)
+	return min(width, max(usable-minPaneWidth, usable/2))
 }

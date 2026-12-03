@@ -52,6 +52,9 @@ func (t *Tree) Prev() Id {
 
 // Transpose flips the layout of the container holding the focused pane
 func (t *Tree) Transpose() {
+	if t.focus == t.pinned {
+		return
+	}
 	t.Unmaximize()
 	parent := t.nodes[t.focus].parent
 	if c := t.nodes[parent].container; c != nil {
@@ -93,7 +96,7 @@ func (t *Tree) FindSplitInDirection(id Id, dir Direction) (Id, bool) {
 func (t *Tree) SwapSplitInDirection(dir Direction) bool {
 	t.Unmaximize()
 	target, ok := t.FindSplitInDirection(t.focus, dir)
-	if !ok {
+	if !ok || t.focus == t.pinned || target == t.pinned {
 		return false
 	}
 	focus := t.focus

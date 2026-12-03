@@ -1,40 +1,65 @@
 package ui
 
 import (
+	"github.com/mattn/go-runewidth"
+
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/tui"
 )
 
+type pickerBoxFrame struct {
+	borderStyle  tui.Style
+	contentStyle tui.Style
+	title        string
+	pinLabel     string
+	listWidth    int
+}
+
+const (
+	pickerMinTitleWidth = 6
+	pickerPinIcon       = "\U000f0403"
+	pickerUnpinIcon     = "\U000f0404"
+	pickerPinASCII      = "[+]"
+	pickerUnpinASCII    = "[-]"
+)
+
+func (p *PickerComponent) pinGlyph(nerd bool) string {
+	switch {
+	case p.pane != nil && nerd:
+		return pickerUnpinIcon
+	case p.pane != nil:
+		return pickerUnpinASCII
+	case nerd:
+		return pickerPinIcon
+	default:
+		return pickerPinASCII
+	}
+}
+
 type (
-	pickerBoxFrame struct {
-		borderStyle  tui.Style
-		contentStyle tui.Style
-		title        string
+	drawSplitArgs struct {
+		buffer    *tui.Buffer
+		area      geom.Area
+		leftWidth int
+		cutY      int
 	}
 
-	pickerBoxAreas struct {
+	drawSplitRes struct {
 		left  geom.Area
 		right geom.Area
 	}
 )
 
-type drawSplitArgs struct {
-	buffer    *tui.Buffer
-	area      geom.Area
-	leftWidth int
-	cutY      int
-}
-
-func (f pickerBoxFrame) drawSplit(args drawSplitArgs) pickerBoxAreas {
+func (p *pickerBoxFrame) drawSplit(args drawSplitArgs) drawSplitRes {
 	area := args.area
 	rw := max(area.Width-args.leftWidth-3, 0)
-	pop := f.popup()
+	pop := p.popup()
 	pop.drawInto(args.buffer, area)
 	if area.Width < 2 || area.Height < 2 {
-		return pickerBoxAreas{}
+		return drawSplitRes{}
 	}
-	drawPopupTitle(args.buffer, area, f.title, f.borderStyle)
 	pop.divider(args.buffer, area, 1+args.leftWidth)
+	p.drawTitle(args.buffer, area)
 	if args.cutY > 0 {
 		drawPopupRule(drawPopupRuleArgs{
 			buf: args.buffer,
@@ -43,10 +68,10 @@ func (f pickerBoxFrame) drawSplit(args drawSplitArgs) pickerBoxAreas {
 				Y: area.Y + args.cutY,
 			},
 			width: args.leftWidth + 2,
-			style: f.borderStyle,
+			style: p.borderStyle,
 		})
 	}
-	return pickerBoxAreas{
+	return drawSplitRes{
 		left: geom.Area{
 			Point: area.Add(geom.Point{
 				X: 1,
@@ -70,12 +95,12 @@ func (f pickerBoxFrame) drawSplit(args drawSplitArgs) pickerBoxAreas {
 	}
 }
 
-func (f pickerBoxFrame) drawSingle(buf *tui.Buffer, area geom.Area, cutY int) geom.Area {
-	inner := f.popup().drawInto(buf, area)
+func (p *pickerBoxFrame) drawSingle(buf *tui.Buffer, area geom.Area, cutY int) geom.Area {
+	inner := p.popup().drawInto(buf, area)
 	if area.Width < 2 || area.Height < 2 {
 		return geom.Area{}
 	}
-	drawPopupTitle(buf, area, f.title, f.borderStyle)
+	p.drawTitle(buf, area)
 	if cutY > 0 {
 		drawPopupRule(drawPopupRuleArgs{
 			buf: buf,
@@ -84,15 +109,38 @@ func (f pickerBoxFrame) drawSingle(buf *tui.Buffer, area geom.Area, cutY int) ge
 				Y: area.Y + cutY,
 			},
 			width: area.Width,
-			style: f.borderStyle,
+			style: p.borderStyle,
 		})
 	}
 	return inner
 }
 
-func (f pickerBoxFrame) popup() popup {
+func (p *pickerBoxFrame) popup() popup {
 	return popup{
-		borderStyle:  f.borderStyle,
-		contentStyle: f.contentStyle,
+		borderStyle:  p.borderStyle,
+		contentStyle: p.contentStyle,
+	}
+}
+
+func (p *pickerBoxFrame) drawTitle(buf *tui.Buffer, area geom.Area) {
+	button := p.pinArea(area)
+	if !button.IsEmpty() {
+		area.Width = button.X - area.X
+		buf.SetString(button.Point, p.pinLabel, p.borderStyle)
+	}
+	drawPopupTitle(buf, area, p.title, p.borderStyle)
+}
+
+func (p *pickerBoxFrame) pinArea(area geom.Area) geom.Area {
+	area.Width = p.listWidth
+	width := runewidth.StringWidth(p.pinLabel)
+	if width == 0 || area.Width < width+pickerMinTitleWidth {
+		return geom.Area{}
+	}
+	return geom.Area{
+		X:      area.Right() - width,
+		Y:      area.Y,
+		Width:  width,
+		Height: 1,
 	}
 }

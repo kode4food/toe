@@ -67,12 +67,17 @@ func NewFilePickerInDir(dir string) ui.PickerFunc {
 func newFilePickerSource(e *view.Editor, dir string) *filePickerSource {
 	return &filePickerSource{
 		Editor: e,
-		Ident:  "open-file",
+		Ident:  filePickerID,
 		Label:  "Open File",
 		Cols:   []string{""},
 		Scope:  resolvePickerWalkRoot(dir),
 		dir:    dir,
 	}
+}
+
+// SnapshotRoot returns the root of the file picker
+func (f *filePickerSource) SnapshotRoot() string {
+	return f.dir
 }
 
 // Load walks the workspace for files, honoring ignore rules

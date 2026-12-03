@@ -11,6 +11,7 @@ import (
 
 type (
 	diffPreviewRender struct {
+		hit       *previewHitMap
 		highlight func(string) tui.Style
 		working   *previewDocEntry
 		base      *previewDocEntry
@@ -26,8 +27,9 @@ type (
 		vScroll *previewScroll
 		hScroll int
 
-		theme  *theme.Theme
-		styles *styles
+		theme      *theme.Theme
+		styles     *styles
+		background tui.Color
 	}
 
 	diffPreviewLine struct {
@@ -158,16 +160,16 @@ func allLines(text core.Rope, kind diffLineKind, mark scrollMarkKind) []diffPrev
 }
 
 func renderDiffPreviewInto(buf *tui.Buffer, args *diffPreviewRender) {
-	fillTUI := tui.Style{}.Bg(args.theme.Get("ui.popup").BgColor())
-	popupBg := fillTUI.BgColor()
+	background := args.background
+	fillTUI := tui.Style{}.Bg(background)
 	addedBg := tintToward(tintColors{
-		base:      popupBg,
+		base:      background,
 		accent:    args.theme.Get("diff.plus").FgColor(),
 		amount:    tintAmount,
 		trueColor: args.styles.trueColor,
 	})
 	removedBg := tintToward(tintColors{
-		base:      popupBg,
+		base:      background,
 		accent:    args.theme.Get("diff.minus").FgColor(),
 		amount:    tintAmount,
 		trueColor: args.styles.trueColor,
@@ -213,6 +215,12 @@ func renderDiffPreviewInto(buf *tui.Buffer, args *diffPreviewRender) {
 	}
 	args.hScroll = hOff
 	rr.colStart = hOff
+	if args.hit != nil {
+		args.hit.setViewport(args.working.rope, geom.Point{
+			X: contentX,
+			Y: args.area.Y,
+		}, args.format, hOff)
+	}
 
 	for row := range args.area.Height {
 		at := geom.Point{
@@ -220,7 +228,7 @@ func renderDiffPreviewInto(buf *tui.Buffer, args *diffPreviewRender) {
 			Y: args.area.Y + row,
 		}
 		buf.FillRange(at, paneW, fillTUI)
-		buf.PatchBgRange(at, paneW, popupBg)
+		buf.PatchBgRange(at, paneW, background)
 	}
 	row := 0
 	skip := top.Row
@@ -233,6 +241,11 @@ func renderDiffPreviewInto(buf *tui.Buffer, args *diffPreviewRender) {
 			rr.hlSpans = nil
 		}
 		if !rr.prepareLine(src, dl.line) {
+			if args.hit != nil {
+				args.hit.rows = append(args.hit.rows, previewHitRow{
+					entry: viewRowEntry{filler: true},
+				})
+			}
 			row++
 			skip = 0
 			continue
@@ -240,15 +253,15 @@ func renderDiffPreviewInto(buf *tui.Buffer, args *diffPreviewRender) {
 
 		sign := " "
 		signStyle := fillTUI
-		bg := popupBg
+		bg := background
 		switch dl.kind {
 		case diffLineAdded:
 			sign = "+"
-			signStyle = args.styles.diffAdded.Bg(popupBg)
+			signStyle = args.styles.diffAdded.Bg(background)
 			bg = addedBg
 		case diffLineRemoved:
 			sign = "-"
-			signStyle = args.styles.diffRemoved.Bg(popupBg)
+			signStyle = args.styles.diffRemoved.Bg(background)
 			bg = removedBg
 		}
 		buf.SetString(
@@ -271,9 +284,11 @@ func renderDiffPreviewInto(buf *tui.Buffer, args *diffPreviewRender) {
 				Y: args.area.Y + row,
 			}
 			line := cr
+			prefixWidth := 0
 			if i > 0 {
 				line = prefix
 				line.append(cr)
+				prefixWidth = prefix.width
 			}
 			line.writeToBuffer(rowWriteArgs{
 				buf:       buf,
@@ -283,6 +298,16 @@ func renderDiffPreviewInto(buf *tui.Buffer, args *diffPreviewRender) {
 				startCol:  hOff,
 			})
 			buf.PatchBgRange(at, contentW, bg)
+			if args.hit != nil {
+				args.hit.rows = append(args.hit.rows, previewHitRow{
+					entry: viewRowEntry{
+						logLine:     dl.line,
+						offset:      cr.offset,
+						prefixWidth: prefixWidth,
+					},
+					removed: dl.kind == diffLineRemoved,
+				})
+			}
 			row++
 		}
 		skip = 0

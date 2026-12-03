@@ -70,7 +70,7 @@ func NewDiagnosticPicker(e *view.Editor) *ui.Picker {
 	}
 	return ui.NewPicker(e, &diagnosticPickerSource{
 		Editor:      e,
-		Ident:       "diagnostics",
+		Ident:       diagnosticPickerID,
 		Label:       "Diagnostics",
 		Cols:        []string{"", ""},
 		MatchCol:    1,
@@ -84,7 +84,7 @@ func NewDiagnosticPicker(e *view.Editor) *ui.Picker {
 func NewWorkspaceDiagnosticPicker(e *view.Editor) *ui.Picker {
 	return ui.NewPicker(e, &diagnosticPickerSource{
 		Editor:      e,
-		Ident:       "workspace-diagnostics",
+		Ident:       workspaceDiagnosticsID,
 		Label:       "Workspace Diagnostics",
 		Cols:        []string{"", ""},
 		MatchCol:    1,

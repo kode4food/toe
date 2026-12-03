@@ -73,11 +73,11 @@ var statusEdges = map[view.StatusLineEdges]statusEdge{
 	},
 }
 
-func (r statusRow) paint(buf *tui.Buffer) {
-	left := r.left
-	right := r.right
+func (s *statusRow) paint(buf *tui.Buffer) geom.Area {
+	left := s.left
+	right := s.right
 	for {
-		over := r.elemsWidth(left, false) + r.elemsWidth(right, true) - r.width
+		over := s.elemsWidth(left, false) + s.elemsWidth(right, true) - s.width
 		if over <= 0 {
 			break
 		}
@@ -96,84 +96,98 @@ func (r statusRow) paint(buf *tui.Buffer) {
 			break
 		}
 	}
-	buf.FillRange(r.at, r.width, r.baseStyle)
-	r.writeElems(buf, left, r.at.X, false)
-	r.writeElems(buf, right, r.at.X+r.width-r.elemsWidth(right, true), true)
+	buf.FillRange(s.at, s.width, s.baseStyle)
+	s.writeElems(buf, left, s.at.X, false)
+	width := s.elemsWidth(right, true)
+	x := s.at.X + s.width - width
+	s.writeElems(buf, right, x, true)
+	if width == 0 || width > s.width {
+		return geom.Area{}
+	}
+	return geom.Area{
+		X:      x,
+		Y:      s.at.Y,
+		Width:  width,
+		Height: 1,
+	}
 }
 
 // writeElems paints one side of the row; toLeft puts each divider on the leading edge, so the
 // right-hand run points back toward the middle
-func (r statusRow) writeElems(buf *tui.Buffer, elems []statusElem, x int, toLeft bool) {
+func (s *statusRow) writeElems(buf *tui.Buffer, elems []statusElem, x int, toLeft bool) {
 	for i, e := range elems {
-		st := r.styleFor(e)
-		text, sep := r.divider(elems, i, toLeft)
+		st := s.styleFor(e)
+		text, sep := s.divider(elems, i, toLeft)
 		if toLeft {
-			x = r.write(buf, x, text, sep)
+			x = s.write(buf, x, text, sep)
 		}
 		if !e.compact {
-			x = r.write(buf, x, " ", st)
+			x = s.write(buf, x, " ", st)
 		}
-		x = r.write(buf, x, e.text, st)
+		x = s.write(buf, x, e.text, st)
 		if !e.compact {
-			x = r.write(buf, x, " ", st)
+			x = s.write(buf, x, " ", st)
 		}
 		if !toLeft {
-			x = r.write(buf, x, text, sep)
+			x = s.write(buf, x, text, sep)
 		}
 	}
 }
 
 // divider is an element's outward edge: the solid glyph in its own background over the one it cuts
 // into, or the receding thin one where they match
-func (r statusRow) divider(elems []statusElem, idx int, toLeft bool) (string, tui.Style) {
+func (s *statusRow) divider(elems []statusElem, idx int, toLeft bool) (string, tui.Style) {
 	e := elems[idx]
 	if e.prose {
-		return "", r.baseStyle
+		return "", s.baseStyle
 	}
-	solid, thin := r.edge.solidRight, r.edge.thinRight
+	solid := s.edge.solidRight
+	thin := s.edge.thinRight
 	into := idx + 1
 	if toLeft {
-		solid, thin = r.edge.solidLeft, r.edge.thinLeft
+		solid = s.edge.solidLeft
+		thin = s.edge.thinLeft
 		into = idx - 1
 	}
-	st := r.styleFor(e)
-	bg, intoBg := st.BgColor(), r.neighborStyle(elems, into).BgColor()
+	st := s.styleFor(e)
+	bg := st.BgColor()
+	intoBg := s.neighborStyle(elems, into).BgColor()
 	if bg == intoBg {
 		return thin, st.Fg(bg.Blended(st.FgColor(), dividerBlendPct))
 	}
-	return solid, r.baseStyle.Fg(bg).Bg(intoBg)
+	return solid, s.baseStyle.Fg(bg).Bg(intoBg)
 }
 
 // styleFor puts a segment on the section background, unless it brought one of its own or the row is
 // unfocused, which leaves the whole row flat
-func (r statusRow) styleFor(e statusElem) tui.Style {
-	if e.prose || !r.focused || e.style.BgColor() != r.baseStyle.BgColor() {
+func (s *statusRow) styleFor(e statusElem) tui.Style {
+	if e.prose || !s.focused || e.style.BgColor() != s.baseStyle.BgColor() {
 		return e.style
 	}
-	return r.sectionStyle.Fg(e.style.FgColor())
+	return s.sectionStyle.Fg(e.style.FgColor())
 }
 
-func (r statusRow) neighborStyle(elems []statusElem, idx int) tui.Style {
+func (s *statusRow) neighborStyle(elems []statusElem, idx int) tui.Style {
 	if idx >= 0 && idx < len(elems) {
-		return r.styleFor(elems[idx])
+		return s.styleFor(elems[idx])
 	}
-	return r.baseStyle
+	return s.baseStyle
 }
 
-func (r statusRow) write(buf *tui.Buffer, x int, text string, style tui.Style) int {
+func (s *statusRow) write(buf *tui.Buffer, x int, text string, style tui.Style) int {
 	buf.SetString(geom.Point{
 		X: x,
-		Y: r.at.Y,
+		Y: s.at.Y,
 	}, text, style)
 	return x + runewidth.StringWidth(text)
 }
 
 // elemsWidth measures through divider, so the space reserved for an edge is always the glyph
 // writeElems will paint there
-func (r statusRow) elemsWidth(elems []statusElem, toLeft bool) int {
+func (s *statusRow) elemsWidth(elems []statusElem, toLeft bool) int {
 	w := 0
 	for i, e := range elems {
-		text, _ := r.divider(elems, i, toLeft)
+		text, _ := s.divider(elems, i, toLeft)
 		w += runewidth.StringWidth(e.text) + runewidth.StringWidth(text)
 		if !e.compact {
 			w += 2

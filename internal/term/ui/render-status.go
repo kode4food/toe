@@ -147,7 +147,7 @@ func (r *renderPass) renderStatus(args renderStatusArgs) {
 		spinFrame:  r.editor.spinner.phase,
 	}
 
-	r.paintStatus(buf, statusRow{
+	r.paintStatus(buf, &statusRow{
 		at:        args.at,
 		width:     width,
 		baseStyle: baseTUI,
@@ -159,7 +159,7 @@ func (r *renderPass) renderStatus(args renderStatusArgs) {
 
 // paintStatus is the only way a status row reaches the buffer, so the badges for editor-wide state
 // land on the corner row whatever pane owns it
-func (r *renderPass) paintStatus(buf *tui.Buffer, row statusRow) {
+func (r *renderPass) paintStatus(buf *tui.Buffer, row *statusRow) geom.Area {
 	if row.at.Y == r.size.Height-1 && row.at.X+row.width == r.size.Width {
 		row.right = append(row.right, r.cornerBadges(row.baseStyle)...)
 	}
@@ -167,7 +167,7 @@ func (r *renderPass) paintStatus(buf *tui.Buffer, row statusRow) {
 	opts := cx.Editor.Options()
 	row.edge = statusEdges[edgesFor(opts)]
 	row.sectionStyle = cx.Theme().Get("ui.statusline.section")
-	row.paint(buf)
+	return row.paint(buf)
 }
 
 func (r *renderPass) cornerBadges(base tui.Style) []statusElem {

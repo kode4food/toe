@@ -11,7 +11,7 @@ Every key press is dispatched through the keymap for the **current mode**. Norma
 
 **Key sequences and prefixes.** Many commands are bound to a sequence of keys, not a single press, `g` then `d`, or `Ctrl+w` then `v`. The first key of a sequence is a *prefix*; pressing it opens a popup listing the keys that can follow. The main prefixes are `g` (goto), `m` (match and surround), `z` and `Z` (view, the two are interchangeable), `[` and `]` (previous/next), `Ctrl+w` (windows), and the leader.
 
-**Leader.** `Space` opens the leader menu. `Ctrl+\` is equivalent and also works in terminal and image panes, where `Space` is passed through instead. See [Leader Menu](#leader-menu).
+**Leader.** `Ctrl+\` opens the leader menu from any pane. `Space` also opens it in Normal and Select modes and in image and binary panes. See [Leader Menu](#leader-menu).
 
 **Counts.** In Normal and Select mode, typing digits before a command repeats it that many times: `5j` moves down five lines, `10G` goes to line 10. A leading `0` is a command (line start), not a count. The pending count appears in the key popup and clears once the command runs. A count is only accepted before a command that takes one, and `Backspace` removes the last digit or key typed toward a command.
 
@@ -334,7 +334,7 @@ Window management works from any editing mode. The `Ctrl+w` chord and the leader
 
 Splitting a document or image pane opens another view of the same document or image; splitting a terminal starts a new shell. Splits can also be resized by dragging a separator with the mouse.
 
-`Ctrl+w z` temporarily gives the focused pane the full editor area while preserving the split layout. The status line shows `MAX` while active. Press the key again to restore the layout.
+`Ctrl+w z` temporarily maximizes the focused pane while preserving the split layout. A pinned picker stays visible on the left. The status line shows `MAX` while active. Press the key again to restore the layout.
 
 ### Resize Mode
 
@@ -350,10 +350,11 @@ Splitting a document or image pane opens another view of the same document or im
 
 ## Leader Menu
 
-`Space` (or `Ctrl+\`) opens the leader menu, a shared set of commands reachable from every mode. Pressing the leader shows a popup of the entries below.
+Press `Ctrl+\` to open the leader menu from any pane. In Normal and Select modes and in image and binary panes, `Space` opens the same menu. The menu shows the commands available in the current pane.
 
 | Key | Action |
 |-----|--------|
+| `Space`, then `:` | Open the command prompt. `Ctrl+\`, then `:` works in every pane mode |
 | `Space+y` | Yank selections to clipboard |
 | `Space+Y` | Yank main selection to clipboard |
 | `Space+p` | Paste clipboard after selections |
@@ -392,6 +393,7 @@ While a terminal pane has focus, keys pass straight to the shell. The exceptions
 | `Ctrl+w /` | Search the focused terminal's scrollback |
 | `Ctrl+w q` | Close the pane and kill its shell |
 | `Ctrl+\` | Open the terminal's leader menu |
+| `Ctrl+\`, then `:` | Open the command prompt |
 | `Ctrl+\ p` | Paste the clipboard into the terminal |
 | `Ctrl+\ f` / `Ctrl+\ b` | Open the file / buffer picker |
 | Mouse wheel | Scroll into scrollback; any keypress returns to live output |
@@ -464,11 +466,17 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 | `Home` | Jump to first item |
 | `End` | Jump to last item |
 | `Backspace` / `Ctrl+h` | Delete the last filter character |
-| `Ctrl+w` | Delete the last filter word |
+| `Ctrl+Backspace` / `Ctrl+w` | Delete the last filter word. `Ctrl+w` opens the window menu when pinned |
+| `Ctrl+\` | Open the leader menu when pinned. Press `:` next to open the command prompt |
 | `Return` | Open selected item |
 | `Ctrl+s` | Open in horizontal split |
 | `Ctrl+v` | Open in vertical split |
-| `Escape` / `Ctrl+c` | Close picker |
+| `Ctrl+t` | Pin the picker on the left or return it to a popup |
+| `Escape` / `Ctrl+c` | Close the popup or return focus to the last active editor pane when pinned |
+
+Click the pin above the list to pin the picker, or click the unpin icon at the right end of its status bar to return it to a popup. With Nerd Fonts disabled, the controls are `[+]` and `[-]`. The pinned picker shows `PCK` in its status bar and stays visible as you edit. Opening another picker replaces it in the left pane. Use the window keys or click to focus it. The command prompt returns focus to the last active pane. To close the pinned picker, focus it and press `Ctrl+w q`. Saving and restoring a session brings back the pinned picker and its filter.
+
+While the pinned picker has focus, the Preview popup appears over the panes on the right. Drag its border to resize it. Its width and height settings are shared with the floating picker. The pinned File Explorer previews files. Scroll over a preview to read it, or click it to activate the selected row. Clicking text places the cursor where you clicked in the opened file. Move focus away from the picker to close the preview, or press `Escape` to return to the last active pane.
 
 Pickers that group their rows, such as the changed-file and diagnostics pickers, can collapse a group to its heading. A collapsed heading shows how many rows it holds, and the picker remembers which groups are collapsed until the session ends. Typing a filter shows every match, collapsed or not.
 

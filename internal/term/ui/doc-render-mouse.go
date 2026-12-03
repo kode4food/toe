@@ -420,7 +420,12 @@ func charPosInLineSeg(args charPosInLineSegArgs) (int, bool) {
 		From: lineStart,
 		To:   lineEnd,
 	}) {
+		w := view.RuneWidth(ch, core.TabStop{
+			Column:   col,
+			TabWidth: args.tabWidth,
+		})
 		if runeIdx < charOff {
+			col += w
 			runeIdx++
 			continue
 		}
@@ -432,12 +437,6 @@ func charPosInLineSeg(args charPosInLineSegArgs) (int, bool) {
 			return charPos, true
 		}
 		visualCol += annW
-		var w int
-		if ch == '\t' {
-			w = args.tabWidth - col%args.tabWidth
-		} else {
-			w = runewidth.RuneWidth(ch)
-		}
 		if visualCol+w > args.targetX {
 			break
 		}

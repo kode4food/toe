@@ -42,7 +42,7 @@ var (
 func NewBufferPicker(e *view.Editor, opts BufferPickerOptions) *ui.Picker {
 	p := ui.NewPicker(e, &bufferPickerSource{
 		Editor:      e,
-		Ident:       "open-buffer",
+		Ident:       bufferPickerID,
 		Label:       "Buffers",
 		Cols:        []string{"", "", ""},
 		MatchCol:    2,

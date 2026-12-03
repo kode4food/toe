@@ -7,29 +7,36 @@ import (
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/term/theme"
 	"github.com/kode4food/toe/internal/tui"
-	"github.com/kode4food/toe/internal/view"
 )
 
 // PickerComponent renders and handles an interactive picker
 type PickerComponent struct {
 	dismissibleOverlay
-	styles        *styles
-	previewTheme  *theme.Theme
-	previewStyle  func(string) tui.Style
-	state         *Picker
-	bounds        geom.Area
-	listBounds    geom.Area
-	previewBounds geom.Area
-	splitBounds   geom.Area
-	caret         geom.Point
-	screen        geom.Size
-	dragEdge      overlayDrag
-	dragWrap      int
-	dragSplit     bool
-	dragPreview   bool
+	styles            *styles
+	previewTheme      *theme.Theme
+	previewBackground tui.Color
+	previewStyle      func(string) tui.Style
+	state             *Picker
+	pane              *pickerPane
+	bounds            geom.Area
+	listBounds        geom.Area
+	previewBounds     geom.Area
+	previewHit        previewHitMap
+	previewPopup      pinnedPreview
+	splitBounds       geom.Area
+	pinBounds         geom.Area
+	caret             geom.Point
+	dragAvailable     geom.Size
+	dragEdge          overlayDrag
+	dragWrap          int
+	dragSplit         bool
+	dragPreview       bool
 }
 
-const pickerMinPreviewArea = 72
+const (
+	pickerMinFrameSize   = 4
+	pickerMinPreviewArea = 72
+)
 
 var (
 	_ BufferOverlayComponent = (*PickerComponent)(nil)
@@ -37,14 +44,14 @@ var (
 )
 
 func newPickerComponent(cx *Context, p *Picker) *PickerComponent {
-	th := cx.Theme()
 	cx.fileWatcher.setTreeWanted(
 		cx.Editor, wantsFileWatchTree(p.source) || cx.hasCachedFilePicker(),
 	)
-	return &PickerComponent{
-		styles: buildStylesWithBackground(th, view.ModeNormal, th.Get("ui.popup").BgColor()),
-		state:  p,
+	component := &PickerComponent{
+		state: p,
 	}
+	component.previewPopup.PickerComponent = component
+	return component
 }
 
 // HandleEvent drives filtering, selection, and acceptance
@@ -72,9 +79,12 @@ func (p *PickerComponent) HandleEvent(cx *Context, msg tea.Msg) (EventResult, te
 
 // Layout centers the picker, sizing the preview to the space left
 func (p *PickerComponent) Layout(cx *Context, screen geom.Size) (geom.Area, bool) {
-	p.screen = screen
+	p.dragAvailable = geom.Size{
+		Width:  screen.Width,
+		Height: pickerAvailHeight(screen),
+	}
 	size := pickerOverlaySize(cx, screen, p.state.source.ID())
-	if size.Width < 4 || size.Height < 4 {
+	if size.Width < pickerMinFrameSize || size.Height < pickerMinFrameSize {
 		return geom.Area{}, false
 	}
 	left := (screen.Width - size.Width) / 2
@@ -118,7 +128,13 @@ func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
 	p.initLoad()
 	cmd := p.load.feedCmd
 	p.load.feedCmd = nil
-	return newPickerComponent(c, p), tea.Batch(cmd, refresh)
+	component := newPickerComponent(c, p)
+	if pane := c.pinnedPicker(); pane != nil {
+		pane.replace(component)
+		c.Editor.FocusPane(pane.ID())
+		return nil, tea.Batch(cmd, refresh)
+	}
+	return component, tea.Batch(cmd, refresh)
 }
 
 func (c *Context) refreshSavedPicker(p *Picker) tea.Cmd {
@@ -168,15 +184,21 @@ func (p *PickerComponent) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
 	areaW := pl.Width
 	areaH := pl.Height
 	p.bounds = pl
+	p.pinBounds = geom.Area{}
 	p.previewBounds = geom.Area{}
 	p.splitBounds = geom.Area{}
 	r := newPickerRender(p, cx, buf)
-
+	if p.pane != nil {
+		p.paintPinned(r, pl)
+		return
+	}
 	showPreview := areaW > pickerMinPreviewArea && previewEnabled(ps.source)
 	splitW := 0
+	r.frame.listWidth = areaW
 	if showPreview {
 		ratio := cx.picker.layout.SplitRatioFor(ps.source.ID())
 		splitW = pickerSplitLeftWidth(areaW, ratio)
+		r.frame.listWidth = splitW + 2
 		p.splitBounds = geom.Area{
 			X:      1 + splitW,
 			Y:      0,
@@ -193,6 +215,7 @@ func (p *PickerComponent) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
 			Height: areaH,
 		})
 	}
+	p.pinBounds = r.frame.pinArea(pl)
 
 	headerH := 0
 	if pickerHasHeader(ps.source.Columns()) && len(ps.list.matched) > 0 {
@@ -214,6 +237,34 @@ func (p *PickerComponent) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
 	p.listBounds = p.listBounds.Translate(pl.Point)
 }
 
+func (p *PickerComponent) paintPinned(r *pickerRender, area geom.Area) {
+	r.buffer.Fill(tui.Style{}.Bg(r.background))
+	r.drawList(geom.Area{Size: area.Size})
+	y := area.Y + pickerPromptRows
+	if r.header {
+		y++
+	}
+	p.listBounds = geom.Area{
+		X:      area.X,
+		Y:      y,
+		Width:  area.Width,
+		Height: p.state.list.rows,
+	}
+}
+
+func (p *PickerComponent) acceptPreviewClick(cx *Context, click geom.Point) (EventResult, tea.Cmd) {
+	if p.previewHit.item != p.state.selection() {
+		return consumed(), nil
+	}
+	at := click.Sub(p.previewBounds.Point)
+	return p.acceptItem(cx, PickerAcceptReplace, p.previewHit.selector(p.state, at))
+}
+
+func (p *PickerComponent) markDirty() {
+	p.overlayBuf.markDirty()
+	p.previewPopup.cells.markDirty()
+}
+
 func (p *PickerComponent) handleExternalFileChange(
 	msg externalFileChangedMsg,
 ) (EventResult, tea.Cmd) {
@@ -233,6 +284,9 @@ func (p *PickerComponent) handleMouseClick(
 		Y: msg.Y,
 	}
 	primary := msg.Button == tea.MouseLeft
+	if primary && p.pinBounds.Contains(clickPt) {
+		return consumedWith(p.togglePin), nil
+	}
 	// the divider's ends sit on the frame border, and dragging the split is the more likely intent
 	// there
 	if primary && p.splitBounds.Contains(clickPt) {
@@ -247,6 +301,9 @@ func (p *PickerComponent) handleMouseClick(
 		p.dragPreview = true
 		p.scrollPreviewToRow(clickPt.Y)
 		return consumed(), nil
+	}
+	if primary && p.pane != nil && p.previewBounds.Contains(clickPt) {
+		return p.acceptPreviewClick(cx, clickPt)
 	}
 	list := listScroll{
 		scroll: p.state.list.scroll,
@@ -308,11 +365,20 @@ func (p *PickerComponent) previewWrapWidth(innerW int) int {
 
 func (p *PickerComponent) beginEdgeDrag(cx *Context, at geom.Point) bool {
 	id := p.state.source.ID()
+	bounds := p.bounds
 	drag := overlayDrag{
 		startWidth:  cx.picker.layout.widthScale(id, defaultPickerScale),
 		startHeight: cx.picker.layout.heightScale(id, defaultPickerScale),
 	}
-	if !drag.begin(p.bounds, at) {
+	if p.pane != nil && (p.previewPopup.bounds.IsEmpty() || !p.pane.previewActive()) {
+		return false
+	}
+	if p.pane != nil {
+		bounds = p.previewPopup.bounds
+		drag.startWidth = float64(bounds.Width) / float64(p.dragAvailable.Width)
+		drag.startHeight = float64(bounds.Height) / float64(p.dragAvailable.Height)
+	}
+	if !drag.begin(bounds, at) {
 		return false
 	}
 	p.dragEdge = drag
@@ -321,12 +387,8 @@ func (p *PickerComponent) beginEdgeDrag(cx *Context, at geom.Point) bool {
 }
 
 func (p *PickerComponent) resizeToEdge(cx *Context, at geom.Point) {
-	cx.picker.layout = p.dragEdge.applyTo(
-		cx.picker.layout, p.state.source.ID(), at, geom.Size{
-			Width:  p.screen.Width,
-			Height: pickerAvailHeight(p.screen),
-		},
-	)
+	id := p.state.source.ID()
+	cx.picker.layout = p.dragEdge.applyTo(cx.picker.layout, id, at, p.dragAvailable)
 	p.markDirty()
 }
 
@@ -335,7 +397,7 @@ func (p *PickerComponent) updateSplitRatio(cx *Context, x int) {
 	if usable <= 0 {
 		return
 	}
-	left := x - (p.bounds.X + 1)
+	left := x - p.bounds.X - 1
 	ratio := float64(left) / float64(usable)
 	ratio = clampPickerSplitRatio(ratio)
 	opts := cx.picker.layout.clone()
@@ -421,6 +483,13 @@ func (p *PickerComponent) scrollPreviewByWheel(button tea.MouseButton, step int)
 }
 
 func (p *PickerComponent) dismiss(result EventResult) (EventResult, tea.Cmd) {
+	if p.pane != nil {
+		result.Callback = func(cx *Context, comp *Compositor) tea.Cmd {
+			p.pane.focusTarget()
+			return comp.refreshEditorHighlight()
+		}
+		return result, nil
+	}
 	ps := p.state
 	p.dragSplit = false
 	p.dragEdge = overlayDrag{}

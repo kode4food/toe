@@ -5,7 +5,7 @@ weight: 35
 
 # Commands
 
-Enter command mode with `:`. Any command below can be run by name; the Aliases column lists additional names. Descriptions come from each command's built-in documentation.
+Press `:` in Normal mode or `Ctrl+\`, then `:` from any pane to open the command prompt. You can also use `Space`, then `:` wherever `Space` opens the leader menu. Run commands by name or by an alias listed below.
 
 ## File
 

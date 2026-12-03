@@ -43,6 +43,7 @@
   "status.pickerSearching": "Recherche en cours…",
   "status.pickerStaged": "Modifications indexées",
   "status.pickerTypeToSearch": "Saisissez pour rechercher…",
+  "title.preview": "Aperçu",
   "status.pickerUnstaged": "Modifications",
   "status.reloadFailed": "échec du rechargement : {error}",
   "status.terminalStarting": "Démarrage du terminal…",

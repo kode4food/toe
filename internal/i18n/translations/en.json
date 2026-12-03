@@ -43,6 +43,7 @@
   "status.pickerSearching": "Searching…",
   "status.pickerStaged": "Staged Changes",
   "status.pickerTypeToSearch": "Type to search…",
+  "title.preview": "Preview",
   "status.pickerUnstaged": "Changes",
   "status.reloadFailed": "reload failed: {error}",
   "status.terminalStarting": "Starting terminal…",

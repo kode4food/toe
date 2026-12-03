@@ -19,6 +19,7 @@ import (
 
 type (
 	previewCtx struct {
+		hit       *previewHitMap
 		highlight func(string) tui.Style
 		picker    *Picker
 		item      *PickerItem
@@ -32,11 +33,13 @@ type (
 		hlFrom int
 		hlTo   int
 
-		theme  *theme.Theme
-		styles *styles
+		theme      *theme.Theme
+		styles     *styles
+		background tui.Color
 	}
 
 	previewDocRender struct {
+		hit       *previewHitMap
 		highlight func(string) tui.Style
 		cache     *docRenderCache
 
@@ -53,11 +56,12 @@ type (
 		hlTo      int
 		diffLines map[int]diffGutterKind
 
-		theme    *theme.Theme
-		styles   *styles
-		bar      *scrollbar
-		barImg   *scrollbarImageState
-		barPlace scrollbarPlacement
+		theme      *theme.Theme
+		styles     *styles
+		background tui.Color
+		bar        *scrollbar
+		barImg     *scrollbarImageState
+		barPlace   scrollbarPlacement
 	}
 )
 
@@ -179,12 +183,14 @@ func (p *previewCtx) renderDiffInto(buf *tui.Buffer, at geom.Point) {
 	work := p.workingPreview(vc, staged)
 	opts := p.editor.Options()
 	r := &diffPreviewRender{
-		highlight: p.highlight,
-		working:   work,
-		base:      base,
-		bar:       &p.picker.preview.bar,
-		barImg:    &p.picker.preview.barImg,
-		barPlace:  p.scrollbarPlacement(),
+		hit:        p.hit,
+		background: p.background,
+		highlight:  p.highlight,
+		working:    work,
+		base:       base,
+		bar:        &p.picker.preview.bar,
+		barImg:     &p.picker.preview.barImg,
+		barPlace:   p.scrollbarPlacement(),
 		lines: p.diffPreviewLines(diffPreviewLinesArgs{
 			base:    base,
 			working: work,
@@ -251,13 +257,15 @@ func (p *previewDocEntry) renderText(
 	ctx *previewCtx, buf *tui.Buffer, at geom.Point, format *language.TextFormat,
 ) {
 	r := &previewDocRender{
-		highlight: ctx.highlight,
-		cache:     p.ensureRenderCache(),
-		text:      p.rope,
-		spans:     p.spans,
-		format:    format,
-		opts:      ctx.editor.Options(),
-		theme:     ctx.theme,
+		hit:        ctx.hit,
+		highlight:  ctx.highlight,
+		cache:      p.ensureRenderCache(),
+		text:       p.rope,
+		spans:      p.spans,
+		format:     format,
+		opts:       ctx.editor.Options(),
+		theme:      ctx.theme,
+		background: ctx.background,
 		area: geom.Area{
 			Point: at,
 			Size:  ctx.size,
@@ -277,9 +285,8 @@ func (p *previewDocEntry) renderText(
 }
 
 func (p *previewDirEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.Point) {
-	popupBg := ctx.theme.Get("ui.popup").BgColor()
-	fillTUI := ctx.theme.Get("ui.popup")
-	dirTUI := tui.Style{}.Fg(ctx.theme.Get("ui.text.directory").FgColor()).Bg(popupBg)
+	fillTUI := ctx.theme.Get("ui.popup").Bg(ctx.background)
+	dirTUI := tui.Style{}.Fg(ctx.theme.Get("ui.text.directory").FgColor()).Bg(ctx.background)
 	for i, entry := range p.rows {
 		if i >= ctx.size.Height {
 			return
@@ -309,7 +316,7 @@ func (p *previewDirEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.P
 }
 
 func (n noPreviewEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.Point) {
-	style := tui.Style{}.Bg(ctx.theme.Get("ui.popup").BgColor())
+	style := tui.Style{}.Bg(ctx.background)
 	renderCenteredMessage(
 		buf, geom.Area{
 			Point: at,
@@ -319,7 +326,7 @@ func (n noPreviewEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.Poi
 }
 
 func (p *previewCtx) blitPlaceholderInto(buf *tui.Buffer, at geom.Point, text string) {
-	fillTUI := tui.Style{}.Bg(p.theme.Get("ui.popup").BgColor())
+	fillTUI := tui.Style{}.Bg(p.background)
 	blitTextInto(buf, geom.Area{
 		Point: at,
 		Size:  p.size,

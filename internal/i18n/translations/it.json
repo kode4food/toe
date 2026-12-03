@@ -43,6 +43,7 @@
   "status.pickerSearching": "Ricerca in corso…",
   "status.pickerStaged": "Modifiche preparate per il commit",
   "status.pickerTypeToSearch": "Digita per cercare…",
+  "title.preview": "Anteprima",
   "status.pickerUnstaged": "Modifiche",
   "status.reloadFailed": "ricaricamento non riuscito: {error}",
   "status.terminalStarting": "Avvio del terminale…",

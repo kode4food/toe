@@ -19,7 +19,7 @@ type (
 // WalkSeparators calls fn for each separator between adjacent panes. Vertical seps have W=1 and
 // span the container height. Horizontal seps have H=1 and span the container width
 func (t *Tree) WalkSeparators(fn func(Separator)) {
-	if !t.IsEmpty() && !t.Maximized() {
+	if !t.IsEmpty() && (!t.Maximized() || t.pinned != 0) {
 		t.walkSep(t.root, fn)
 	}
 }
@@ -34,7 +34,7 @@ type SeparatorAtRes struct {
 // SeparatorAt returns the container ID, left-child index, and layout of the separator hit by the
 // click at tree column x, tree row y (bufferline excluded)
 func (t *Tree) SeparatorAt(at geom.Point) (SeparatorAtRes, bool) {
-	if t.IsEmpty() || t.Maximized() {
+	if t.IsEmpty() || (t.Maximized() && t.pinned == 0) {
 		return SeparatorAtRes{}, false
 	}
 	var res SeparatorAtRes
@@ -139,6 +139,9 @@ func (t *Tree) topOf(id Id) int {
 }
 
 func (t *Tree) walkSepWithID(id Id, fn sepVisitor) bool {
+	if t.Maximized() && id == t.contentRoot() {
+		return true
+	}
 	n := t.nodes[id]
 	if n.pane != nil {
 		return true

@@ -125,7 +125,7 @@ func (r *renderPass) renderTerminalStatus(buf *tui.Buffer, tp *TerminalPane, y0 
 	if n := tp.ScrollOffset(); n > 0 {
 		title = fmt.Sprintf("%s [scrollback -%d]", title, n)
 	}
-	r.paintStatus(buf, statusRow{
+	r.paintStatus(buf, &statusRow{
 		at: geom.Point{
 			X: a.X,
 			Y: y,

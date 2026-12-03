@@ -49,6 +49,10 @@ func (p popup) drawInto(buf *tui.Buffer, area geom.Area) geom.Area {
 			}, tui.BorderV, p.borderStyle)
 		}
 	}
+	return p.innerArea(area)
+}
+
+func (p popup) innerArea(area geom.Area) geom.Area {
 	return area.Inset(geom.Size{
 		Width:  1 + p.padX,
 		Height: 1,

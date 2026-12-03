@@ -44,6 +44,7 @@ func TestTerminalPane(t *testing.T) {
 	})
 
 	t.Run("dims background when unfocused", func(t *testing.T) {
+		t.Setenv("SHELL", view.DefaultShell()[0])
 		e := editorWithText(t, "hello toe")
 		e.Options().InactiveDim = 50
 		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)

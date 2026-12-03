@@ -180,7 +180,7 @@ func newPickerRender(p *PickerComponent, cx *Context, buf *tui.Buffer) *pickerRe
 			borderStyle:  pickerFrameStyle(cx),
 			contentStyle: pickerContentStyle(cx),
 			title:        ps.source.Title(),
-			pinLabel:     " " + p.pinGlyph(cx.Editor.Options().NerdFonts) + " ",
+			pinGlyph:     p.pinGlyph(cx.Editor.Options().NerdFonts),
 		},
 		itemStyle:   pickerItemStyle(cx),
 		matchStyle:  pickerMatchStyle(cx),

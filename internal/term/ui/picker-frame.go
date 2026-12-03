@@ -11,12 +11,13 @@ type pickerBoxFrame struct {
 	borderStyle  tui.Style
 	contentStyle tui.Style
 	title        string
-	pinLabel     string
+	pinGlyph     string
 	listWidth    int
 }
 
 const (
 	pickerMinTitleWidth = 6
+	pickerPinPadding    = 1
 	pickerPinIcon       = "\U000f0403"
 	pickerUnpinIcon     = "\U000f0404"
 	pickerPinASCII      = "[+]"
@@ -126,15 +127,17 @@ func (p *pickerBoxFrame) drawTitle(buf *tui.Buffer, area geom.Area) {
 	button := p.pinArea(area)
 	if !button.IsEmpty() {
 		area.Width = button.X - area.X
-		buf.SetString(button.Point, p.pinLabel, p.borderStyle)
+		buf.FillRange(button.Point, button.Width, p.borderStyle)
+		buf.SetString(button.Add(geom.Point{X: pickerPinPadding}), p.pinGlyph, p.borderStyle)
 	}
 	drawPopupTitle(buf, area, p.title, p.borderStyle)
 }
 
 func (p *pickerBoxFrame) pinArea(area geom.Area) geom.Area {
 	area.Width = p.listWidth
-	width := runewidth.StringWidth(p.pinLabel)
-	if width == 0 || area.Width < width+pickerMinTitleWidth {
+	glyph := runewidth.StringWidth(p.pinGlyph)
+	width := glyph + 2*pickerPinPadding
+	if glyph == 0 || area.Width < width+pickerMinTitleWidth {
 		return geom.Area{}
 	}
 	return geom.Area{

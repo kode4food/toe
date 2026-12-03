@@ -12,6 +12,7 @@ type dismissFunc func() (EventResult, tea.Cmd)
 func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResult, tea.Cmd) {
 	k := FromTeaKey(msg)
 	ps := p.state
+	_, navigable := ps.source.(NavigablePickerSource)
 	p.markDirty()
 	dismiss := func() (EventResult, tea.Cmd) {
 		return p.dismiss(consumed())
@@ -20,6 +21,10 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 	case k.Code.Special == command.Escape ||
 		(k.Code.Char == 'c' && k.Mods == command.ModCtrl):
 		return dismiss()
+	case k.Code.Special == command.Enter && k.Mods == command.ModCtrl && navigable:
+		if r, cmd, ok := p.navigateItem(cx, ps, ps.selection()); ok {
+			return r, cmd
+		}
 	case k.Code.Special == command.Enter && ps.cursorSection() != nil:
 		ps.toggleSection()
 	case k.Code.Special == command.Enter:
@@ -94,7 +99,7 @@ func (p *PickerComponent) navigateItem(
 	cx *Context, ps *Picker, item *PickerItem,
 ) (EventResult, tea.Cmd, bool) {
 	nav, ok := ps.source.(NavigablePickerSource)
-	if !ok {
+	if !ok || item == nil {
 		return EventResult{}, nil, false
 	}
 	fn := nav.Navigate(item)

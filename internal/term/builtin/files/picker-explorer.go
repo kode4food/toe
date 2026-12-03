@@ -38,6 +38,11 @@ const (
 	explorerFileRank
 )
 
+var (
+	_ ui.NavigablePickerSource = (*fileExplorerSource)(nil)
+	_ ui.SnapshotPickerSource  = (*fileExplorerSource)(nil)
+)
+
 // NewFileExplorer opens a file explorer rooted at the editor's working directory
 func NewFileExplorer(e *view.Editor, opts FileExplorerOptions) *ui.Picker {
 	return ui.NewPicker(e, newFileExplorerSource(e, e.Cwd(), opts))
@@ -71,7 +76,7 @@ func newFileExplorerSource(
 
 // Load lists the entries of the current directory
 func (f *fileExplorerSource) Load() ui.PickerLoad {
-	items, _ := f.readDir()
+	items, _ := f.Items()
 	return ui.PickerLoad{
 		Items: items,
 		Stop:  func() {},
@@ -80,10 +85,15 @@ func (f *fileExplorerSource) Load() ui.PickerLoad {
 
 // Items returns the current directory entries for an existing picker
 func (f *fileExplorerSource) Items() ([]*ui.PickerItem, bool) {
-	return f.readDir()
+	return f.readDir(f.root)
 }
 
-// Accept opens the chosen file, or descends into a directory
+// SnapshotRoot returns the directory at the root of the explorer
+func (f *fileExplorerSource) SnapshotRoot() string {
+	return f.root
+}
+
+// Accept opens the chosen file
 func (f *fileExplorerSource) Accept(item *ui.PickerItem, action ui.PickerAcceptAction) {
 	path := item.Location.Target.Path
 	if path == "" {
@@ -92,46 +102,57 @@ func (f *fileExplorerSource) Accept(item *ui.PickerItem, action ui.PickerAcceptA
 	ui.GotoPath(f.Editor, path, nil, action)
 }
 
-// Navigate moves the explorer to another directory
+// Navigate roots the explorer at the selected directory
 func (f *fileExplorerSource) Navigate(item *ui.PickerItem) ui.PickerFunc {
 	path := item.Location.Target.Path
 	if !item.Directory || path == "" {
 		return nil
 	}
-	dir, _ := filepath.Abs(path)
+	dir, err := filepath.Abs(path)
+	if err != nil {
+		return nil
+	}
 	return func(e *view.Editor) *ui.Picker {
 		return ui.NewPicker(e, newFileExplorerSource(e, dir, f.opts))
 	}
 }
 
-func (f *fileExplorerSource) readDir() ([]*ui.PickerItem, bool) {
-	entries, err := os.ReadDir(f.root)
+func (f *fileExplorerSource) readDir(dir string) ([]*ui.PickerItem, bool) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, false
+	}
+	relDir, err := filepath.Rel(f.root, dir)
 	if err != nil {
 		return nil, false
 	}
 	var items []*ui.PickerItem
 	var slab ui.PickerItemSlab
-	parent, _ := filepath.Abs(filepath.Join(f.root, ".."))
-	if parent != f.root {
+	parent := filepath.Dir(f.root)
+	if dir == f.root && parent != f.root {
 		items = append(items, f.makeDirItem(makeDirItemArgs{
 			slab:    &slab,
 			display: explorerParent,
 			path:    parent,
 		}))
 	}
+	opts := explorerIgnoreOptions(f.opts)
+	var ignores []ui.PickerIgnore
+	if len(entries) > 0 {
+		ignores = ui.LoadIgnoreFiles(ui.IgnoreTarget{
+			Root: f.root,
+			Path: filepath.Join(dir, entries[0].Name()),
+		}, opts)
+	}
 	for _, entry := range entries {
-		full := filepath.Join(f.root, entry.Name())
-		rel := filepath.ToSlash(entry.Name())
-		ignoreOpts := explorerIgnoreOptions(f.opts)
+		full := filepath.Join(dir, entry.Name())
+		rel := filepath.ToSlash(filepath.Join(relDir, entry.Name()))
 		if ui.SkipPickerPath(ui.SkipPickerPathArgs{
-			Rel:   rel,
-			Path:  full,
-			Entry: entry,
-			Ignores: ui.LoadIgnoreFiles(ui.IgnoreTarget{
-				Root: f.root,
-				Path: full,
-			}, ignoreOpts),
-			Opts: ignoreOpts,
+			Rel:     rel,
+			Path:    full,
+			Entry:   entry,
+			Ignores: ignores,
+			Opts:    opts,
 		}) {
 			continue
 		}
@@ -142,17 +163,24 @@ func (f *fileExplorerSource) readDir() ([]*ui.PickerItem, bool) {
 		if f.opts.FlattenDirs {
 			full = flattenExplorerDir(full, f.opts.FollowSymlinks)
 		}
-		dirRel, err := filepath.Rel(f.root, full)
+		dirRel, err := filepath.Rel(dir, full)
 		if err != nil {
 			dirRel = filepath.Base(full)
 		}
-		items = append(items, f.makeDirItem(makeDirItemArgs{
+		item := f.makeDirItem(makeDirItemArgs{
 			slab:    &slab,
 			display: filepath.ToSlash(dirRel) + "/",
 			path:    full,
-		}))
+		})
+		item.LoadChildren = func() ([]*ui.PickerItem, bool) {
+			return f.readDir(full)
+		}
+		items = append(items, item)
 	}
 	slices.SortStableFunc(items, compareExplorerItems)
+	if dir != f.root {
+		return items, true
+	}
 	header := slab.Add(ui.PickerItem{
 		Display: f.root,
 		Section: true,

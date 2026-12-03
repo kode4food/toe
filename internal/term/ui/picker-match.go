@@ -23,7 +23,7 @@ func (p *Picker) setQuery(q string) tea.Cmd {
 	if _, ok := p.source.(DynamicPickerSource); ok {
 		return p.dynamicTriggerCmd()
 	}
-	if narrowed {
+	if narrowed && !p.list.hasBranches {
 		p.narrowMatches()
 	} else {
 		p.rebuildMatches()
@@ -53,6 +53,16 @@ func (p *Picker) resetCursor() {
 
 func (p *Picker) rebuildMatches() {
 	src, _ := p.source.(StaticPickerSource)
+	if p.list.hasBranches {
+		p.list.matched = p.list.matched[:0]
+		var match PickerMatcher
+		if p.list.query != "" {
+			match = p.prepareMatcher(src)
+		}
+		p.appendBranchMatches(p.list.items, match, nil, 0)
+		p.insertSections()
+		return
+	}
 	out := p.list.matched[:0]
 	if src == nil {
 		p.list.matched = unscoredItems(p.list.items, 0, out)
@@ -113,13 +123,15 @@ func (p *Picker) insertSections() {
 	group := 0
 	var label *PickerItem
 	for i, m := range p.list.matched {
-		if i == 0 || m.item.Group != group {
-			if label = p.sectionFor(m.item.Group); label != nil {
-				out = append(out, pickerMatch{item: label})
-				p.list.matchedSections++
-			}
+		newGroup := m.depth == 0 && (i == 0 || m.item.Group != group)
+		if newGroup {
+			group = m.item.Group
+			label = p.sectionFor(group)
 		}
-		group = m.item.Group
+		if newGroup && label != nil {
+			out = append(out, pickerMatch{item: label})
+			p.list.matchedSections++
+		}
 		if label == nil || !label.Collapsible {
 			out = append(out, m)
 			continue
@@ -152,11 +164,15 @@ func (p *Picker) labelSections() {
 }
 
 func (p *Picker) foldGlyph(section *PickerItem) string {
+	return p.sectionGlyph(!p.isFolded(section))
+}
+
+func (p *Picker) sectionGlyph(expanded bool) string {
 	nerd := p.editor.Options().NerdFonts
-	switch folded := p.isFolded(section); {
-	case folded && nerd:
+	switch {
+	case !expanded && nerd:
 		return pickerCollapsedIcon
-	case folded:
+	case !expanded:
 		return pickerCollapsedGlyph
 	case nerd:
 		return pickerExpandedIcon
@@ -189,24 +205,37 @@ func (p *Picker) cursorSection() *PickerItem {
 	if p.list.cursor < 0 || p.list.cursor >= len(p.list.matched) {
 		return nil
 	}
-	if item := p.list.matched[p.list.cursor].item; item.Section && item.Collapsible {
+	if item := p.list.matched[p.list.cursor].item; item.LoadChildren != nil ||
+		(item.Section && item.Collapsible) {
 		return item
 	}
 	return nil
 }
 
 func (p *Picker) toggleSection() {
-	if section := p.cursorSection(); section != nil {
-		p.foldSection(section, !p.isFolded(section))
+	section := p.cursorSection()
+	if section == nil {
+		return
 	}
+	if section.LoadChildren != nil {
+		folded := p.list.query == "" && p.list.branches[section.Location.Target].expanded
+		p.foldBranch(section, folded)
+		return
+	}
+	p.foldSection(section, !p.isFolded(section))
 }
 
 func (p *Picker) collapseSection() {
 	section := p.cursorSection()
 	if section == nil && p.list.cursor < len(p.list.matched) {
-		section = p.sectionFor(p.list.matched[p.list.cursor].item.Group)
+		row := p.list.matched[p.list.cursor]
+		if row.parent != nil {
+			p.foldBranch(row.parent, true)
+			return
+		}
+		section = p.sectionFor(row.item.Group)
 	}
-	if section != nil && section.Collapsible {
+	if section != nil {
 		p.foldSection(section, true)
 	}
 }
@@ -218,7 +247,11 @@ func (p *Picker) expandSection() {
 }
 
 func (p *Picker) foldSection(section *PickerItem, folded bool) {
-	if p.list.query != "" {
+	if section.LoadChildren != nil {
+		p.foldBranch(section, folded)
+		return
+	}
+	if !section.Collapsible || p.list.query != "" {
 		return
 	}
 	if p.list.collapsed == nil {

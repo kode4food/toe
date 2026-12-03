@@ -122,7 +122,12 @@ func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
 }
 
 func (c *Context) refreshSavedPicker(p *Picker) tea.Cmd {
-	if _, ok := p.source.(SnapshotPickerSource); ok {
+	_, snapshot := p.source.(SnapshotPickerSource)
+	if snapshot && len(p.list.branches) > 0 {
+		p.load.refreshGen++
+		return p.refreshItemsCmd(nil)
+	}
+	if snapshot {
 		p.refreshItems(false)
 		return nil
 	}

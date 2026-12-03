@@ -378,6 +378,8 @@ Splitting a document or image pane creates another view of the same document or 
 | `last-picker` |  | Reopen the last picker |
 | `changed-file-picker` |  | Open changed file picker |
 
+In the file explorer, press `Enter` to toggle a directory, `Right` to expand it, or `Left` to collapse it. Expanding a directory loads its entries into the list and clears any active filter. Filtering searches loaded entries and shows the directories that contain matches. Press `Ctrl+Enter` to make the selected directory the explorer root and `Enter` on `../` to move the root up one level. Re-anchoring with `Ctrl+Enter` requires a terminal that reports it as distinct from `Enter`.
+
 ## Language Server
 
 | Command | Aliases | Description |

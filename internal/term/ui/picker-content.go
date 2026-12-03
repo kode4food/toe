@@ -32,7 +32,7 @@ func (p *pickerRender) writePromptRow(area geom.Area) geom.Point {
 	ps := p.component.state
 	buf := p.buffer
 	th := p.theme
-	count := fmt.Sprintf("%d/%d", ps.matchedCount(), len(ps.list.items))
+	count := fmt.Sprintf("%d/%d", ps.matchedCount(), ps.itemCount())
 	cl := runewidth.StringWidth(count)
 
 	queryArea := max(area.Width-2*overlayPadX-1-cl, 0)
@@ -139,8 +139,16 @@ func (p *pickerRender) writeItem(at geom.Point, m pickerMatch, selected bool) {
 
 	// Reserve 1 trailing cell for the right margin (matching the original base.Width(w)
 	// right-padding that kept the highlight flush to the border)
-	cellW := max(p.width-p.inset-1, 0)
-	cx2 := at.X + p.inset
+	lastInset := max(p.width-overlayPadX-1, p.inset)
+	inset := min(p.inset+int(m.depth)*pickerSectionIndent, lastInset)
+	cellW := max(p.width-inset-1, 0)
+	cx2 := at.X + inset
+	if m.item.LoadChildren != nil && cellW > 0 {
+		buf.SetString(geom.Point{
+			X: cx2 - pickerSectionIndent,
+			Y: at.Y,
+		}, ps.sectionGlyph(m.expanded), base)
+	}
 	cols := p.columns
 	matchColumn := p.matchColumn
 	fileIcon, iconColumn := pickerItemFileIcon(ps, m.item)
@@ -181,14 +189,20 @@ func (p *pickerRender) writeItem(at geom.Point, m pickerMatch, selected bool) {
 			secondaryFrom: secFrom,
 		})
 	} else {
-		widths := p.widths
-		cur := cx2
-		for i := range cols {
-			if widths[i] == 0 {
+		start := at.X + p.inset
+		cur := start
+		for i, columnWidth := range p.widths {
+			if columnWidth == 0 {
 				continue
 			}
-			if cur > cx2 {
+			if cur > start {
 				cur++
+			}
+			x := max(cur, cx2)
+			cur += columnWidth
+			width := cur - x
+			if width <= 0 {
+				continue
 			}
 			var val string
 			if i < len(m.item.Columns) {
@@ -204,15 +218,15 @@ func (p *pickerRender) writeItem(at geom.Point, m pickerMatch, selected bool) {
 					text:          val,
 					secondaryFrom: m.item.SecFrom,
 					indices:       m.result.Indices,
-					width:         widths[i],
+					width:         width,
 				})
 				writeMatchedItem(writeMatchedItemArgs{
 					buf: buf,
 					at: geom.Point{
-						X: cur,
+						X: x,
 						Y: at.Y,
 					},
-					maxWidth:      widths[i],
+					maxWidth:      width,
 					text:          text,
 					indices:       indices,
 					base:          colBase,
@@ -221,13 +235,12 @@ func (p *pickerRender) writeItem(at geom.Point, m pickerMatch, selected bool) {
 					secondaryFrom: secFrom,
 				})
 			} else {
-				text := runewidth.Truncate(val, widths[i], "")
+				text := runewidth.Truncate(val, width, "")
 				buf.SetString(geom.Point{
-					X: cur,
+					X: x,
 					Y: at.Y,
 				}, text, colBase)
 			}
-			cur += widths[i]
 		}
 	}
 }

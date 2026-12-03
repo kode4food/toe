@@ -76,7 +76,7 @@ func (p *pickerRender) drawList(area geom.Area) {
 	ps.list.rows = max(area.Height-2-headerH, 1)
 	p.width = area.Width
 	p.inset = overlayPadX
-	if len(ps.list.sections) > 0 {
+	if len(ps.list.sections) > 0 || ps.list.hasBranches {
 		p.inset += pickerSectionIndent
 	}
 	if len(p.columns) > 1 {

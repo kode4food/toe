@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,6 +34,9 @@ type (
 	listState struct {
 		listScroll
 		items           []*PickerItem
+		hasBranches     bool
+		branches        map[PickerTarget]pickerBranch
+		branchItems     int
 		sections        []*PickerItem
 		matched         []pickerMatch
 		matchedSections int
@@ -77,11 +81,14 @@ type (
 		wantSet    bool
 	}
 
-	// SnapshotPickerSource returns its whole row set synchronously, so a refresh can replace the
-	// list without a visible rebuild
+	// SnapshotPickerSource supplies an updated snapshot of its top-level rows
 	SnapshotPickerSource interface {
 		PickerSource
 		Items() ([]*PickerItem, bool)
+	}
+
+	pickerSnapshotRooter interface {
+		SnapshotRoot() string
 	}
 
 	// PickerFunc constructs a Picker from the editor
@@ -158,8 +165,7 @@ type (
 		HandleKey(*PickerItem, command.KeyEvent) (BufferOverlayComponent, bool)
 	}
 
-	// NavigablePickerSource extends PickerSource for pickers that can drill into sub-pickers.
-	// Navigate returns a PickerFunc to replace the current picker, or nil to fall through to Accept
+	// NavigablePickerSource can replace the current picker from a selected row
 	NavigablePickerSource interface {
 		PickerSource
 		Navigate(*PickerItem) PickerFunc
@@ -178,6 +184,8 @@ type (
 		Section     bool
 		Collapsible bool
 		Directory   bool
+
+		LoadChildren func() ([]*PickerItem, bool)
 
 		Preview  PreviewRenderer
 		Location PickerLocation
@@ -236,7 +244,18 @@ type (
 		item      *PickerItem
 		itemIndex int
 		result    MatchResult
+		parent    *PickerItem
+		depth     int32
+		expanded  bool
 	}
+
+	pickerBranch struct {
+		items    []*PickerItem
+		load     pickerRowLoader
+		expanded bool
+	}
+
+	pickerRowLoader func() ([]*PickerItem, bool)
 
 	pickerScoreKey struct {
 		query string
@@ -255,9 +274,9 @@ type (
 	}
 
 	pickerSnapshotRefreshMsg struct {
-		picker *Picker
-		items  []*PickerItem
-		gen    int
+		picker     *Picker
+		rows       map[PickerTarget][]*PickerItem
+		generation int
 	}
 )
 
@@ -405,7 +424,9 @@ func (p *Picker) loadItems() tea.Cmd {
 	}
 	_, static := p.source.(StaticPickerSource)
 	p.list.sections = nil
+	p.list.hasBranches = false
 	p.list.items = p.takeSections(items)
+	p.pruneBranches()
 	if static {
 		p.refilter()
 	} else {
@@ -478,14 +499,14 @@ func (p *Picker) scheduleFileRefresh(paths ...string) tea.Cmd {
 
 func (p *Picker) flushFileChanges() tea.Cmd {
 	pending := p.load.pending
-	p.load.pending = nil
 	for path := range pending {
 		p.preview.cache.invalidatePath(path)
 	}
 	src, ok := p.source.(FileBackedPickerSource)
 	if !ok {
-		return p.refreshItemsCmd()
+		return p.refreshItemsCmd(pending)
 	}
+	p.load.pending = nil
 	for path := range pending {
 		// a directory event carries coalesced changes with unknown members, and Git state changes
 		// can regroup or remove rows
@@ -502,21 +523,29 @@ func (p *Picker) flushFileChanges() tea.Cmd {
 	return nil
 }
 
-func (p *Picker) refreshItemsCmd() tea.Cmd {
+func (p *Picker) refreshItemsCmd(paths map[string]struct{}) tea.Cmd {
 	src, ok := p.source.(SnapshotPickerSource)
 	if !ok {
 		return nil
 	}
+	branches := maps.Clone(p.list.branches)
+	items := slices.Clone(p.list.items)
+	paths = maps.Clone(paths)
 	gen := p.load.refreshGen
 	return func() tea.Msg {
-		items, ok := src.Items()
-		if !ok {
-			return nil
+		var dir string
+		if root, ok := src.(pickerSnapshotRooter); ok {
+			dir = root.SnapshotRoot()
+			mapSnapshotPaths(dir, paths)
+		}
+		loads := branchRefreshLoads(branches, paths)
+		if pickerRowsChanged(dir, items, paths) {
+			loads[PickerTarget{}] = src.Items
 		}
 		return pickerSnapshotRefreshMsg{
-			picker: p,
-			items:  items,
-			gen:    gen,
+			picker:     p,
+			rows:       loadPickerRows(loads),
+			generation: gen,
 		}
 	}
 }
@@ -537,10 +566,16 @@ func (p *Picker) refreshItems(keepFile bool) {
 func (p *Picker) replaceItems(items []*PickerItem, keepFile bool) {
 	target := p.selectedTarget()
 	target.keepFile = keepFile
-	p.list.sections = nil
-	p.list.items = p.takeSections(items)
-	p.sortItems()
+	p.setItems(items)
 	p.rematchPreservingSelection(target)
+}
+
+func (p *Picker) setItems(items []*PickerItem) {
+	p.list.sections = nil
+	p.list.hasBranches = false
+	p.list.items = p.takeSections(items)
+	p.pruneBranches()
+	p.sortItems()
 }
 
 // a path holds as many rows as the source reports for it, so the whole set is replaced at once
@@ -572,6 +607,7 @@ func (p *Picker) takeSections(items []*PickerItem) []*PickerItem {
 			p.list.sections = append(p.list.sections, item)
 			continue
 		}
+		p.list.hasBranches = p.list.hasBranches || item.LoadChildren != nil
 		out = append(out, item)
 	}
 	return out
@@ -582,7 +618,7 @@ func (p *Picker) addItems(items []*PickerItem) {
 	if len(items) == 0 {
 		return
 	}
-	if len(p.list.sections) > 0 {
+	if len(p.list.sections) > 0 || p.list.hasBranches {
 		target := p.selectedTarget()
 		p.list.items = append(p.list.items, items...)
 		p.sortItems()
@@ -715,6 +751,11 @@ func (p *Picker) addDynamicItems(items []*PickerItem) {
 }
 
 func (p *Picker) resetMatchesFromItems() {
+	if p.list.hasBranches {
+		p.rebuildMatches()
+		p.resetCursor()
+		return
+	}
 	p.list.matched = p.list.matched[:0]
 	for i, item := range p.list.items {
 		p.list.matched = append(

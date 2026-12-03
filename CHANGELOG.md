@@ -2,6 +2,12 @@
 
 Notable changes to toe.
 
+## 0.4.22
+
+### Interface
+
+- The file explorer loads directory entries as you expand them in place. Press `Ctrl+Enter` to make the selected directory the explorer root
+
 ## 0.4.21
 
 ### Interface

@@ -177,13 +177,14 @@ func appendIgnorePath(ignores []PickerIgnore, f ignoreFile) []PickerIgnore {
 func ignoreDirs(target IgnoreTarget, parents bool) []string {
 	root := filepath.Clean(target.Root)
 	dir := filepath.Dir(target.Path)
-	if !parents {
+	rel, err := filepath.Rel(root, dir)
+	if !parents && (err != nil || !filepath.IsLocal(rel)) {
 		return []string{root}
 	}
 	var dirs []string
 	for p := dir; ; p = filepath.Dir(p) {
 		dirs = append(dirs, p)
-		if p == filepath.Dir(p) {
+		if (!parents && p == root) || p == filepath.Dir(p) {
 			break
 		}
 	}

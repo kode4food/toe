@@ -47,6 +47,28 @@ func TestFileExplorer(t *testing.T) {
 		assert.True(t, explorerHeads(t, m, filepath.Dir(dir)))
 	})
 
+	t.Run("reanchors at a directory", func(t *testing.T) {
+		dir := t.TempDir()
+		sub := filepath.Join(dir, "sub")
+		assert.NoError(t, os.Mkdir(sub, 0o755))
+		testutil.WriteFile(t, filepath.Join(sub, "inner.txt"), []byte("x"))
+		testutil.WriteFile(t, filepath.Join(dir, "sibling.txt"), []byte("x"))
+		m := explorerModel(t, dir)
+		for _, ch := range "sub" {
+			m = sendKey(m, ch)
+		}
+		m = sendModified(m, tea.KeyEnter, tea.ModCtrl)
+		assert.True(t, explorerHeads(t, m, sub))
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+		m = sendModified(m, tea.KeyEnter, tea.ModCtrl)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+		m = sendSpecial(m, tea.KeyHome)
+		m = sendSpecial(m, tea.KeyEnter)
+		assert.True(t, explorerHeads(t, m, dir))
+		assert.Contains(t, stripANSI(viewContent(m)), "sibling.txt")
+	})
+
 	t.Run("collapses a long directory", func(t *testing.T) {
 		dir := filepath.Join(
 			t.TempDir(), ".deep", "alphabet-soup", "bravo-charlie", "delta-echo", "leaf",
@@ -149,17 +171,37 @@ func TestFileExplorer(t *testing.T) {
 		assert.Equal(t, "38;2;76;79;105", styledRuneStyles(row)['i'].fg)
 	})
 
-	t.Run("navigates into a directory", func(t *testing.T) {
+	t.Run("expands nested directories", func(t *testing.T) {
 		dir := t.TempDir()
-		assert.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
-		assert.NoError(t, os.WriteFile(filepath.Join(dir, "sub", "inner.txt"), []byte("y"), 0o644))
-		m := explorerModel(t, dir)
-		for _, ch := range "sub" {
-			m = sendKey(m, ch)
-		}
+		sub := filepath.Join(dir, "sub", "nested")
+		assert.NoError(t, os.MkdirAll(sub, 0o755))
+		opts := files.DefaultFileExplorerOptions()
+		opts.FlattenDirs = false
+		m := explorerModel(t, dir, opts)
+		testutil.WriteFile(t, filepath.Join(sub, "inner.txt"), []byte("y"))
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "sub/")
 		m = sendSpecial(m, tea.KeyEnter)
-		// the explorer is now rooted in sub, listing its file
-		assert.Contains(t, stripANSI(viewContent(m)), "inner.txt")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "nested/")
+		m = sendSpecial(m, tea.KeyRight)
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+		m = sendSpecial(m, tea.KeyLeft)
+		assert.Contains(t, selectedPickerLine(m), "nested/")
+		testutil.WriteFile(t, filepath.Join(sub, "next.txt"), []byte("z"))
+		m = sendSpecial(m, tea.KeyRight)
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+		m = sendSpecial(m, tea.KeyEscape)
+		m = sendKeyAndFeed(m, 'e')
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "next.txt")
+		m = sendSpecial(m, tea.KeyHome)
+		assert.True(t, explorerHeads(t, m, dir))
 	})
 
 	t.Run("refresh keeps dirs on top", func(t *testing.T) {
@@ -182,20 +224,74 @@ func TestFileExplorer(t *testing.T) {
 		assert.Less(t, del, strings.Index(out, "alpha.txt"))
 	})
 
-	t.Run("forgets the dir it left", func(t *testing.T) {
+	t.Run("filters only loaded descendants", func(t *testing.T) {
 		dir := t.TempDir()
 		assert.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o755))
 		testutil.WriteFile(t, filepath.Join(dir, "sub", "inner.txt"), []byte("y"))
 		testutil.WriteFile(t, filepath.Join(dir, "other.txt"), []byte("x"))
 		m := explorerModel(t, dir)
-		for _, ch := range "sub" {
+		for _, ch := range "inner" {
+			m = sendKey(m, ch)
+		}
+		assert.NotContains(t, stripANSI(viewContent(m)), "inner.txt")
+		for range "inner" {
+			m = sendSpecial(m, tea.KeyBackspace)
+		}
+		m = sendSpecial(m, tea.KeyHome)
+		m = sendSpecial(m, tea.KeyDown)
+		m = sendSpecial(m, tea.KeyRight)
+		m = sendSpecial(m, tea.KeyLeft)
+		for _, ch := range "inner" {
+			m = sendKey(m, ch)
+		}
+		assert.Contains(t, selectedPickerLine(m), "sub/")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+	})
+
+	t.Run("expansion clears the filter", func(t *testing.T) {
+		dir := t.TempDir()
+		sub := filepath.Join(dir, "folder")
+		assert.NoError(t, os.Mkdir(sub, 0o755))
+		testutil.WriteFile(t, filepath.Join(sub, "child.txt"), []byte("x"))
+		m := explorerModel(t, dir)
+		for _, ch := range "folder" {
 			m = sendKey(m, ch)
 		}
 		m = sendSpecial(m, tea.KeyEnter)
-		assert.Contains(t, stripANSI(viewContent(m)), "inner.txt")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "child.txt")
+	})
 
-		m = sendSpecial(m, tea.KeyEnter)
-		assert.Contains(t, stripANSI(viewContent(m)), "other.txt")
+	t.Run("keeps folded matches during refresh", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: watches the filesystem")
+		}
+		dir := t.TempDir()
+		sub := filepath.Join(dir, "folder")
+		assert.NoError(t, os.Mkdir(sub, 0o755))
+		testutil.WriteFile(t, filepath.Join(sub, "inner.txt"), []byte("x"))
+		m := resize(explorerModel(t, dir), 70, 20)
+		t.Cleanup(m.Close)
+		m = sendSpecial(m, tea.KeyDown)
+		m = sendSpecial(m, tea.KeyRight)
+		m = sendSpecial(m, tea.KeyLeft)
+		for _, ch := range "inner" {
+			m = sendKey(m, ch)
+		}
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+
+		pump := newWatchPump(m)
+		testutil.WriteFile(t, filepath.Join(dir, "inner-root.txt"), []byte("x"))
+		m = pump.until(t, "inner-root.txt")
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+
+		m = sendSpecial(m, tea.KeyEscape)
+		testutil.WriteFile(t, filepath.Join(sub, "inner-next.txt"), []byte("x"))
+		m = sendKeyAndFeed(m, 'e')
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
+		assert.Contains(t, stripANSI(viewContent(m)), "inner-next.txt")
 	})
 
 	t.Run("flattens single-child dirs", func(t *testing.T) {
@@ -208,11 +304,10 @@ func TestFileExplorer(t *testing.T) {
 		out := stripANSI(viewContent(m))
 		assert.Contains(t, out, "one/two/")
 
-		for _, ch := range "one" {
-			m = sendKey(m, ch)
-		}
+		m = sendSpecial(m, tea.KeyDown)
 		m = sendSpecial(m, tea.KeyEnter)
-		assert.Contains(t, stripANSI(viewContent(m)), "inner.txt")
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, selectedPickerLine(m), "inner.txt")
 	})
 
 	t.Run("shows hidden files by default", func(t *testing.T) {
@@ -259,6 +354,27 @@ func TestFileExplorer(t *testing.T) {
 		out := stripANSI(viewContent(explorerModel(t, dir, opts)))
 
 		assert.NotContains(t, out, "ignored.txt")
+	})
+
+	t.Run("applies ignores within the root", func(t *testing.T) {
+		dir := t.TempDir()
+		sub := filepath.Join(dir, "folder")
+		assert.NoError(t, os.Mkdir(sub, 0o755))
+		testutil.WriteFile(t, filepath.Join(dir, ".gitignore"), []byte("folder/root.txt\n"))
+		testutil.WriteFile(t, filepath.Join(sub, ".gitignore"), []byte("local.txt\n"))
+		for _, name := range []string{"root.txt", "local.txt", "visible.txt"} {
+			testutil.WriteFile(t, filepath.Join(sub, name), []byte("x"))
+		}
+		opts := files.DefaultFileExplorerOptions()
+		opts.Hidden = true
+		opts.IgnoreFiles = true
+		m := resize(explorerModel(t, dir, opts), 70, 20)
+		m = sendSpecial(m, tea.KeyDown)
+		m = sendSpecial(m, tea.KeyRight)
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "visible.txt")
+		assert.NotContains(t, out, "root.txt")
+		assert.NotContains(t, out, "local.txt")
 	})
 
 	t.Run("disables directory flattening", func(t *testing.T) {

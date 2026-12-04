@@ -42,19 +42,18 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 		(k.Code.Char == 'n' && k.Mods == command.ModCtrl) ||
 		k.Code.Special == command.Tab:
 		ps.moveBy(1)
-	case k.Code.Special == command.PageDown ||
-		(k.Code.Char == 'd' && k.Mods == command.ModCtrl):
+	case k.Code.Special == command.PageDown:
 		ps.pageDown()
-	case k.Code.Special == command.PageUp ||
-		(k.Code.Char == 'u' && k.Mods == command.ModCtrl):
+	case k.Code.Special == command.PageUp:
 		ps.pageUp()
 	case k.Code.Special == command.Home:
 		ps.moveToEdge(1)
 	case k.Code.Special == command.End:
 		ps.moveToEdge(-1)
-	case k.Code.Special == command.Backspace && k.Mods == command.ModCtrl|command.ModShift:
+	case k.Code.Char == 'u' && k.Mods == command.ModCtrl:
 		return consumed(), ps.setQuery("")
-	case (k.Code.Char == 'w' || k.Code.Special == command.Backspace) && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Backspace && k.Mods.Has(command.ModCtrl),
+		k.Code.Special == command.Backspace && k.Mods.Has(command.ModAlt):
 		runes := []rune(ps.list.query)
 		start := wordLeft(runes, len(runes))
 		return consumed(), ps.setQuery(string(runes[:start]))

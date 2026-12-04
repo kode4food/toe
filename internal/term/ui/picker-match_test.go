@@ -135,39 +135,49 @@ func TestPickerMatch(t *testing.T) {
 		assert.Equal(t, full, stripANSI(viewContent(m)))
 	})
 
-	t.Run("ctrl+w rubs out the last word", func(t *testing.T) {
+	t.Run("ctrl+bksp rubs out the last word", func(t *testing.T) {
 		kept := typeQuery(narrowPicker(t), "%path ")
 		oneWord := stripANSI(viewContent(kept))
 		m := typeQuery(narrowPicker(t), "%path ale")
 
-		m = sendModified(m, 'w', tea.ModCtrl)
+		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl)
 
 		assert.Equal(t, oneWord, stripANSI(viewContent(m)))
 	})
 
-	t.Run("ctrl+w on one word restores every row", func(t *testing.T) {
+	t.Run("alt+bksp rubs out the last word", func(t *testing.T) {
+		kept := typeQuery(narrowPicker(t), "%path ")
+		oneWord := stripANSI(viewContent(kept))
+		m := typeQuery(narrowPicker(t), "%path ale")
+
+		m = sendModified(m, tea.KeyBackspace, tea.ModAlt)
+
+		assert.Equal(t, oneWord, stripANSI(viewContent(m)))
+	})
+
+	t.Run("ctrl+bksp on one word restores every row", func(t *testing.T) {
 		full := stripANSI(viewContent(narrowPicker(t)))
 		m := typeQuery(narrowPicker(t), "ale")
 
-		m = sendModified(m, 'w', tea.ModCtrl)
+		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl)
 
 		assert.Equal(t, full, stripANSI(viewContent(m)))
 	})
 
-	t.Run("ctrl+w on empty query is a no-op", func(t *testing.T) {
+	t.Run("ctrl+bksp on empty query is a no-op", func(t *testing.T) {
 		full := stripANSI(viewContent(narrowPicker(t)))
 
-		m := sendModified(narrowPicker(t), 'w', tea.ModCtrl)
+		m := sendModified(narrowPicker(t), tea.KeyBackspace, tea.ModCtrl)
 
 		assert.Equal(t, full, stripANSI(viewContent(m)))
 	})
 
-	t.Run("ctrl+w skips trailing spaces", func(t *testing.T) {
+	t.Run("ctrl+bksp skips trailing spaces", func(t *testing.T) {
 		kept := typeQuery(narrowPicker(t), "%path ")
 		oneWord := stripANSI(viewContent(kept))
 		m := typeQuery(narrowPicker(t), "%path ale  ")
 
-		m = sendModified(m, 'w', tea.ModCtrl)
+		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl)
 
 		assert.Equal(t, oneWord, stripANSI(viewContent(m)))
 	})

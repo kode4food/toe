@@ -319,6 +319,25 @@ func TestDefaults(t *testing.T) {
 		}
 	})
 
+	t.Run("ctrl deletes words in insert", func(t *testing.T) {
+		km := defaultKeymaps(t)
+		for _, tc := range []struct {
+			key  command.Special
+			name string
+		}{
+			{key: command.Backspace, name: "delete_word_backward"},
+			{key: command.Delete, name: "delete_word_forward"},
+		} {
+			ev := command.KeyEvent{
+				Code: command.KeyCode{Special: tc.key},
+				Mods: command.ModCtrl,
+			}
+			match, ok := km.Lookup(view.ModeInsert, []command.KeyEvent{ev})
+			assert.True(t, ok)
+			assert.Equal(t, tc.name, match.Name)
+		}
+	})
+
 	t.Run("read-only pane commands are available", func(t *testing.T) {
 		km := defaultKeymaps(t)
 		names := []string{

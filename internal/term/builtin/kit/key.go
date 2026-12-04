@@ -82,6 +82,11 @@ func Shift(b command.KeyBinding) command.KeyBinding {
 	return modified(b, command.ModShift)
 }
 
+// CtrlKey is the binding for Ctrl held with the keys of another binding
+func CtrlKey(b command.KeyBinding) command.KeyBinding {
+	return modified(b, command.ModCtrl)
+}
+
 // AltKey is the binding for Alt held with the keys of another binding
 func AltKey(b command.KeyBinding) command.KeyBinding {
 	return modified(b, command.ModAlt)

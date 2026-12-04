@@ -107,7 +107,7 @@ SECTIONS = [
             ("Picker: Tab / Shift+Tab", "next / previous item"),
             ("Picker: Ctrl+s / Ctrl+v", "open in h / v split"),
             ("Picker: Ctrl+t", "pin on the left / unpin"),
-            ("Picker: Ctrl+BkSp", "delete word; with Shift, clear"),
+            ("Picker: Ctrl+BkSp / u", "delete word / clear filter"),
             ("Git: Ctrl+a / r / g", "stage / unstage / ignore"),
             ("Ins: Ctrl+h / d / w", "delete back / fwd / word"),
             ("Ctrl+\\ :", "command prompt from any pane"),

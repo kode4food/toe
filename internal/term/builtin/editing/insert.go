@@ -52,14 +52,14 @@ func InsertModule() command.Module {
 				DocString: "Delete previous word",
 				Run:       kit.Runner(action.DeleteWordBackward),
 				Modes:     view.ModeInsert,
-				Keys:      kit.Keys(kit.Ctrl('w'), kit.AltKey(kit.Bksp)),
+				Keys:      kit.Keys(kit.Ctrl('w'), kit.CtrlKey(kit.Bksp), kit.AltKey(kit.Bksp)),
 			},
 			{
 				Name:      actDeleteWordForward,
 				DocString: "Delete next word",
 				Run:       kit.Runner(action.DeleteWordForward),
 				Modes:     view.ModeInsert,
-				Keys:      kit.Keys(kit.Alt('d'), kit.AltKey(kit.Del)),
+				Keys:      kit.Keys(kit.Alt('d'), kit.CtrlKey(kit.Del), kit.AltKey(kit.Del)),
 			},
 			{
 				Name:      actKillToLineStart,

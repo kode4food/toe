@@ -126,7 +126,7 @@ func TestPinnedPicker(t *testing.T) {
 		for _, ch := range "yy xx" {
 			m = sendKey(m, ch)
 		}
-		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl|tea.ModShift)
+		m = sendModified(m, 'u', tea.ModCtrl)
 		for _, ch := range "picked zz" {
 			m = sendKey(m, ch)
 		}

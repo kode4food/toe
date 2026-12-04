@@ -272,10 +272,10 @@ Printable keys type text. The bindings below edit or move instead; anything unbo
 | `End` | Goto newline at line end |
 | `Ctrl+r <reg>` | Insert register |
 | `Ctrl+s` | Commit changes to new checkpoint |
-| `Ctrl+h` / `Backspace` | Delete previous char |
+| `Ctrl+h` / `BkSp` | Delete previous char |
 | `Ctrl+d` / `Delete` | Delete next char |
-| `Ctrl+w` / `Alt+Backspace` | Delete previous word |
-| `Alt+d` / `Alt+Delete` | Delete next word |
+| `Ctrl+w` / `Ctrl+BkSp` / `Alt+BkSp` | Delete previous word |
+| `Alt+d` / `Ctrl+Delete` / `Alt+Delete` | Delete next word |
 | `Ctrl+u` | Delete till start of line |
 | `Ctrl+k` | Delete till end of line |
 | `Ctrl+j` / `Return` | Insert newline char |
@@ -443,10 +443,10 @@ Commands (`:`), search (`/`, `?`), and other text prompts open a popup in the ce
 | `Ctrl+←` / `Ctrl+→` / `Alt+b` / `Alt+f` | Move by word |
 | `Home` / `Ctrl+a` | Move to start |
 | `End` / `Ctrl+e` | Move to end |
-| `Backspace` / `Ctrl+h` | Delete char before caret |
+| `BkSp` / `Ctrl+h` | Delete char before caret |
 | `Delete` / `Ctrl+d` | Delete char after caret |
-| `Ctrl+w` / `Alt+Backspace` | Delete word before caret |
-| `Alt+d` / `Ctrl+Delete` | Delete word after caret |
+| `Ctrl+w` / `Ctrl+BkSp` / `Alt+BkSp` | Delete word before caret |
+| `Alt+d` / `Ctrl+Delete` / `Alt+Delete` | Delete word after caret |
 | `Ctrl+u` | Delete to start |
 | `Ctrl+k` | Delete to end |
 | `↑` / `↓` / `Ctrl+p` / `Ctrl+n` | Step through completions |
@@ -461,13 +461,13 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 |-----|--------|
 | `↑` / `Ctrl+p` / `Shift+Tab` | Move up |
 | `↓` / `Ctrl+n` / `Tab` | Move down |
-| `PageUp` / `Ctrl+u` | Move page up |
-| `PageDown` / `Ctrl+d` | Move page down |
+| `PageUp` | Move page up |
+| `PageDown` | Move page down |
 | `Home` | Jump to first item |
 | `End` | Jump to last item |
-| `Backspace` / `Ctrl+h` | Delete the last filter character |
-| `Ctrl+Backspace` / `Ctrl+w` | Delete the last filter word. `Ctrl+w` opens the window menu when pinned |
-| `Ctrl+Shift+Backspace` | Clear the filter |
+| `BkSp` / `Ctrl+h` | Delete the last filter character |
+| `Ctrl+BkSp` / `Alt+BkSp` | Delete the last filter word |
+| `Ctrl+u` | Clear the filter |
 | `Ctrl+\` | Open the leader menu when pinned. Press `:` next to open the command prompt |
 | `Return` | Open selected item |
 | `Ctrl+s` | Open in horizontal split |

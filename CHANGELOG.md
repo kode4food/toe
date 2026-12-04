@@ -2,6 +2,17 @@
 
 Notable changes to toe.
 
+## 0.4.24
+
+### Interface
+
+- In a picker's filter, `Ctrl+Backspace` or `Alt+Backspace` deletes the last word and `Ctrl+u` clears it. `Ctrl+w` no longer edits the filter; in a pinned picker it opens the window menu
+- Pickers page with `PageUp` and `PageDown` only
+
+### Editing
+
+- `Ctrl+Backspace` and `Ctrl+Delete` delete the previous and next word in insert mode
+
 ## 0.4.23
 
 ### Interface

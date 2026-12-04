@@ -467,6 +467,7 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 | `End` | Jump to last item |
 | `Backspace` / `Ctrl+h` | Delete the last filter character |
 | `Ctrl+Backspace` / `Ctrl+w` | Delete the last filter word. `Ctrl+w` opens the window menu when pinned |
+| `Ctrl+Shift+Backspace` | Clear the filter |
 | `Ctrl+\` | Open the leader menu when pinned. Press `:` next to open the command prompt |
 | `Return` | Open selected item |
 | `Ctrl+s` | Open in horizontal split |

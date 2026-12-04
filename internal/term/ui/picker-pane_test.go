@@ -123,6 +123,10 @@ func TestPinnedPicker(t *testing.T) {
 		assert.Equal(t, bottom.ID(), e.Tree().Focus())
 		m = sendWindowKey(m, 'h')
 		assert.Equal(t, pinned.ID(), e.Tree().Focus())
+		for _, ch := range "yy xx" {
+			m = sendKey(m, ch)
+		}
+		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl|tea.ModShift)
 		for _, ch := range "picked zz" {
 			m = sendKey(m, ch)
 		}

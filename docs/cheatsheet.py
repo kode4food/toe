@@ -106,11 +106,11 @@ SECTIONS = [
             ("Space+e", "workspace file explorer"),
             ("Picker: Tab / Shift+Tab", "next / previous item"),
             ("Picker: Ctrl+s / Ctrl+v", "open in h / v split"),
-            ("Git: Ctrl+a / Ctrl+r", "stage / unstage or discard"),
-            ("Git: Ctrl+g", "ignore untracked file"),
-            ("Insert: Ctrl+h / Ctrl+d", "delete prev / next char"),
-            ("Insert: Ctrl+w", "delete previous word"),
-            ("Terminal: Ctrl+\\", "leader (Space goes to shell)"),
+            ("Picker: Ctrl+t", "pin on the left / unpin"),
+            ("Picker: Ctrl+BkSp", "delete word; with Shift, clear"),
+            ("Git: Ctrl+a / r / g", "stage / unstage / ignore"),
+            ("Ins: Ctrl+h / d / w", "delete back / fwd / word"),
+            ("Ctrl+\\ :", "command prompt from any pane"),
             ("Image: + / - / 0", "zoom in / out / fit"),
         ],
     ),
@@ -256,7 +256,7 @@ def generate():
     c.drawRightString(
         page_width - margin,
         12,
-        "Full reference: toe docs > Key Bindings  |  Ctrl+\\ is also a leader",
+        "Full reference: toe docs > Key Bindings  |  Ctrl+\\ is the leader in every pane",
     )
     c.save()
 

@@ -52,6 +52,8 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 		ps.moveToEdge(1)
 	case k.Code.Special == command.End:
 		ps.moveToEdge(-1)
+	case k.Code.Special == command.Backspace && k.Mods == command.ModCtrl|command.ModShift:
+		return consumed(), ps.setQuery("")
 	case (k.Code.Char == 'w' || k.Code.Special == command.Backspace) && k.Mods == command.ModCtrl:
 		runes := []rune(ps.list.query)
 		start := wordLeft(runes, len(runes))

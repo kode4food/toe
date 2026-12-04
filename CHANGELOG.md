@@ -6,8 +6,10 @@ Notable changes to toe.
 
 ### Interface
 
-- In a picker's filter, `Ctrl+Backspace` or `Alt+Backspace` deletes the last word and `Ctrl+u` clears it. `Ctrl+w` no longer edits the filter; in a pinned picker it opens the window menu
-- Pickers page with `PageUp` and `PageDown` only
+- In a picker's filter, `Ctrl+Backspace` or `Alt+Backspace` deletes the last word and `Ctrl+u` clears it. In a pinned picker, `Ctrl+w` opens the window menu
+- Pickers page with `PageUp` and `PageDown`
+- `Shift+←/↓/↑/→` jump to the neighboring pane from every pane, including Insert mode, terminals, and the pinned picker
+- Simpler, more focused keymap. See Key Bindings for the full set
 
 ### Editing
 

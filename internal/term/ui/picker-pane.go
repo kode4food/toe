@@ -211,7 +211,8 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 	case tea.KeyPressMsg:
 		k := FromTeaKey(msg)
 		prefix := k.Mods == command.ModCtrl && (k.Code.Char == 'w' || k.Code.Char == '\\')
-		if cx.Editor.FocusedPane() != p || prefix || e.keys.pending() {
+		jump := k.Mods == command.ModShift && isArrow(k.Code.Special)
+		if cx.Editor.FocusedPane() != p || prefix || jump || e.keys.pending() {
 			return ignored(), nil
 		}
 	case tea.MouseClickMsg:
@@ -278,4 +279,8 @@ func (p *pickerPane) focusAcceptTarget(
 		return PickerAcceptVerticalSplit
 	}
 	return PickerAcceptHorizontalSplit
+}
+
+func isArrow(s command.Special) bool {
+	return s == command.Left || s == command.Right || s == command.Up || s == command.Down
 }

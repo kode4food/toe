@@ -9,55 +9,56 @@ import (
 
 func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResult, tea.Cmd) {
 	k := FromTeaKey(msg)
+	plain := k.Mods == command.ModNone
 	ps := p.state
 	_, navigable := ps.source.(NavigablePickerSource)
 	p.markDirty()
 	switch {
 	case k.Code.Char == 't' && k.Mods == command.ModCtrl:
 		return consumedWith(p.togglePin), nil
-	case k.Code.Special == command.Escape ||
+	case (k.Code.Special == command.Escape && plain) ||
 		(k.Code.Char == 'c' && k.Mods == command.ModCtrl):
 		return p.dismiss(consumed())
 	case k.Code.Special == command.Enter && k.Mods == command.ModCtrl && navigable:
 		if r, cmd, ok := p.navigateItem(cx, ps, ps.selection()); ok {
 			return r, cmd
 		}
-	case k.Code.Special == command.Enter && ps.cursorSection() != nil:
+	case k.Code.Special == command.Enter && plain && ps.cursorSection() != nil:
 		ps.toggleSection()
-	case k.Code.Special == command.Enter:
+	case k.Code.Special == command.Enter && plain:
 		return p.acceptItem(cx, PickerAcceptReplace, nil)
-	case k.Code.Special == command.Left:
+	case k.Code.Special == command.Left && plain:
 		ps.collapseSection()
-	case k.Code.Special == command.Right:
+	case k.Code.Special == command.Right && plain:
 		ps.expandSection()
 	case k.Code.Char == 's' && k.Mods == command.ModCtrl:
 		return p.acceptItem(cx, PickerAcceptHorizontalSplit, nil)
 	case k.Code.Char == 'v' && k.Mods == command.ModCtrl:
 		return p.acceptItem(cx, PickerAcceptVerticalSplit, nil)
-	case k.Code.Special == command.Up ||
+	case (k.Code.Special == command.Up && plain) ||
 		(k.Code.Char == 'p' && k.Mods == command.ModCtrl) ||
 		(k.Code.Special == command.Tab && k.Mods == command.ModShift):
 		ps.moveBy(-1)
-	case k.Code.Special == command.Down ||
+	case (k.Code.Special == command.Down && plain) ||
 		(k.Code.Char == 'n' && k.Mods == command.ModCtrl) ||
-		k.Code.Special == command.Tab:
+		(k.Code.Special == command.Tab && plain):
 		ps.moveBy(1)
-	case k.Code.Special == command.PageDown:
+	case k.Code.Special == command.PageDown && plain:
 		ps.pageDown()
-	case k.Code.Special == command.PageUp:
+	case k.Code.Special == command.PageUp && plain:
 		ps.pageUp()
-	case k.Code.Special == command.Home:
+	case k.Code.Special == command.Home && plain:
 		ps.moveToEdge(1)
-	case k.Code.Special == command.End:
+	case k.Code.Special == command.End && plain:
 		ps.moveToEdge(-1)
 	case k.Code.Char == 'u' && k.Mods == command.ModCtrl:
 		return consumed(), ps.setQuery("")
-	case k.Code.Special == command.Backspace && k.Mods.Has(command.ModCtrl),
-		k.Code.Special == command.Backspace && k.Mods.Has(command.ModAlt):
+	case k.Code.Special == command.Backspace && k.Mods == command.ModCtrl,
+		k.Code.Special == command.Backspace && k.Mods == command.ModAlt:
 		runes := []rune(ps.list.query)
 		start := wordLeft(runes, len(runes))
 		return consumed(), ps.setQuery(string(runes[:start]))
-	case k.Code.Special == command.Backspace ||
+	case (k.Code.Special == command.Backspace && plain) ||
 		(k.Code.Char == 'h' && k.Mods == command.ModCtrl):
 		runes := []rune(ps.list.query)
 		if len(runes) > 0 {

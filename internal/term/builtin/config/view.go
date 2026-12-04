@@ -90,9 +90,6 @@ var viewFS embed.FS
 func ViewModule(model ui.Model) command.Module {
 	cfg := new(viewSection)
 	z := kit.Prefixed(kit.Char('z'))
-	Z := kit.Prefixed(kit.Char('Z'))
-	Spcw := kit.Prefixed(kit.LeaderPrefix(kit.Char('w')))
-	Cw := kit.Prefixed(kit.Ctrl('w'))
 
 	return command.Module{
 		Translations: i18n.LoadTranslations(viewFS),
@@ -158,40 +155,28 @@ func ViewModule(model ui.Model) command.Module {
 				DocString: "Move page up",
 				Run:       kit.Runner(action.PageUp),
 				Modes:     command.DocModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(kit.Ctrl('b'), kit.PgUp), kit.Or(z(kit.Ctrl('b')), z(kit.PgUp)),
-					kit.Or(Z(kit.Ctrl('b')), Z(kit.PgUp)),
-				)},
+				Keys:      kit.Keys(kit.Ctrl('b'), kit.PgUp),
 			},
 			{
 				Name:      actPageDown,
 				DocString: "Move page down",
 				Run:       kit.Runner(action.PageDown),
 				Modes:     command.DocModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(kit.Ctrl('f'), kit.PgDn), kit.Or(z(kit.Ctrl('f')), z(kit.PgDn)),
-					kit.Or(Z(kit.Ctrl('f')), Z(kit.PgDn)),
-				)},
+				Keys:      kit.Keys(kit.Ctrl('f'), kit.PgDn),
 			},
 			{
 				Name:      actPageCursorHalfUp,
 				DocString: "Move page and cursor half up",
 				Run:       kit.Runner(action.PageCursorHalfUp),
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(kit.Ctrl('u')), kit.Or(z(kit.Ctrl('u')), z(kit.Bksp)),
-					kit.Or(Z(kit.Ctrl('u')), Z(kit.Bksp)),
-				)},
+				Keys:      kit.Keys(kit.Ctrl('u')),
 			},
 			{
 				Name:      actPageCursorHalfDown,
 				DocString: "Move page and cursor half down",
 				Run:       kit.Runner(action.PageCursorHalfDown),
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(kit.Ctrl('d')), kit.Or(z(kit.Ctrl('d')), z(kit.Char(' '))),
-					kit.Or(Z(kit.Ctrl('d')), Z(kit.Char(' '))),
-				)},
+				Keys:      kit.Keys(kit.Ctrl('d')),
 			},
 			{
 				Name:      actHalfPageUp,
@@ -222,29 +207,21 @@ func ViewModule(model ui.Model) command.Module {
 				DocString: "Align view center",
 				Run:       kit.Runner(action.AlignViewCenter),
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(z(kit.Char('z')), z(kit.Char('c'))),
-					kit.Or(Z(kit.Char('z')), Z(kit.Char('c'))),
-				)},
+				Keys:      kit.Keys(z(kit.Char('z'))),
 			},
 			{
 				Name:      actCenterCursorLineTop,
 				DocString: "Align view top",
 				Run:       kit.Runner(action.AlignViewTop),
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(z(kit.Char('.')), z(kit.Char('t'))),
-					kit.Or(Z(kit.Char('.')), Z(kit.Char('t'))),
-				)},
+				Keys:      kit.Keys(z(kit.Char('t'))),
 			},
 			{
 				Name:      actCenterCursorLineBottom,
 				DocString: "Align view bottom",
 				Run:       kit.Runner(action.AlignViewBottom),
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(z(kit.Char('b'))), kit.Or(Z(kit.Char('b'))),
-				)},
+				Keys:      kit.Keys(z(kit.Char('b'))),
 			},
 			{
 				Name:      actScrollUp,
@@ -252,9 +229,7 @@ func ViewModule(model ui.Model) command.Module {
 				Run:       kit.Runner(action.ScrollUp),
 				Counted:   true,
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(z(kit.Char('k')), z(kit.Up)), kit.Or(Z(kit.Char('k')), Z(kit.Up)),
-				)},
+				Keys:      kit.Keys(z(kit.Char('k'))),
 			},
 			{
 				Name:      actScrollDown,
@@ -262,18 +237,14 @@ func ViewModule(model ui.Model) command.Module {
 				Run:       kit.Runner(action.ScrollDown),
 				Counted:   true,
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(z(kit.Char('j')), z(kit.Down)), kit.Or(Z(kit.Char('j')), Z(kit.Down)),
-				)},
+				Keys:      kit.Keys(z(kit.Char('j'))),
 			},
 			{
 				Name:      actTerminal,
 				DocString: "Open a new terminal",
 				Run:       kit.Runner(model.TerminalAction),
 				Modes:     command.CmdKeyModes,
-				Keys: map[view.Mode]command.KeyBinding{view.ModeAny: kit.Or(
-					kit.Or(Cw(kit.Char('x'))), kit.Or(Spcw(kit.Char('x'))),
-				)},
+				Keys:      kit.Window(kit.Char('x')),
 			},
 			{
 				Name:      actTerminalSearch,
@@ -288,7 +259,7 @@ func ViewModule(model ui.Model) command.Module {
 					"the split",
 				Run:       splitRun(view.LayoutVertical),
 				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('v'), kit.Ctrl('v')),
+				Keys:      kit.Window(kit.Char('v')),
 				Aliases:   []string{"vs"},
 				Signature: kit.FileSig(kit.MinArgs(0)),
 			},
@@ -298,7 +269,7 @@ func ViewModule(model ui.Model) command.Module {
 					"in the split",
 				Run:       splitRun(view.LayoutHorizontal),
 				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('s'), kit.Ctrl('s')),
+				Keys:      kit.Window(kit.Char('s')),
 				Aliases:   []string{"split", "hs", "sp"},
 				Signature: kit.FileSig(kit.MinArgs(0)),
 			},
@@ -327,14 +298,14 @@ func ViewModule(model ui.Model) command.Module {
 				DocString: "Transpose splits",
 				Run:       kit.Runner((*view.Editor).Transpose),
 				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('t'), kit.Ctrl('t')),
+				Keys:      kit.Window(kit.Char('t')),
 			},
 			{
 				Name:      actCloseCurrentView,
 				DocString: "Close window",
 				Run:       kit.Runner(action.CloseCurrentView),
 				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('q'), kit.Ctrl('q')),
+				Keys:      kit.Window(kit.Char('q')),
 				Aliases:   []string{"wc"},
 			},
 			{
@@ -349,7 +320,7 @@ func ViewModule(model ui.Model) command.Module {
 				DocString: "Close windows except current",
 				Run:       kit.Runner((*view.Editor).CloseAllOtherViews),
 				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('o'), kit.Ctrl('o')),
+				Keys:      kit.Window(kit.Char('o')),
 				Aliases:   []string{"wo"},
 			},
 			{
@@ -357,7 +328,7 @@ func ViewModule(model ui.Model) command.Module {
 				DocString: "Goto next window",
 				Run:       kit.Runner((*view.Editor).FocusNextView),
 				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('w'), kit.Ctrl('w')),
+				Keys:      kit.Window(kit.Char('w')),
 			},
 			{
 				Name:      actTogglePaneMaximized,
@@ -369,30 +340,38 @@ func ViewModule(model ui.Model) command.Module {
 			{
 				Name:      actJumpViewLeft,
 				DocString: "Jump to left split",
-				Run:       kit.Runner(runDirAction((*view.Editor).FocusDirection, view.DirectionLeft)),
-				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('h'), kit.Ctrl('h'), kit.Left),
+				Run: kit.Runner(runDirAction(
+					(*view.Editor).FocusDirection, view.DirectionLeft,
+				)),
+				Modes: command.PaneModes | view.ModeInsert,
+				Keys:  jumpKeys('h', kit.Left),
 			},
 			{
 				Name:      actJumpViewDown,
 				DocString: "Jump to split below",
-				Run:       kit.Runner(runDirAction((*view.Editor).FocusDirection, view.DirectionDown)),
-				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('j'), kit.Ctrl('j'), kit.Down),
+				Run: kit.Runner(runDirAction(
+					(*view.Editor).FocusDirection, view.DirectionDown,
+				)),
+				Modes: command.PaneModes | view.ModeInsert,
+				Keys:  jumpKeys('j', kit.Down),
 			},
 			{
 				Name:      actJumpViewUp,
 				DocString: "Jump to split above",
-				Run:       kit.Runner(runDirAction((*view.Editor).FocusDirection, view.DirectionUp)),
-				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('k'), kit.Ctrl('k'), kit.Up),
+				Run: kit.Runner(runDirAction(
+					(*view.Editor).FocusDirection, view.DirectionUp,
+				)),
+				Modes: command.PaneModes | view.ModeInsert,
+				Keys:  jumpKeys('k', kit.Up),
 			},
 			{
 				Name:      actJumpViewRight,
 				DocString: "Jump to right split",
-				Run:       kit.Runner(runDirAction((*view.Editor).FocusDirection, view.DirectionRight)),
-				Modes:     command.PaneModes,
-				Keys:      kit.Window(kit.Char('l'), kit.Ctrl('l'), kit.Right),
+				Run: kit.Runner(runDirAction(
+					(*view.Editor).FocusDirection, view.DirectionRight,
+				)),
+				Modes: command.PaneModes | view.ModeInsert,
+				Keys:  jumpKeys('l', kit.Right),
 			},
 			{
 				Name:      actSwapViewLeft,
@@ -803,9 +782,7 @@ func ViewModule(model ui.Model) command.Module {
 		},
 		Labels: []command.PrefixLabel{
 			kit.Label("View", kit.Char('z'), command.DocNormalModes),
-			kit.Label("View", kit.Char('Z'), command.DocNormalModes),
 			kit.Label("Window", kit.Ctrl('w'), command.PaneModes),
-			kit.Label("Window", kit.LeaderPrefix(kit.Char('w')), command.PaneModes),
 		},
 	}
 }
@@ -853,6 +830,15 @@ func runImgAction(fn func(*ui.ImagePane)) command.Action {
 		if p, ok := e.FocusedPane().(*ui.ImagePane); ok {
 			fn(p)
 		}
+	}
+}
+
+// Shift with an arrow jumps in one stroke from any pane; insert mode keeps Ctrl-w for word delete
+func jumpKeys(ch rune, arrow command.KeyBinding) map[view.Mode]command.KeyBinding {
+	direct := kit.Shift(arrow)
+	return map[view.Mode]command.KeyBinding{
+		view.ModeAny:    kit.Or(kit.WindowSeq(kit.Char(ch), arrow), direct),
+		view.ModeInsert: direct,
 	}
 }
 

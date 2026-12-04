@@ -5,7 +5,7 @@ weight: 35
 
 # Commands
 
-Press `:` in Normal mode or `Ctrl+\`, then `:` from any pane to open the command prompt. You can also use `Space`, then `:` wherever `Space` opens the leader menu. Run commands by name or by an alias listed below.
+Press `:` to open the command prompt. In terminals, pinned pickers, and Insert mode, press `Ctrl+\`, then `:`. Run commands by name or by an alias listed below.
 
 ## File
 

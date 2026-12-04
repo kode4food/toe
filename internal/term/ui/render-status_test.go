@@ -784,7 +784,7 @@ func TestStatuslineRegisterFeedback(t *testing.T) {
 	t.Run("one register badge, not one per pane", func(t *testing.T) {
 		m := builtinModel(t)
 		m = sendKey(sendKey(m, '"'), '5')
-		m = sendKey(sendKey(m, ' '), 'w')
+		m = sendModified(m, 'w', tea.ModCtrl)
 		m = sendKey(m, 'v') // vertical split
 
 		out := stripANSI(viewContent(m))
@@ -858,30 +858,30 @@ func TestPendingKeyPopup(t *testing.T) {
 	})
 
 	t.Run("static interaction help comes from trie", func(t *testing.T) {
-		m := sendKey(sendKey(sendKey(builtinModel(t), ' '), 'w'), 'r')
+		m := sendKey(sendModified(builtinModel(t), 'w', tea.ModCtrl), 'r')
 		out := stripANSI(viewContent(m))
 
-		assert.Equal(t, "spc w r", popupHead(m))
+		assert.Equal(t, "C-w r", popupHead(m))
 		assert.Contains(t, out, "Resize split")
 		assert.Contains(t, out, "resize, esc/enter exits")
 
 		m = sendKey(m, 'h')
-		assert.Equal(t, "spc w r", popupHead(m))
+		assert.Equal(t, "C-w r", popupHead(m))
 
 		m = sendSpecial(m, tea.KeyEscape)
 		assert.Empty(t, popupHead(m))
 	})
 
 	t.Run("deeper sequences space the keys", func(t *testing.T) {
-		m := sendKey(sendKey(builtinModel(t), ' '), 'w')
-		assert.Equal(t, "spc w", popupHead(m))
+		m := sendKey(sendKey(builtinModel(t), 'm'), 'a')
+		assert.Equal(t, "m a", popupHead(m))
 	})
 
 	t.Run("uncounted menus reject counts", func(t *testing.T) {
-		m := sendKey(sendKey(builtinModel(t), ' '), 'w')
+		m := sendModified(builtinModel(t), 'w', tea.ModCtrl)
 		m = sendKey(m, '9')
 
-		assert.Equal(t, "spc w", popupHead(m))
+		assert.Equal(t, "C-w", popupHead(m))
 		assert.Contains(t, stripANSI(viewContent(m)), "Close window")
 	})
 
@@ -892,7 +892,7 @@ func TestPendingKeyPopup(t *testing.T) {
 		_, err := builtin.Register(m, km)
 		assert.NoError(t, err)
 		m = resize(m, 100, 30)
-		m = sendKey(sendKey(m, ' '), 'w')
+		m = sendModified(m, 'w', tea.ModCtrl)
 
 		before := stripANSI(viewContent(m))
 		v := e.FocusedView()
@@ -906,7 +906,7 @@ func TestPendingKeyPopup(t *testing.T) {
 	})
 
 	t.Run("click follows picker dismissal", func(t *testing.T) {
-		m := sendKey(sendKey(builtinModel(t), ' '), 'w')
+		m := sendModified(builtinModel(t), 'w', tea.ModCtrl)
 		lines := strings.Split(stripANSI(viewContent(m)), "\n")
 		top := lineIndexWith(lines, "╭")
 
@@ -915,14 +915,14 @@ func TestPendingKeyPopup(t *testing.T) {
 			Y:      top + 3,
 			Button: tea.MouseLeft,
 		})
-		assert.Equal(t, "spc w", popupHead(m))
+		assert.Equal(t, "C-w", popupHead(m))
 
 		m = mouse(m, tea.MouseClickMsg{Button: tea.MouseLeft})
 		assert.Empty(t, popupHead(m))
 	})
 
 	t.Run("escape closes the menu", func(t *testing.T) {
-		m := sendKey(sendKey(builtinModel(t), ' '), 'w')
+		m := sendModified(builtinModel(t), 'w', tea.ModCtrl)
 		m = sendSpecial(m, tea.KeyEscape)
 
 		assert.Empty(t, popupHead(m))
@@ -941,7 +941,7 @@ func TestPendingKeyPopup(t *testing.T) {
 		top := lineIndexWith(lines, "\u256d")
 		assert.GreaterOrEqual(t, top, 0)
 		assert.Contains(t, lines[top+2], "\u251c")
-		assert.Contains(t, lines[top+3], "Enter command mode")
+		assert.Contains(t, lines[top+3], "Yank main selection")
 	})
 
 	t.Run("a hintless node is breadcrumb only", func(t *testing.T) {
@@ -960,16 +960,16 @@ func TestPendingKeyPopup(t *testing.T) {
 	})
 
 	t.Run("backspace pops the last key", func(t *testing.T) {
-		m := sendKey(sendKey(builtinModel(t), ' '), 'w')
-		assert.Equal(t, "spc w", popupHead(m))
+		m := sendKey(sendKey(builtinModel(t), 'm'), 'a')
+		assert.Equal(t, "m a", popupHead(m))
 
 		m = sendSpecial(m, tea.KeyBackspace)
 
-		assert.Equal(t, "spc", popupHead(m))
+		assert.Equal(t, "m", popupHead(m))
 		lines := strings.Split(stripANSI(viewContent(m)), "\n")
 		top := lineIndexWith(lines, "╭")
-		assert.Contains(t, lines[top], "Leader")
-		assert.Contains(t, lines[top+3], "Enter command mode")
+		assert.Contains(t, lines[top], "Match")
+		assert.Contains(t, stripANSI(viewContent(m)), "Surround add")
 	})
 
 	t.Run("continuation may keep backspace", func(t *testing.T) {
@@ -997,12 +997,12 @@ func TestPendingKeyPopup(t *testing.T) {
 	})
 
 	t.Run("continuation pops to its parent", func(t *testing.T) {
-		m := sendKey(sendKey(sendKey(builtinModel(t), ' '), 'w'), 'r')
-		assert.Equal(t, "spc w r", popupHead(m))
+		m := sendKey(sendModified(builtinModel(t), 'w', tea.ModCtrl), 'r')
+		assert.Equal(t, "C-w r", popupHead(m))
 
 		m = sendSpecial(m, tea.KeyBackspace)
 
-		assert.Equal(t, "spc w", popupHead(m))
+		assert.Equal(t, "C-w", popupHead(m))
 	})
 
 	t.Run("nested continuation backtracks", func(t *testing.T) {

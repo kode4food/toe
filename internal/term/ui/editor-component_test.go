@@ -1277,16 +1277,6 @@ func drainCmd(m ui.Model, cmd tea.Cmd) ui.Model {
 	return m
 }
 
-func userDocuments(e *view.Editor) []*view.Document {
-	var out []*view.Document
-	for _, d := range e.AllDocuments() {
-		if d.DisplayName() != view.MessagesBufferName {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
 func renderedModel(e *view.Editor) ui.Model {
 	m := ui.New(e, command.NewKeymaps())
 	m2, _ := m.Update(tea.WindowSizeMsg{

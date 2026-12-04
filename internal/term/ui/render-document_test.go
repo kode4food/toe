@@ -1817,15 +1817,15 @@ func TestDocumentHighlightDoesNotDisturbOtherPane(t *testing.T) {
 		assert.NoError(t, err)
 		m = resize(m, 100, 30)
 
-		m = sendKey(m, ' ')
+		m = sendKey(m, 'm')
 		wide := stripANSI(viewContent(m))
-		assert.Contains(t, wide, "Yank selection to clipboard")
+		assert.Contains(t, wide, "Surround replace")
 
-		m = sendKey(m, 'w')
+		m = sendKey(m, 'a')
 		narrow := stripANSI(viewContent(m))
 
-		assert.NotContains(t, narrow, "Yank selection to clipboard")
-		assert.Contains(t, narrow, "Vertical right split")
+		assert.NotContains(t, narrow, "Surround replace")
+		assert.Contains(t, narrow, "Match around")
 	})
 }
 

@@ -181,6 +181,21 @@ func TestPickerMatch(t *testing.T) {
 
 		assert.Equal(t, oneWord, stripANSI(viewContent(m)))
 	})
+
+	t.Run("ignores extra modifiers", func(t *testing.T) {
+		want := stripANSI(viewContent(typeQuery(narrowPicker(t), "%path ale")))
+		for _, mods := range []tea.KeyMod{
+			tea.ModShift,
+			tea.ModCtrl | tea.ModShift,
+			tea.ModAlt | tea.ModShift,
+		} {
+			m := typeQuery(narrowPicker(t), "%path ale")
+
+			m = sendModified(m, tea.KeyBackspace, mods)
+
+			assert.Equal(t, want, stripANSI(viewContent(m)))
+		}
+	})
 }
 
 func TestPickerMatchPath(t *testing.T) {

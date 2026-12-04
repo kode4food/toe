@@ -716,16 +716,15 @@ func TestTerminalPane(t *testing.T) {
 		_, err := builtin.Register(m, km)
 		assert.NoError(t, err)
 
-		before := len(userDocuments(e))
+		m = resize(m, 100, 30)
 		m2, _ := m.Update(tea.KeyPressMsg{
 			Mod:  tea.ModCtrl,
 			Code: '\\',
 		})
 		m = m2.(ui.Model)
-		m = sendKey(m, 'w')
-		_ = sendKey(m, 'n')
+		m = sendKey(m, '?')
 
-		assert.Len(t, userDocuments(e), before+1)
+		assert.Contains(t, stripANSI(viewContent(m)), "Command Palette")
 	})
 
 	t.Run("ctrl-backslash opens space menu", func(t *testing.T) {

@@ -34,11 +34,12 @@ func TestPromptFrame(t *testing.T) {
 		assert.Equal(t, ":", promptText(m))
 	})
 
-	t.Run("multi-key search breadcrumb", func(t *testing.T) {
-		m := sendKey(sendKey(builtinModel(t), 'z'), '/')
+	t.Run("multi-key prompt breadcrumb", func(t *testing.T) {
+		m := sendModified(sendKey(builtinModel(t), 'i'), '\\', tea.ModCtrl)
+		m = sendKey(m, ':')
 
-		assert.Contains(t, stripANSI(viewContent(m)), " Search forward ")
-		assert.Equal(t, "z /", promptText(m))
+		assert.Contains(t, stripANSI(viewContent(m)), " Command ")
+		assert.Equal(t, "C-\\ :", promptText(m))
 	})
 
 	t.Run("outside click dismisses", func(t *testing.T) {
@@ -867,6 +868,26 @@ func TestPromptEditing(t *testing.T) {
 		m = sendModified(m, tea.KeyLeft, tea.ModCtrl)
 		m = sendKey(m, 'X')
 		assert.Equal(t, ": foo Xbar", promptText(m))
+	})
+
+	t.Run("ignores extra modifiers", func(t *testing.T) {
+		for _, tc := range []struct {
+			key  rune
+			mods tea.KeyMod
+		}{
+			{key: tea.KeyBackspace, mods: tea.ModShift},
+			{key: tea.KeyBackspace, mods: tea.ModCtrl | tea.ModShift},
+			{key: tea.KeyBackspace, mods: tea.ModAlt | tea.ModShift},
+			{key: tea.KeyLeft, mods: tea.ModShift},
+			{key: tea.KeyLeft, mods: tea.ModCtrl | tea.ModShift},
+			{key: tea.KeyHome, mods: tea.ModAlt},
+		} {
+			m, _ := cmdPrompt(t)
+			m = typeString(m, "foo bar")
+			m = sendModified(m, tc.key, tc.mods)
+			m = sendKey(m, 'X')
+			assert.Equal(t, ": foo barX", promptText(m))
+		}
 	})
 
 	t.Run("ctrl k kills to end of line", func(t *testing.T) {

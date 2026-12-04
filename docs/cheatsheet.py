@@ -71,7 +71,7 @@ SECTIONS = [
             ("Ctrl+c", "toggle comment"),
             ("=", "format selection"),
             ('"<reg>', "choose register for yank/paste"),
-            ("Space+y / Space+p", "clipboard yank / paste"),
+            ("Space+Y", "yank main selection"),
         ],
     ),
     (
@@ -97,7 +97,7 @@ SECTIONS = [
         "04  SPECIAL MODES & WINDOWS",
         [
             ("Ctrl+w s / v", "horizontal / vertical split"),
-            ("Ctrl+w h j k l", "move between splits"),
+            ("Shift+arrows", "move between panes"),
             ("Ctrl+w q / o", "close pane / close other panes"),
             ("Ctrl+w w / z", "next pane / toggle maximize"),
             ("Ctrl+w r", "resize mode; arrows resize"),
@@ -110,7 +110,7 @@ SECTIONS = [
             ("Picker: Ctrl+BkSp / u", "delete word / clear filter"),
             ("Git: Ctrl+a / r / g", "stage / unstage / ignore"),
             ("Ins: Ctrl+h / d / w", "delete back / fwd / word"),
-            ("Ctrl+\\ :", "command prompt from any pane"),
+            ("Ctrl+\\ :", "command prompt in terminals"),
             ("Image: + / - / 0", "zoom in / out / fit"),
         ],
     ),

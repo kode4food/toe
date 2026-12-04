@@ -557,7 +557,9 @@ func TestKeymapsBindAndLookup(t *testing.T) {
 	_ = km.Register("quit", command.Command{
 		Run:   run(cmdQuit),
 		Modes: view.ModeNormal,
-		Keys:  map[view.Mode]command.KeyBinding{view.ModeAny: {{char('q')}}},
+		Keys: map[view.Mode]command.KeyBinding{
+			view.ModeAny: {{char('q')}},
+		},
 	})
 	_ = km.Register("save", command.Command{
 		Run:   run(cmdSave),

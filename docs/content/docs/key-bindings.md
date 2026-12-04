@@ -9,7 +9,7 @@ weight: 30
 
 Every key press is dispatched through the keymap for the **current mode**. Normal, Select, and Insert are the editing modes; terminal panes, image panes, binary panes, prompts, and pickers each have their own bindings. The same physical key can do different things in different contexts, which is why this page is grouped by mode and context rather than by key.
 
-**Key sequences and prefixes.** Many commands are bound to a sequence of keys, not a single press, `g` then `d`, or `Ctrl+w` then `v`. The first key of a sequence is a *prefix*; pressing it opens a popup listing the keys that can follow. The main prefixes are `g` (goto), `m` (match and surround), `z` and `Z` (view, the two are interchangeable), `[` and `]` (previous/next), `Ctrl+w` (windows), and the leader.
+**Key sequences and prefixes.** Many commands are bound to a sequence of keys, such as `g` then `d`, or `Ctrl+w` then `v`. The first key of a sequence is a *prefix*; pressing it opens a popup listing the keys that can follow. The main prefixes are `g` (goto), `m` (match and surround), `z` (view), `[` and `]` (previous/next), `Ctrl+w` (windows), and the leader.
 
 **Leader.** `Ctrl+\` opens the leader menu from any pane. `Space` also opens it in Normal and Select modes and in image and binary panes. See [Leader Menu](#leader-menu).
 
@@ -152,8 +152,6 @@ The `[` and `]` prefixes step backward and forward through the same kind of targ
 | `R` | Replace with yanked text |
 | `"<reg>` | Select register for yank, delete, change, and paste |
 
-Yank and paste are also available under the [Leader Menu](#leader-menu) (`Space+y`, `Space+p`, …).
-
 ### Search
 
 | Key | Action |
@@ -206,17 +204,15 @@ Yank and paste are also available under the [Leader Menu](#leader-menu) (`Space+
 | `ma<char>` | Select around object |
 | `mi<char>` | Select inside object |
 
-### View and Scroll (`z` / `Z`)
-
-`z` and `Z` are the same prefix; either works.
+### View and Scroll (`z`)
 
 | Key | Action |
 |-----|--------|
-| `zz` / `zc` | Align view center |
-| `zt` / `z.` | Align view top |
+| `zz` | Align view center |
+| `zt` | Align view top |
 | `zb` | Align view bottom |
-| `zk` / `z↑` | Scroll view up |
-| `zj` / `z↓` | Scroll view down |
+| `zk` | Scroll view up |
+| `zj` | Scroll view down |
 | `Ctrl+b` / `PageUp` | Move page up |
 | `Ctrl+f` / `PageDown` | Move page down |
 | `Ctrl+u` | Move page and cursor half up |
@@ -230,7 +226,7 @@ Yank and paste are also available under the [Leader Menu](#leader-menu) (`Space+
 | `Q` | Record macro |
 | `q` | Replay macro |
 
-Comment variants (line, block) are on the [Leader Menu](#leader-menu) under `Space+c`.
+Line and block comment variants are on the [Leader Menu](#leader-menu) as `Space+Alt+c` and `Space+C`.
 
 ### Shell
 
@@ -314,21 +310,21 @@ In a document pane, with `mouse` enabled:
 
 ## Windows and Splits
 
-Window management works from any editing mode. The `Ctrl+w` chord and the leader's `w` menu (`Space+w` or `Ctrl+\ w`) bind the same commands.
+Window management uses the `Ctrl+w` chord in every mode except Insert. `Shift+←/↓/↑/→` jump to the neighboring pane from every pane, Insert mode included.
 
 | Key | Action |
 |-----|--------|
 | `Ctrl+w n` | Create a new scratch buffer |
 | `Ctrl+w x` | Open a new terminal |
 | `Ctrl+w /` | Search the focused terminal's scrollback |
-| `Ctrl+w v` / `Ctrl+w Ctrl+v` | Vertical right split |
-| `Ctrl+w s` / `Ctrl+w Ctrl+s` | Horizontal bottom split |
-| `Ctrl+w t` / `Ctrl+w Ctrl+t` | Transpose splits |
-| `Ctrl+w q` / `Ctrl+w Ctrl+q` | Close window |
-| `Ctrl+w o` / `Ctrl+w Ctrl+o` | Close windows except current |
-| `Ctrl+w w` / `Ctrl+w Ctrl+w` | Goto next window |
+| `Ctrl+w v` | Vertical right split |
+| `Ctrl+w s` | Horizontal bottom split |
+| `Ctrl+w t` | Transpose splits |
+| `Ctrl+w q` | Close window |
+| `Ctrl+w o` | Close windows except current |
+| `Ctrl+w w` | Goto next window |
 | `Ctrl+w z` | Toggle focused pane maximized |
-| `Ctrl+w h/j/k/l` / `Ctrl+w ←/↓/↑/→` | Jump to left/below/above/right split |
+| `Shift+←/↓/↑/→` / `Ctrl+w h/j/k/l` / `Ctrl+w ←/↓/↑/→` | Jump to left/below/above/right split |
 | `Ctrl+w H/J/K/L` | Swap with left/below/above/right split |
 | `Ctrl+w r` | Enter resize mode |
 
@@ -354,13 +350,8 @@ Press `Ctrl+\` to open the leader menu from any pane. In Normal and Select modes
 
 | Key | Action |
 |-----|--------|
-| `Space`, then `:` | Open the command prompt. `Ctrl+\`, then `:` works in every pane mode |
-| `Space+y` | Yank selections to clipboard |
+| `Ctrl+\`, then `:` | Open the command prompt in terminals, pinned pickers, and Insert mode |
 | `Space+Y` | Yank main selection to clipboard |
-| `Space+p` | Paste clipboard after selections |
-| `Space+P` | Paste clipboard before selections |
-| `Space+R` | Replace selections by clipboard content |
-| `Space+w` | Window menu (see [Windows and Splits](#windows-and-splits)) |
 | `Space+h` | Select symbol references |
 | `Space+a` | Perform code action |
 | `Space+k` | Show docs for item under cursor |
@@ -379,13 +370,12 @@ Press `Ctrl+\` to open the leader menu from any pane. In Normal and Select modes
 | `Space+/` | Global search in workspace folder |
 | `Space+?` | Open command palette |
 | `Space+'` | Reopen the last picker |
-| `Space+c` | Comment/uncomment selections |
 | `Space+Alt+c` | Line comment/uncomment selections |
 | `Space+C` | Block comment/uncomment selections |
 
 ## Terminal Panes
 
-While a terminal pane has focus, keys pass straight to the shell. The exceptions are `Ctrl+w`, which opens the window menu, and `Ctrl+\`, which opens the leader menu (`Space` is not intercepted here).
+While a terminal pane has focus, keys pass straight to the shell. The exceptions are `Ctrl+w`, which opens the window menu, `Shift+←/↓/↑/→`, which jump to the neighboring pane, and `Ctrl+\`, which opens the leader menu. `Space` goes to the shell.
 
 | Key | Action |
 |-----|--------|
@@ -416,7 +406,7 @@ Image panes support the command prompt, window menu, and leader.
 | Right click / `Mod` + click | Zoom image out |
 | Mouse wheel / two-finger swipe | Pan a zoomed-in image |
 | `Mod` + wheel | Zoom image in or out |
-| `Ctrl+w` / `Space+w` | Window menu |
+| `Ctrl+w` | Window menu |
 
 ## Binary Panes
 
@@ -431,7 +421,7 @@ Files that are neither text nor a supported image open as a read-only hexadecima
 | `G` / `End` | Jump to end |
 | `g a` / `g m` | Goto last accessed / modified file |
 | Mouse wheel | Scroll |
-| `Ctrl+w` / `Space+w` | Window menu |
+| `Ctrl+w` | Window menu |
 
 ## Prompts
 

@@ -170,9 +170,6 @@ func TestDefaults(t *testing.T) {
 		km := defaultKeymaps(t)
 		for _, seq := range [][]command.KeyEvent{
 			{ctrl('w'), test.Char('w')},
-			{ctrl('w'), ctrl('w')},
-			{test.Char(' '), test.Char('w'), test.Char('w')},
-			{test.Char(' '), test.Char('w'), ctrl('w')},
 		} {
 			lookup, ok := km.Lookup(view.ModeNormal, seq)
 			assert.True(t, ok)
@@ -230,10 +227,9 @@ func TestDefaults(t *testing.T) {
 		}
 
 		assert.Equal(t, []string{
-			":", "w", "y", "Y", "p", "P", "R",
-			"h", "a", "k", "r", "s", "S",
+			"Y", "h", "a", "k", "r", "s", "S",
 			"f", "F", "e", ".", "b", "j",
-			"d", "D", "/", "?", "'", "c",
+			"d", "D", "/", "?", "'",
 			"A-c", "C", "g",
 		}, keys)
 	})
@@ -271,7 +267,7 @@ func TestDefaults(t *testing.T) {
 		assert.Equal(t, "Create a new scratch buffer", labels["n"])
 		assert.Equal(t,
 			"Vertical right split. Opens the given files in the split",
-			labels["v, C-v"],
+			labels["v"],
 		)
 	})
 
@@ -288,7 +284,7 @@ func TestDefaults(t *testing.T) {
 		}
 
 		assert.Equal(t, "Leader", title)
-		assert.Equal(t, "Window", labels["w"])
+		assert.NotContains(t, labels, "w")
 		assert.Equal(t, "Open file picker", labels["f"])
 		assert.Equal(t, "Paste clipboard into terminal", labels["p"])
 		assert.NotContains(t, labels, "y")
@@ -307,15 +303,14 @@ func TestDefaults(t *testing.T) {
 
 	t.Run("leader opens command prompt", func(t *testing.T) {
 		km := defaultKeymaps(t)
-		for _, mode := range command.AllModes.Split() {
+		for _, mode := range []view.Mode{view.ModeInsert, view.ModeTerminal, view.ModePicker} {
 			match, ok := km.Lookup(mode, []command.KeyEvent{ctrl('\\'), test.Char(':')})
 			assert.True(t, ok)
 			assert.Equal(t, "enter_command_mode", match.Name)
 		}
-		for _, mode := range command.CmdKeyModes.Split() {
-			match, ok := km.Lookup(mode, []command.KeyEvent{test.Char(' '), test.Char(':')})
-			assert.True(t, ok)
-			assert.Equal(t, "enter_command_mode", match.Name)
+		for _, mode := range command.DocNormalModes.Split() {
+			_, ok := km.Lookup(mode, []command.KeyEvent{test.Char(' '), test.Char(':')})
+			assert.False(t, ok)
 		}
 	})
 
@@ -335,6 +330,38 @@ func TestDefaults(t *testing.T) {
 			match, ok := km.Lookup(view.ModeInsert, []command.KeyEvent{ev})
 			assert.True(t, ok)
 			assert.Equal(t, tc.name, match.Name)
+		}
+	})
+
+	t.Run("shift arrows jump panes", func(t *testing.T) {
+		km := defaultKeymaps(t)
+		modes := []view.Mode{
+			view.ModeNormal,
+			view.ModeSelect,
+			view.ModeInsert,
+			view.ModeTerminal,
+			view.ModeImage,
+			view.ModeBinary,
+			view.ModePicker,
+		}
+		for _, mode := range modes {
+			for _, tc := range []struct {
+				key  command.Special
+				name string
+			}{
+				{key: command.Left, name: "jump_view_left"},
+				{key: command.Down, name: "jump_view_down"},
+				{key: command.Up, name: "jump_view_up"},
+				{key: command.Right, name: "jump_view_right"},
+			} {
+				ev := command.KeyEvent{
+					Code: command.KeyCode{Special: tc.key},
+					Mods: command.ModShift,
+				}
+				match, ok := km.Lookup(mode, []command.KeyEvent{ev})
+				assert.True(t, ok)
+				assert.Equal(t, tc.name, match.Name)
+			}
 		}
 	})
 
@@ -365,11 +392,11 @@ func TestDefaults(t *testing.T) {
 
 		assert.Equal(t, "Window", title)
 		assert.Contains(t, hints, command.KeyHint{
-			Key:   "v, C-v",
+			Key:   "v",
 			Label: "Vertical right split. Opens the given files in the split",
 		})
 		assert.Contains(t, hints, command.KeyHint{
-			Key:   "q, C-q",
+			Key:   "q",
 			Label: "Close window",
 		})
 		assert.NotContains(t, hints, command.KeyHint{
@@ -390,7 +417,7 @@ func TestDefaults(t *testing.T) {
 			Key:   "?",
 			Label: "Open command palette",
 		})
-		assert.Contains(t, hints, command.KeyHint{
+		assert.NotContains(t, hints, command.KeyHint{
 			Key:    "w",
 			Label:  "Window",
 			Prefix: true,
@@ -399,18 +426,6 @@ func TestDefaults(t *testing.T) {
 			Key:   "y",
 			Label: "Yank selections to the clipboard",
 		})
-	})
-
-	t.Run("capital prefixes use shift", func(t *testing.T) {
-		km := defaultKeymaps(t)
-
-		title, hints := km.PendingHints(
-			nil, view.ModeNormal, []command.KeyEvent{test.Char('Z').WithMods(command.ModShift)},
-			false,
-		)
-
-		assert.Equal(t, "View", title)
-		assert.NotNil(t, hints)
 	})
 
 	t.Run("paragraph keys use unimpaired prefixes", func(t *testing.T) {

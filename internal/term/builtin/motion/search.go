@@ -39,11 +39,8 @@ var searchFS embed.FS
 // SearchModule returns the search and search-navigation commands
 func SearchModule(model ui.Model) command.Module {
 	cfg := new(searchSection)
-	z := kit.Prefixed(kit.Char('z'))
-	Z := kit.Prefixed(kit.Char('Z'))
 	prompt := kit.Char(':')
 	leaderPrompt := kit.LeaderPrefix(prompt)
-	directPrompt := kit.Or(prompt, leaderPrompt)
 
 	return command.Module{
 		Translations: i18n.LoadTranslations(searchFS),
@@ -56,10 +53,10 @@ func SearchModule(model ui.Model) command.Module {
 				Keys: map[view.Mode]command.KeyBinding{
 					view.ModeAny:    leaderPrompt,
 					view.ModeInsert: kit.Seq(kit.Ctrl('\\'), prompt),
-					view.ModeNormal: directPrompt,
-					view.ModeSelect: directPrompt,
-					view.ModeImage:  directPrompt,
-					view.ModeBinary: directPrompt,
+					view.ModeNormal: prompt,
+					view.ModeSelect: prompt,
+					view.ModeImage:  prompt,
+					view.ModeBinary: prompt,
 				},
 			},
 			{
@@ -67,18 +64,14 @@ func SearchModule(model ui.Model) command.Module {
 				DocString: "Search for regex pattern",
 				Run:       kit.Runner(model.SearchAction(true)),
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{
-					view.ModeAny: kit.Or(kit.Char('/'), z(kit.Char('/')), Z(kit.Char('/'))),
-				},
+				Keys:      kit.Keys(kit.Char('/')),
 			},
 			{
 				Name:      actSearchReverse,
 				DocString: "Reverse search for regex pattern",
 				Run:       kit.Runner(model.SearchAction(false)),
 				Modes:     command.DocNormalModes,
-				Keys: map[view.Mode]command.KeyBinding{
-					view.ModeAny: kit.Or(kit.Char('?'), z(kit.Char('?')), Z(kit.Char('?'))),
-				},
+				Keys:      kit.Keys(kit.Char('?')),
 			},
 			{
 				Name:      actSearchNext,
@@ -86,9 +79,7 @@ func SearchModule(model ui.Model) command.Module {
 				Run:       kit.Runner(action.SearchNext),
 				Counted:   true,
 				Modes:     view.ModeNormal,
-				Keys: map[view.Mode]command.KeyBinding{
-					view.ModeAny: kit.Or(kit.Char('n'), z(kit.Char('n')), Z(kit.Char('n'))),
-				},
+				Keys:      kit.Keys(kit.Char('n')),
 			},
 			{
 				Name:      actSearchPrev,
@@ -96,9 +87,7 @@ func SearchModule(model ui.Model) command.Module {
 				Run:       kit.Runner(action.SearchPrev),
 				Counted:   true,
 				Modes:     view.ModeNormal,
-				Keys: map[view.Mode]command.KeyBinding{
-					view.ModeAny: kit.Or(kit.Char('N'), z(kit.Char('N')), Z(kit.Char('N'))),
-				},
+				Keys:      kit.Keys(kit.Char('N')),
 			},
 			{
 				Name: actSearchSelectionWord,
@@ -127,9 +116,7 @@ func SearchModule(model ui.Model) command.Module {
 				Run:       kit.Runner(action.ExtendSearchNext),
 				Counted:   true,
 				Modes:     view.ModeSelect,
-				Keys: map[view.Mode]command.KeyBinding{
-					view.ModeAny: kit.Or(kit.Char('n'), z(kit.Char('n')), Z(kit.Char('n'))),
-				},
+				Keys:      kit.Keys(kit.Char('n')),
 			},
 			{
 				Name:      actExtendSearchPrev,
@@ -137,9 +124,7 @@ func SearchModule(model ui.Model) command.Module {
 				Run:       kit.Runner(action.ExtendSearchPrev),
 				Counted:   true,
 				Modes:     view.ModeSelect,
-				Keys: map[view.Mode]command.KeyBinding{
-					view.ModeAny: kit.Or(kit.Char('N'), z(kit.Char('N')), Z(kit.Char('N'))),
-				},
+				Keys:      kit.Keys(kit.Char('N')),
 			},
 		},
 		Options: []command.Option{

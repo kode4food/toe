@@ -10,6 +10,7 @@ Notable changes to toe.
 - Pickers page with `PageUp` and `PageDown`
 - `Shift+←/↓/↑/→` jump to the neighboring pane from every pane, including Insert mode, terminals, and the pinned picker
 - Simpler, more focused keymap. See Key Bindings for the full set
+- A pinned picker's search results, diagnostics, and symbol locations follow your edits to their files
 
 ### Editing
 

@@ -52,6 +52,7 @@ func New(e *view.Editor, km *command.Keymaps) Model {
 		fileWatcher: w,
 		windowTitle: workspaceTitle(e.Cwd()),
 	}
+	e.AddDocumentObserver(pickerEditObserver{context: cx})
 	ec := newEditorComponent(cx)
 	e.Tree().SetRedraw(ec.requestRedraw)
 	ec.requestRedraw()
@@ -164,7 +165,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.component.cancelAutoSizeFor(msg)
 		cmd := m.compositor.HandleEvent(cx, msg)
-		cmd = tea.Batch(cmd, feedCmd, m.restorePinnedPicker(), m.pushNextLayer())
+		cmd = tea.Batch(
+			cmd, feedCmd, m.restorePinnedPicker(), m.pushNextLayer(), cx.relocatePinnedCmd(),
+		)
 		cx.fileWatcher.sync(cx.Editor)
 		return m, tea.Batch(
 			cmd, m.component.autoSizeCmd(), m.imageDisplayFrameCmd(), cellSizeQueryCmd(msg),

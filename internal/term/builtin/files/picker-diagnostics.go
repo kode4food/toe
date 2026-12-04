@@ -125,36 +125,54 @@ func (d *diagnosticPickerSource) Accept(item *ui.PickerItem, action ui.PickerAcc
 	ui.GotoDocument(d.Editor, payload.id, ui.GotoSelection(sel), action)
 }
 
+// Relocate moves the diagnostic's range with the edits to its document
+func (d *diagnosticPickerSource) Relocate(item *ui.PickerItem, edit *ui.PickerEdit) {
+	payload, ok := item.Payload.(diagnosticPickerPayload)
+	if !ok {
+		return
+	}
+	payload.diag.Range = core.Span{
+		From: edit.MapChar(payload.diag.Range.From),
+		To:   edit.MapChar(payload.diag.Range.To),
+	}
+	item.Payload = payload
+	lbl, sec := d.label(payload, item.Location.Lines.From)
+	item.Columns = []string{item.Columns[0], lbl}
+	item.SecFrom = sec
+}
+
 func (d *diagnosticPickerSource) item(
 	slab *ui.PickerItemSlab, e *view.Editor, doc *view.Document, diag view.Diagnostic,
 ) *ui.PickerItem {
-	name := doc.RelativeName(e.Cwd())
 	line, lines := diagnosticLineRange(doc.Text(), diag)
-	msg := ui.DiagnosticMessageText(diag.Message)
-	lbl := msg
-	sec := 0
-	if d.workspace {
-		at := fmt.Sprintf("%s:%d", name, line+1)
-		lbl, sec = ui.PickerTrailingPath(ui.PickerTrailingPathArgs{
-			Text: msg,
-			Path: at,
-		})
+	payload := diagnosticPickerPayload{
+		id:   doc.ID(),
+		name: doc.RelativeName(e.Cwd()),
+		diag: diag,
 	}
+	lbl, sec := d.label(payload, line)
 	return slab.Add(ui.PickerItem{
 		Group:       diagnosticSeverityGroup(diag.Severity),
 		Columns:     []string{diagnosticSeverityIcon(diag.Severity, e.Options().NerdFonts), lbl},
 		StyleScopes: []string{diagnosticSeverityScope(diag.Severity), ""},
 		SecFrom:     sec,
-		Content:     msg,
+		Content:     ui.DiagnosticMessageText(diag.Message),
 		Location: ui.PickerLocation{
 			Target: ui.PickerTarget{ID: doc.ID()},
 			Lines:  lines,
 		},
-		Payload: diagnosticPickerPayload{
-			id:   doc.ID(),
-			name: name,
-			diag: diag,
-		},
+		Payload: payload,
+	})
+}
+
+func (d *diagnosticPickerSource) label(payload diagnosticPickerPayload, line int) (string, int) {
+	msg := ui.DiagnosticMessageText(payload.diag.Message)
+	if !d.workspace {
+		return msg, 0
+	}
+	return ui.PickerTrailingPath(ui.PickerTrailingPathArgs{
+		Text: msg,
+		Path: fmt.Sprintf("%s:%d", payload.name, line+1),
 	})
 }
 

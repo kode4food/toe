@@ -40,9 +40,20 @@ const (
 	lspWorkspaceCommandPickerID = "lsp-workspace-command"
 )
 
-// PickerStateKey starts each location request with fresh picker state
-func (l *lspLocationSource) PickerStateKey() string {
-	return ""
+// LSPWorkspaceCommandPicker opens commands exposed by language servers
+func LSPWorkspaceCommandPicker(e *view.Editor) *Picker {
+	ctl := e.LanguageServerController()
+	var commands []string
+	if doc := e.FocusedDocument(); doc != nil && ctl != nil {
+		commands = ctl.WorkspaceCommands(doc)
+	}
+	return NewPicker(e, &lspWorkspaceCommandSource{
+		Editor:   e,
+		Ident:    lspWorkspaceCommandPickerID,
+		Label:    "Language Server Commands",
+		Cols:     []string{"command"},
+		commands: commands,
+	})
 }
 
 func newLSPLocationPicker(e *view.Editor, request locationRequest) *Picker {
@@ -77,6 +88,11 @@ func newLSPWorkspaceSymbolPicker(e *view.Editor) *Picker {
 		MatchCol:    1,
 		Proportions: []int{0, 1},
 	})
+}
+
+// PickerStateKey starts each location request with fresh picker state
+func (l *lspLocationSource) PickerStateKey() string {
+	return ""
 }
 
 // Load lists the commands the language servers offer
@@ -143,6 +159,13 @@ func (l *lspLocationSource) Accept(item *PickerItem, action PickerAcceptAction) 
 	acceptLocation(l.Editor, item, action)
 }
 
+// Relocate moves the location with the edits to its document
+func (l *lspLocationSource) Relocate(item *PickerItem, edit *PickerEdit) {
+	if _, ok := relocateLocation(item, edit); ok {
+		item.RelabelPathLine()
+	}
+}
+
 // Load lists the symbols in the focused document
 func (l *lspSymbolSource) Load() PickerLoad {
 	nerd := l.Editor.Options().NerdFonts
@@ -174,6 +197,11 @@ func (l *lspSymbolSource) Load() PickerLoad {
 // Accept jumps to the chosen symbol
 func (l *lspSymbolSource) Accept(item *PickerItem, action PickerAcceptAction) {
 	acceptLocation(l.Editor, item, action)
+}
+
+// Relocate moves the symbol with the edits to its document
+func (l *lspSymbolSource) Relocate(item *PickerItem, edit *PickerEdit) {
+	relocateLocation(item, edit)
 }
 
 // Search re-queries the servers for a new symbol name
@@ -214,20 +242,22 @@ func (l *lspWorkspaceSymbolSource) Accept(item *PickerItem, action PickerAcceptA
 	acceptLocation(l.Editor, item, action)
 }
 
+// Relocate moves the symbol with the edits to its document
+func (l *lspWorkspaceSymbolSource) Relocate(item *PickerItem, edit *PickerEdit) {
+	if loc, ok := relocateLocation(item, edit); ok {
+		lbl, sec := l.label(item.Content, loc)
+		item.Columns = []string{item.Columns[0], lbl}
+		item.SecFrom = sec
+	}
+}
+
 func (l *lspWorkspaceSymbolSource) item(slab *PickerItemSlab, sym view.Symbol) (*PickerItem, bool) {
 	e := l.Editor
 	loc := sym.Location
-	line, lines := locationLineRange(loc)
-	path := view.DocumentRelativeName(view.DocumentRelativeNameArgs{
-		Path:    loc.Path,
-		BaseDir: e.Cwd(),
-	})
+	_, lines := locationLineRange(loc)
 	kind := symbolKind(sym.Kind)
 	icon := completionKindIcon(kind, e.Options().NerdFonts)
-	lbl, sec := PickerTrailingPath(PickerTrailingPathArgs{
-		Text: sym.Name,
-		Path: fmt.Sprintf("%s:%d", path, line+1),
-	})
+	lbl, sec := l.label(sym.Name, loc)
 	return slab.Add(PickerItem{
 		Columns:     []string{icon, lbl},
 		StyleScopes: []string{completionKindStyleScope(kind), ""},
@@ -241,19 +271,14 @@ func (l *lspWorkspaceSymbolSource) item(slab *PickerItemSlab, sym view.Symbol) (
 	}), true
 }
 
-// LSPWorkspaceCommandPicker opens commands exposed by language servers
-func LSPWorkspaceCommandPicker(e *view.Editor) *Picker {
-	ctl := e.LanguageServerController()
-	var commands []string
-	if doc := e.FocusedDocument(); doc != nil && ctl != nil {
-		commands = ctl.WorkspaceCommands(doc)
-	}
-	return NewPicker(e, &lspWorkspaceCommandSource{
-		Editor:   e,
-		Ident:    lspWorkspaceCommandPickerID,
-		Label:    "Language Server Commands",
-		Cols:     []string{"command"},
-		commands: commands,
+func (l *lspWorkspaceSymbolSource) label(name string, loc view.Location) (string, int) {
+	path := view.DocumentRelativeName(view.DocumentRelativeNameArgs{
+		Path:    loc.Path,
+		BaseDir: l.Editor.Cwd(),
+	})
+	return PickerTrailingPath(PickerTrailingPathArgs{
+		Text: name,
+		Path: fmt.Sprintf("%s:%d", path, loc.From.Line+1),
 	})
 }
 
@@ -276,6 +301,17 @@ func locationItem(slab *PickerItemSlab, loc view.Location, cwd string) *PickerIt
 		},
 		Payload: loc,
 	})
+}
+
+func relocateLocation(item *PickerItem, edit *PickerEdit) (view.Location, bool) {
+	loc, ok := item.Payload.(view.Location)
+	if !ok {
+		return loc, false
+	}
+	loc.From.Line = edit.MapLine(loc.From.Line)
+	loc.To.Line = edit.MapLine(loc.To.Line)
+	item.Payload = loc
+	return loc, true
 }
 
 func acceptLocation(e *view.Editor, item *PickerItem, accept PickerAcceptAction) {

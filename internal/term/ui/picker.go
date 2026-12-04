@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -25,10 +27,11 @@ type (
 		editor *view.Editor
 		source PickerSource
 
-		list      listState
-		preview   previewState
-		load      loadState
-		fileIcons map[string]pickerFileMarker
+		list       listState
+		preview    previewState
+		load       loadState
+		relocation relocationState
+		fileIcons  map[string]pickerFileMarker
 	}
 
 	listState struct {
@@ -311,6 +314,23 @@ func (p *PickerItem) DiffHunks() []view.DiffHunk {
 		return nil
 	}
 	return p.hunks()
+}
+
+// SetPathLine labels the item with a relative path and one-based line number, as "rel:line"
+func (p *PickerItem) SetPathLine(rel string, line int) {
+	display := rel + ":" + strconv.Itoa(line)
+	lbl, sec := PickerNamePath(display)
+	p.Display = lbl
+	p.Columns = []string{lbl}
+	p.Content = display
+	p.SecFrom = sec
+}
+
+// RelabelPathLine refreshes a "rel:line" label from the item's current Location.Lines
+func (p *PickerItem) RelabelPathLine() {
+	if idx := strings.LastIndexByte(p.Content, ':'); idx >= 0 && p.Location.Lines != nil {
+		p.SetPathLine(p.Content[:idx], p.Location.Lines.From+1)
+	}
 }
 
 // TargetLines returns the line range the item opens at, taken from its first diff hunk when the

@@ -81,6 +81,11 @@ func (g *globalSearchSource) Accept(item *ui.PickerItem, action ui.PickerAcceptA
 	ui.GotoPath(g.Editor, item.Location.Target.Path, ui.GotoLines(lines), action)
 }
 
+// Relocate relabels the match with its line after edits to its file
+func (g *globalSearchSource) Relocate(item *ui.PickerItem, _ *ui.PickerEdit) {
+	item.RelabelPathLine()
+}
+
 func (gs *globalSearcher) scanLines(path string, scanner *bufio.Scanner) bool {
 	rel, _ := filepath.Rel(gs.root, path)
 	rel = filepath.ToSlash(rel)

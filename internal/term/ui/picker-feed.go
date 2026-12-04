@@ -166,6 +166,8 @@ func handlePickerMessage(msg tea.Msg) (*Picker, tea.Cmd) {
 		if msg.gen == msg.picker.load.refreshGen {
 			return msg.picker, msg.picker.flushFileChanges()
 		}
+	case pickerRelocateMsg:
+		return msg.picker, msg.picker.handleRelocate(msg)
 	case pickerSnapshotRefreshMsg:
 		if msg.generation == msg.picker.load.refreshGen {
 			msg.picker.applySnapshot(msg.rows)

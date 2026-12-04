@@ -81,6 +81,7 @@ func (p *PickerComponent) acceptItem(
 	cx *Context, action PickerAcceptAction, jump GotoSelector,
 ) (EventResult, tea.Cmd) {
 	ps := p.state
+	ps.relocate()
 	item := ps.selection()
 	if item == nil {
 		return p.dismiss(consumed())

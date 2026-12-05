@@ -5,13 +5,13 @@ weight: 10
 
 # Getting Started
 
-toe is a modal terminal editor built for Go development. toe edits Go projects, not the universe.
+toe is a modal terminal editor built for systems programming.
 
 ## Requirements
 
 - Go 1.27 or later when building from source
 - A terminal with ANSI color support
-- `gopls` on `PATH` for Go language features
+- Language servers on `PATH`, see [Language Servers]({{< relref "/docs/lsp" >}})
 - A Kitty graphics capable terminal
 - Nerd Font glyphs for enhanced UI
 

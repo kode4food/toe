@@ -4,17 +4,17 @@ title: "toe"
 
 # toe: Thom's Own Editor
 
-**toe** is a modal terminal editor for Go development. toe edits Go projects, not the universe.
+**toe** is a modal terminal editor for systems programming.
 
 ![toe screenshot](img/screenshot.png)
 
 ## Super Opinionated
 
-toe is opinionated because it is built for one tight workflow: editing Go projects from a terminal without growing into a general-purpose IDE. It favors modal editing, `gopls`, TOML config, project-local state, Git diff gutters and a changed-file picker, and a small set of deliberate defaults over plugin sprawl or endless knobs.
+toe is opinionated because it is built for one tight workflow: systems programming from a terminal without growing into a general-purpose IDE. It favors modal editing and a small set of deliberate defaults over plugin sprawl or endless knobs.
 
 - Modal editing: normal, insert, and selection modes; multi-cursor editing; undo and redo
 - Project navigation: multiple buffers, split views, fuzzy file/buffer pickers, global search, file and diff previews, image panes, binary/hex panes, and an integrated terminal pane
-- Go-focused language tooling: syntax highlighting, language server completion, hover, signature help, formatting, symbols, code actions, rename, go-to navigation, and diagnostics
+- Language tooling: syntax highlighting, language server completion, hover, signature help, formatting, symbols, code actions, rename, go-to navigation, and diagnostics
 - Editor display: soft wrap, rulers, whitespace rendering, indent guides, gutters, configurable cursor shapes, and statusline elements
 - Version control: git diff gutters, changed-hunk navigation and reset, and a changed-file picker with unified diff previews
 - Project state: workspace trust, user/workspace TOML config, EditorConfig, session persistence, external file change detection, and clean-buffer reloads
@@ -22,7 +22,7 @@ toe is opinionated because it is built for one tight workflow: editing Go projec
 
 ## Scope
 
-- **Go first.** Other language servers are configurable in `languages.toml`; Go with `gopls` is the workflow toe is designed and tested around.
+- **First-class languages.** Go, C, C3, Odin, and Zig each ship with a Tree-sitter grammar for highlighting and text objects and a preconfigured language server. Other languages get syntax highlighting, and many get a bundled language server config; any server can be added in `languages.toml`.
 - **Version control is Git.** Diff gutters, hunk navigation and reset, and the changed-file picker all run against the git binary.
 - **Terminal capability.** Image panes need a terminal that speaks the Kitty graphics protocol; other binary files open as a read-only hex dump. Nerd Font glyphs are on by default and fall back to short ASCII labels.
 - **Clipboard.** toe uses `pbcopy`/`pbpaste`, `xclip`, `xsel`, or `wl-copy`/`wl-paste` when present, with an OSC 52 fallback so copies reach the clipboard over SSH.

@@ -9,7 +9,7 @@ toe is a Go-native modal terminal editor built on Bubbletea, Tree-sitter, and Ch
 
 ## Design Principles
 
-- **toe edits Go projects, not the universe.** Features exist because Go development needs them, not because other editors have them.
+- **Built for systems programming.** Features exist because systems programming needs them, not because other editors have them.
 - **Persistent editing values.** The core text and edit values (`Rope`, `ChangeSet`, `Transaction`, `Selection`, and `Range`) return new values rather than mutating their inputs. `History` is the exception in the current implementation: it is owned by a document and mutates its revision cursor and revision list while storing immutable transactions.
 - **Modular ownership.** Language server, version control, pickers, image display, themes, and command modules keep their state and configuration close to the module that owns the behavior. The editor exposes narrow interfaces where decoupled services need to plug in.
 - **Render once, cache everything expensive.** The render path runs on every keystroke. Parsed syntax queries, syntax caches, raw document text, highlight spans, search spans, preview entries, and line-prefix scans are cached and invalidated by revision or input changes.

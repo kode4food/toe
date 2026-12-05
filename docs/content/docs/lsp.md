@@ -5,7 +5,17 @@ weight: 50
 
 # Language Servers
 
-toe uses `gopls` for Go language features. Other language servers can be selected and configured in `languages.toml`; each server must be installed on your `PATH`.
+toe ships preconfigured language servers for its first-class languages. Each server must be installed on your `PATH`.
+
+| Language | Language server | Format on save |
+| --- | --- | --- |
+| Go | `gopls` | Yes, through `gopls` |
+| C | `clangd` | No |
+| C3 | `c3lsp` | Yes, with `c3fmt` |
+| Odin | `ols` | Yes, through `ols` |
+| Zig | `zls` | Yes, through `zls` |
+
+Bundled configs also cover Bash, Dockerfile, GraphQL, HCL, JavaScript, TypeScript, JSON, Markdown, Protobuf, TOML, and YAML servers. Any other server can be selected and configured in `languages.toml`.
 
 ## Configuring a Language Server
 

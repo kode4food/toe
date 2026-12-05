@@ -6,7 +6,7 @@ Notable changes to toe.
 
 ### Interface
 
-- The changed-file picker previews changed images as images and other binary files as a hex dump
+- The changed-file picker previews images and shows other binary files as hex dumps. Staged rows show the staged version, and deleted rows show the version from before deletion.
 
 ## 0.4.24
 

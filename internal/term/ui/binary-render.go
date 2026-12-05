@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/mattn/go-runewidth"
@@ -26,6 +27,7 @@ const (
 	binaryMinOffsetWidth = 8
 	binaryRowPadding     = 4
 	binaryTargetGroups   = 2
+	binaryScrollbarWidth = 1
 )
 
 func (r *renderPass) renderBinaryPane(buf *tui.Buffer, pane *BinaryPane, y0 int, focused bool) {
@@ -33,12 +35,12 @@ func (r *renderPass) renderBinaryPane(buf *tui.Buffer, pane *BinaryPane, y0 int,
 	content := geom.Area{
 		X:      a.X,
 		Y:      y0 + a.Y,
-		Width:  a.Width,
+		Width:  pane.contentWidth(),
 		Height: max(a.Height-1, 0),
 	}
 	th := r.context.ThemeFor(focused)
 	style := th.Get("ui.text")
-	data, err := pane.readVisible()
+	data, offset, err := pane.readVisible()
 	if err != nil {
 		renderCenteredMessage(buf, content, i18n.ErrorText(err), style)
 	} else {
@@ -53,7 +55,7 @@ func (r *renderPass) renderBinaryPane(buf *tui.Buffer, pane *BinaryPane, y0 int,
 			renderBinaryRow(renderBinaryRowArgs{
 				buf:         buf,
 				at:          content.Point.Add(geom.Point{Y: row}),
-				offset:      pane.offset + int64(start),
+				offset:      offset + int64(start),
 				data:        data[start:end],
 				bytesPerRow: width,
 				offsetWidth: pane.offsetWidth(),
@@ -62,7 +64,36 @@ func (r *renderPass) renderBinaryPane(buf *tui.Buffer, pane *BinaryPane, y0 int,
 			})
 		}
 	}
+	r.renderBinaryScrollbar(buf, pane, content, th)
 	r.renderBinaryStatus(buf, pane, y0, focused)
+}
+
+func (r *renderPass) renderBinaryScrollbar(
+	buf *tui.Buffer, pane *BinaryPane, content geom.Area, th *theme.Theme,
+) {
+	bar := &pane.bar
+	bar.bounds = geom.Area{}
+	if !r.context.Editor.Options().Scrollbar || content.Height <= 0 || pane.Area().Width <= 0 {
+		return
+	}
+	if bar.theme != th {
+		bar.theme = th
+		bar.styles = buildStyles(th, view.ModeNormal)
+	}
+	at := geom.Point{
+		X: content.X + content.Width,
+		Y: content.Y,
+	}
+	g := pane.barGeom()
+	top := int(pane.visibleOffset() / int64(pane.bytesPerRow()))
+	bar.rendered.reset(g, at, bar.styles, top)
+	bar.rendered.draw(r.scrollbarPlacement(pane.ID()), buf)
+	bar.bounds = geom.Area{
+		X:      at.X,
+		Y:      at.Y,
+		Width:  binaryScrollbarWidth,
+		Height: g.rows,
+	}
 }
 
 func (r *renderPass) renderBinaryStatus(buf *tui.Buffer, pane *BinaryPane, y0 int, focused bool) {
@@ -80,7 +111,11 @@ func (r *renderPass) renderBinaryStatus(buf *tui.Buffer, pane *BinaryPane, y0 in
 		BaseDir: cx.Editor.Cwd(),
 	})
 	right := []statusElem{{
-		text:  fmt.Sprintf("%d / %d bytes", pane.offset, pane.size),
+		text: i18n.Text(i18n.StatusBinaryOffset, i18n.Vars{
+			"offset": pane.visibleOffset(),
+			"size":   pane.size,
+			"count":  int(min(pane.size, math.MaxInt)),
+		}),
 		style: baseTUI,
 	}}
 	r.paintStatus(buf, &statusRow{
@@ -111,7 +146,8 @@ type renderBinaryRowArgs struct {
 }
 
 func renderBinaryRow(args renderBinaryRowArgs) {
-	x, remaining := args.at.X, args.maxWidth
+	x := args.at.X
+	remaining := args.maxWidth
 	write := func(text string, style tui.Style) {
 		if remaining <= 0 {
 			return
@@ -146,6 +182,9 @@ func renderBinaryRow(args renderBinaryRowArgs) {
 		} else {
 			chars.WriteByte('.')
 		}
+	}
+	for range args.bytesPerRow - len(args.data) {
+		chars.WriteByte(' ')
 	}
 	write(chars.String(), args.styles.chars)
 	write(tui.BorderV, args.styles.border)

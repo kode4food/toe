@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +20,8 @@ import (
 const (
 	testLocaleExpected = "TOE_TEST_LOCALE_EXPECTED"
 	testPromptExpected = "TOE_TEST_PROMPT_EXPECTED"
+	testPluralCount    = "TOE_TEST_PLURAL_COUNT"
+	translationOther   = "other"
 )
 
 func TestText(t *testing.T) {
@@ -162,7 +165,8 @@ func TestPluralLocales(t *testing.T) {
 	files := fstest.MapFS{
 		"i18n/plural.en.json": {
 			Data: []byte(`{"plural.copied":{` +
-				`"one":"copied {count} line","other":"copied {count} lines"}}`),
+				`"one":"copied {count} line","other":"copied {count} lines"},` +
+				`"plural.englishFallback":"English fallback"}`),
 		},
 		"i18n/plural.fr.json": {
 			Data: []byte(`{"plural.copied":{` +
@@ -170,10 +174,19 @@ func TestPluralLocales(t *testing.T) {
 				`"one":"{count} ligne copiée",` +
 				`"other":"{count} lignes copiées"}}`),
 		},
+		"i18n/plural.it.json": {
+			Data: []byte(`{"plural.copied":"righe copiate: {count}"}`),
+		},
+		"i18n/plural.de.json": {
+			Data: []byte(`{"plural.copied":{"other":"kopierte Zeilen: {count}"}}`),
+		},
 	}
 	if expected := os.Getenv(testLocaleExpected); expected != "" {
+		count, err := strconv.Atoi(os.Getenv(testPluralCount))
+		assert.NoError(t, err)
 		i18n.Register(i18n.LoadTranslations(files))
-		assert.Equal(t, expected, i18n.Text(key, i18n.Vars{"count": 0}))
+		assert.Equal(t, expected, i18n.Text(key, i18n.Vars{"count": count}))
+		assert.Equal(t, "English fallback", i18n.Text("plural.englishFallback"))
 		return
 	}
 
@@ -181,6 +194,7 @@ func TestPluralLocales(t *testing.T) {
 		name     string
 		locale   string
 		expected string
+		count    int
 	}{
 		{
 			name:     "a zero form for the locale",
@@ -192,11 +206,30 @@ func TestPluralLocales(t *testing.T) {
 			locale:   "en_US.UTF-8",
 			expected: "copied 0 lines",
 		},
+		{
+			name:     "plain text overrides plural forms",
+			locale:   "it_IT.UTF-8",
+			expected: "righe copiate: 2",
+			count:    2,
+		},
+		{
+			name:     "uses other in the same locale",
+			locale:   "de_DE.UTF-8",
+			expected: "kopierte Zeilen: 1",
+			count:    1,
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			if testing.Short() {
+				t.Skip("slow: spawns a locale subprocess")
+			}
 			cmd := exec.Command(os.Args[0], "-test.run=^TestPluralLocales$")
-			cmd.Env = append(os.Environ(), "LC_ALL="+tc.locale, testLocaleExpected+"="+tc.expected)
+			cmd.Env = append(os.Environ(),
+				"LC_ALL="+tc.locale,
+				testLocaleExpected+"="+tc.expected,
+				testPluralCount+"="+strconv.Itoa(tc.count),
+			)
 			out, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Log(string(out))
@@ -301,23 +334,51 @@ func TestTranslationFiles(t *testing.T) {
 			if !regional {
 				assert.Len(t, tr, len(en))
 			}
-			for key, value := range tr {
-				fallback, ok := en[key]
-				assert.True(t, ok)
-				assert.Equal(t, placeholders(fallback), placeholders(value))
+			for key, forms := range tr {
+				base, ok := en[key]
+				if !assert.True(t, ok) {
+					continue
+				}
+				for category, value := range forms {
+					assert.Equal(t,
+						placeholders(translationForm(base, category)), placeholders(value),
+					)
+				}
 			}
 		})
 	}
 }
 
-func readTranslations(t *testing.T, name string) map[string]string {
+func readTranslations(t *testing.T, name string) map[string]map[string]string {
 	t.Helper()
 	data, err := os.ReadFile(name)
 	assert.NoError(t, err)
-	res := map[string]string{}
-	err = json.Unmarshal(data, &res)
-	assert.NoError(t, err)
+	raw := map[string]json.RawMessage{}
+	assert.NoError(t, json.Unmarshal(data, &raw))
+	res := make(map[string]map[string]string, len(raw))
+	for key, value := range raw {
+		res[key] = readTranslationForms(t, value)
+	}
 	return res
+}
+
+func readTranslationForms(t *testing.T, value json.RawMessage) map[string]string {
+	t.Helper()
+	var text string
+	if err := json.Unmarshal(value, &text); err == nil {
+		return map[string]string{translationOther: text}
+	}
+	var forms map[string]string
+	assert.NoError(t, json.Unmarshal(value, &forms))
+	assert.Contains(t, forms, translationOther)
+	return forms
+}
+
+func translationForm(forms map[string]string, category string) string {
+	if text, ok := forms[category]; ok {
+		return text
+	}
+	return forms[translationOther]
 }
 
 func placeholders(s string) []string {

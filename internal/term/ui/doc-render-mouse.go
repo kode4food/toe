@@ -78,20 +78,8 @@ func (r *renderPass) handleMouseClick(msg tea.MouseClickMsg) {
 		X: msg.X,
 		Y: msg.Y,
 	}
-	if p, ok := paneAt(cx, at); ok {
-		wasFocused := cx.Editor.Tree().Focus() == p.ID()
-		cx.Editor.FocusPane(p.ID())
-		if pi, ok := p.(PaneInput); ok {
-			if _, handled := pi.HandleEvent(cx, msg); handled {
-				return
-			}
-		}
-		if sp, ok := p.(Draggable); ok && msg.Button == tea.MouseLeft {
-			if wasFocused && sp.BeginDrag(cx, at, msg.Mod) {
-				r.editor.mouse.downDrag = sp
-			}
-			return
-		}
+	if r.handlePaneClick(at, msg) {
+		return
 	}
 	if msg.Button != tea.MouseLeft {
 		return
@@ -158,6 +146,29 @@ func (r *renderPass) handleMouseClick(msg tea.MouseClickMsg) {
 	if msg.Mod&tea.ModCtrl != 0 {
 		r.editor.gotoDefinition()
 	}
+}
+
+func (r *renderPass) handlePaneClick(at geom.Point, msg tea.MouseClickMsg) bool {
+	cx := r.context
+	p, ok := paneAt(cx, at)
+	if !ok {
+		return false
+	}
+	wasFocused := cx.Editor.Tree().Focus() == p.ID()
+	cx.Editor.FocusPane(p.ID())
+	if pi, ok := p.(PaneInput); ok {
+		if _, handled := pi.HandleEvent(cx, msg); handled {
+			return true
+		}
+	}
+	drag, ok := p.(Draggable)
+	if !ok || msg.Button != tea.MouseLeft {
+		return false
+	}
+	if drag.BeginDrag(cx, at, msg.Mod, wasFocused) {
+		r.editor.mouse.downDrag = drag
+	}
+	return true
 }
 
 func (r *renderPass) handleMouseDrag(at geom.Point) tea.Cmd {

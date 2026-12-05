@@ -114,8 +114,8 @@ func TestAutoSizePane(t *testing.T) {
 
 		m.Update(tea.FocusMsg{})
 
-		// 8 offset columns, padding, and two 8-byte groups
-		assert.Equal(t, 78, pane.Area().Width)
+		// 8 offset columns, padding, two 8-byte groups, and the scrollbar
+		assert.Equal(t, 79, pane.Area().Width)
 	})
 
 	t.Run("terminal fits 80 columns", func(t *testing.T) {

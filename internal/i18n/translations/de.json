@@ -13,6 +13,10 @@
   "prompt.scrollbackSearch": "Verlauf durchsuchen",
   "prompt.searchBackward": "Rückwärts suchen",
   "prompt.searchForward": "Vorwärts suchen",
+  "status.binaryOffset": {
+    "one": "{offset} / {size} Byte",
+    "other": "{offset} / {size} Bytes"
+  },
   "status.clipboardCopied": "Auswahl in die Zwischenablage kopiert",
   "status.counted": "Gezählt",
   "status.fileChanged": "'{file}' wurde auf dem Datenträger geändert; :reload oder :write verwenden",

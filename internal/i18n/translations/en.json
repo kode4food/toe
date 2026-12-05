@@ -13,6 +13,10 @@
   "prompt.scrollbackSearch": "Search scrollback",
   "prompt.searchBackward": "Search backward",
   "prompt.searchForward": "Search forward",
+  "status.binaryOffset": {
+    "one": "{offset} / {size} byte",
+    "other": "{offset} / {size} bytes"
+  },
   "status.clipboardCopied": "copied selection to clipboard",
   "status.counted": "Counted",
   "status.fileChanged": "'{file}' changed on disk; use :reload or :write",

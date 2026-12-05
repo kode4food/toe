@@ -35,6 +35,13 @@ type (
 		sync.RWMutex
 		texts Translations
 	}
+
+	translationCatalog map[Key]translationMessage
+
+	translationMessage struct {
+		text  string
+		forms map[string]string
+	}
 )
 
 const (
@@ -75,8 +82,8 @@ func LoadTranslations(files fs.FS) Translations {
 	if len(names) == 0 {
 		panic(errors.New("no translations found"))
 	}
-	res := Translations{}
-	loaded := map[locale.Locale]Translations{}
+	catalog := translationCatalog{}
+	loaded := map[locale.Locale]translationCatalog{}
 	for _, name := range names {
 		data, err := fs.ReadFile(files, name)
 		if err != nil {
@@ -88,16 +95,16 @@ func LoadTranslations(files fs.FS) Translations {
 		}
 		name = localeRE.FindStringSubmatch(name)[1]
 		if name == "common" {
-			maps.Copy(res, tr)
+			maps.Copy(catalog, tr)
 			continue
 		}
 		loaded[locale.Locale(name)] = tr
 	}
 	locales := locale.Environment()
 	for _, l := range slices.Backward(locales) {
-		maps.Copy(res, loaded[l])
+		maps.Copy(catalog, loaded[l])
 	}
-	return res
+	return catalog.flatten()
 }
 
 // Register adds startup module translations
@@ -146,6 +153,20 @@ func (t Translations) lookup(key Key, vars ...Vars) (string, bool) {
 	}
 	text, ok := t[key]
 	return text, ok
+}
+
+func (t translationCatalog) flatten() Translations {
+	res := make(Translations, len(t))
+	for key, msg := range t {
+		if msg.forms == nil {
+			res[key] = msg.text
+			continue
+		}
+		for category, text := range msg.forms {
+			res[pluralKey(key, category)] = text
+		}
+	}
+	return res
 }
 
 func (m *store) register(values Translations) {
@@ -205,16 +226,16 @@ func jsonFiles(files fs.FS) ([]string, error) {
 	return res, err
 }
 
-func parseTranslations(data []byte) (Translations, error) {
+func parseTranslations(data []byte) (translationCatalog, error) {
 	raw := map[Key]json.RawMessage{}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	out := Translations{}
+	out := make(translationCatalog, len(raw))
 	for key, value := range raw {
 		var text string
 		if err := json.Unmarshal(value, &text); err == nil {
-			out[key] = text
+			out[key] = translationMessage{text: text}
 			continue
 		}
 		forms := map[string]string{}
@@ -224,9 +245,7 @@ func parseTranslations(data []byte) (Translations, error) {
 		if _, ok := forms[pluralOther]; !ok {
 			return nil, fmt.Errorf("%w: %s", ErrMissingPluralForm, key)
 		}
-		for category, text := range forms {
-			out[pluralKey(key, category)] = text
-		}
+		out[key] = translationMessage{forms: forms}
 	}
 	return out, nil
 }

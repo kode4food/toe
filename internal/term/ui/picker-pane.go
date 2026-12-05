@@ -21,8 +21,9 @@ type pickerPane struct {
 }
 
 var (
-	_ view.Pane  = (*pickerPane)(nil)
-	_ PaneCursor = (*pickerPane)(nil)
+	_ view.Pane       = (*pickerPane)(nil)
+	_ PaneCursor      = (*pickerPane)(nil)
+	_ scrollbarImager = (*pickerPane)(nil)
 )
 
 // ID returns the pane's split tree identity
@@ -255,6 +256,13 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 		return ignored(), nil
 	}
 	return p.component.HandleEvent(cx, msg)
+}
+
+func (p *pickerPane) scrollbarImageCmd(cx *Context) tea.Cmd {
+	if p.component == nil {
+		return nil
+	}
+	return p.component.listScrollbarImageCmd(cx)
 }
 
 func (p *pickerPane) previewContains(at geom.Point) bool {

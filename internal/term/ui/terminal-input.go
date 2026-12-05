@@ -35,7 +35,10 @@ func (t *TerminalPane) HandleEvent(cx *Context, msg tea.Msg) (EventResult, bool)
 
 // BeginDrag starts a selection if the shell hasn't grabbed mouse tracking, or forwards the click to
 // it otherwise
-func (t *TerminalPane) BeginDrag(cx *Context, at geom.Point, mod tea.KeyMod) bool {
+func (t *TerminalPane) BeginDrag(cx *Context, at geom.Point, mod tea.KeyMod, wasFocused bool) bool {
+	if !wasFocused {
+		return false
+	}
 	m, ok := t.localMouse(cx, at)
 	if !ok {
 		return false

@@ -52,6 +52,10 @@ type (
 		theme      *theme.Theme
 		background tui.Color
 	}
+
+	offsetScroller interface {
+		showOffsetAt(int64, int)
+	}
 )
 
 const (
@@ -306,7 +310,17 @@ func (p *PickerComponent) acceptPreviewClick(cx *Context, click geom.Point) (Eve
 		return consumed(), nil
 	}
 	at := click.Sub(p.preview.bounds.Point)
-	return p.acceptItem(cx, PickerAcceptReplace, p.preview.hit.selector(p.state, at))
+	offset, row, ok := p.preview.hit.dumpOffset(at)
+	if !ok {
+		return p.acceptItem(cx, PickerAcceptReplace, p.preview.hit.selector(p.state, at))
+	}
+	item := p.state.selection()
+	res, cmd := p.acceptItem(cx, PickerAcceptReplace, nil)
+	pane := cx.Editor.FocusedPane()
+	if sc, ok := pane.(offsetScroller); ok && itemsAtPath(pane.Path())(item) {
+		sc.showOffsetAt(offset, row)
+	}
+	return res, cmd
 }
 
 func (p *PickerComponent) markDirty() {

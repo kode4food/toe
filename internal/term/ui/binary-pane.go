@@ -9,26 +9,42 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/term/theme"
 	"github.com/kode4food/toe/internal/view"
 )
 
-// BinaryPane displays a read-only, responsive hexadecimal dump
-type BinaryPane struct {
-	id     view.Id
-	editor *view.Editor
-	area   geom.Area
-	dirty  bool
-	path   string
-	size   int64
-	offset int64
-}
+type (
+	// BinaryPane displays a read-only, responsive hexadecimal dump
+	BinaryPane struct {
+		id     view.Id
+		editor *view.Editor
+		area   geom.Area
+		dirty  bool
+		path   string
+		size   int64
+		offset int64
+		bar    binaryScrollbar
+	}
+
+	binaryScrollbar struct {
+		rendered renderedScrollbar
+		bounds   geom.Area
+		styles   *styles
+		theme    *theme.Theme
+	}
+)
 
 const binarySessionOffsetKey = "offset"
 
 var (
-	_ view.Pane  = (*BinaryPane)(nil)
-	_ PaneInput  = (*BinaryPane)(nil)
-	_ PaneCursor = (*BinaryPane)(nil)
+	_ view.Pane          = (*BinaryPane)(nil)
+	_ PaneInput          = (*BinaryPane)(nil)
+	_ PaneCursor         = (*BinaryPane)(nil)
+	_ Draggable          = (*BinaryPane)(nil)
+	_ view.Displaceable  = (*BinaryPane)(nil)
+	_ scrollbarImager    = (*BinaryPane)(nil)
+	_ offsetScroller     = (*BinaryPane)(nil)
+	_ paneWidthSuggester = (*BinaryPane)(nil)
 )
 
 // NewBinaryPane opens path as a read-only binary dump
@@ -85,6 +101,35 @@ func (p *BinaryPane) HandleEvent(cx *Context, msg tea.Msg) (EventResult, bool) {
 	return consumed(), true
 }
 
+// BeginDrag starts a scrollbar drag when the press lands on the scrollbar
+func (p *BinaryPane) BeginDrag(_ *Context, at geom.Point, _ tea.KeyMod, _ bool) bool {
+	if !p.editor.Options().Scrollbar || !p.bar.bounds.Contains(at) {
+		return false
+	}
+	p.scrollToBarRow(at.Y)
+	return true
+}
+
+// ContinueDrag scrolls the dump to follow the dragged scrollbar
+func (p *BinaryPane) ContinueDrag(_ *Context, at geom.Point) tea.Cmd {
+	p.scrollToBarRow(at.Y)
+	return nil
+}
+
+// EndDrag finishes a scrollbar drag
+func (p *BinaryPane) EndDrag(*Context, geom.Point) tea.Cmd {
+	return nil
+}
+
+// CancelDrag abandons a scrollbar drag
+func (p *BinaryPane) CancelDrag() {
+}
+
+// DragTick reports that a scrollbar drag never auto-scrolls
+func (p *BinaryPane) DragTick(*Context, int, bool) tea.Cmd {
+	return nil
+}
+
 // Cursor reports that a binary pane has no text cursor
 func (p *BinaryPane) Cursor(*Context) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
@@ -111,7 +156,6 @@ func (p *BinaryPane) SetArea(a geom.Area) {
 		return
 	}
 	p.area = a
-	p.setOffset(p.offset)
 	p.dirty = true
 }
 
@@ -154,6 +198,14 @@ func (p *BinaryPane) Split() (view.Pane, error) {
 	}, nil
 }
 
+// OnDisplace leaves the dump ready to restore
+func (p *BinaryPane) OnDisplace() {
+}
+
+// OnRevert keeps the saved byte offset
+func (p *BinaryPane) OnRevert() {
+}
+
 // Discard releases this displaced binary pane
 func (p *BinaryPane) Discard() {
 }
@@ -162,37 +214,85 @@ func (p *BinaryPane) Discard() {
 func (p *BinaryPane) Shutdown() {
 }
 
-func (p *BinaryPane) readVisible() ([]byte, error) {
+func (p *BinaryPane) preferredWidth(opts *view.Options) int {
+	width := binaryTargetWidth(p.offsetWidth())
+	if opts.Scrollbar {
+		width += binaryScrollbarWidth
+	}
+	return width
+}
+
+func (p *BinaryPane) readVisible() ([]byte, int64, error) {
 	n := p.bytesPerRow() * p.contentRows()
-	return readBinaryRange(p.path, p.offset, n)
+	offset := p.visibleOffset()
+	data, err := readBinaryRange(p.path, offset, n)
+	return data, offset, err
 }
 
 func (p *BinaryPane) scrollRows(rows int) {
-	p.setOffset(p.offset + int64(rows*p.bytesPerRow()))
+	p.setOffset(p.visibleOffset() + int64(rows)*int64(p.bytesPerRow()))
 }
 
 func (p *BinaryPane) setOffset(offset int64) {
-	row := int64(p.bytesPerRow())
 	offset = min(max(offset, 0), p.maxOffset())
-	offset -= offset % row
 	if offset != p.offset {
 		p.offset = offset
 		p.dirty = true
 	}
 }
 
+func (p *BinaryPane) scrollToBarRow(y int) {
+	g := p.barGeom()
+	row := y - p.bar.bounds.Y
+	top := g.topLineAt(row)
+	// the bar's last row means the end, which its rounding stops short of
+	if row >= g.rows-1 {
+		top = g.maxTop
+	}
+	p.setOffset(int64(top) * int64(p.bytesPerRow()))
+}
+
+func (p *BinaryPane) barGeom() scrollbarGeom {
+	return scrollbarGeom{
+		rows:   p.contentRows(),
+		maxTop: int(p.maxOffset() / int64(p.bytesPerRow())),
+	}
+}
+
+func (p *BinaryPane) scrollbarImageCmd(cx *Context) tea.Cmd {
+	if p.bar.bounds.IsEmpty() {
+		return nil
+	}
+	return p.bar.rendered.displayCmd(cx.images, scrollbarImageID(uint32(p.id)))
+}
+
+func (p *BinaryPane) showOffsetAt(offset int64, row int) {
+	row = min(max(row, 0), p.contentRows()-1)
+	p.setOffset(offset - int64(row)*int64(p.bytesPerRow()))
+}
+
 func (p *BinaryPane) maxOffset() int64 {
-	rows := (p.size + int64(p.bytesPerRow()) - 1) /
-		int64(p.bytesPerRow())
-	return max(rows-int64(p.contentRows()), 0) *
-		int64(p.bytesPerRow())
+	width := int64(p.bytesPerRow())
+	rows := (p.size + width - 1) / width
+	return max(rows-int64(p.contentRows()), 0) * width
+}
+
+func (p *BinaryPane) visibleOffset() int64 {
+	return min(p.offset, p.maxOffset())
 }
 
 func (p *BinaryPane) bytesPerRow() int {
 	return binaryBytesPerRow(binaryBytesPerRowArgs{
-		width:       p.area.Width,
+		width:       p.contentWidth(),
 		offsetWidth: p.offsetWidth(),
 	})
+}
+
+func (p *BinaryPane) contentWidth() int {
+	if p.editor.Options().Scrollbar {
+		return max(p.area.Width-binaryScrollbarWidth, 0)
+	}
+	return p.area.Width
 }
 
 func (p *BinaryPane) contentRows() int {
@@ -214,10 +314,10 @@ func registerBinaryPane(e *view.Editor) {
 			if !ok {
 				return pane, nil
 			}
-			if err := json.Unmarshal(raw, &pane.offset); err != nil {
-				return pane, nil
+			var offset int64
+			if err := json.Unmarshal(raw, &offset); err == nil {
+				pane.offset = min(max(offset, 0), pane.size)
 			}
-			pane.setOffset(pane.offset)
 			return pane, nil
 		})
 }

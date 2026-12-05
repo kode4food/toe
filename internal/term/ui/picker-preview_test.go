@@ -148,6 +148,23 @@ func TestPickerPreviewScrollbar(t *testing.T) {
 		assert.Contains(t, stripANSI(viewContent(m)), "line 0 ")
 	})
 
+	t.Run("draws on a binary dump", func(t *testing.T) {
+		e, path := previewEditor(t)
+		bin := writeBinaryFile(t, filepath.Join(filepath.Dir(path), "data.bin"), 4096)
+		m := previewPicker(e, &pathPickerSource{path: bin})
+		content := viewContent(m)
+		assert.Equal(t, previewThumbBg, previewBarCell(t, content).style.bg)
+
+		at := previewBarPoint(t, content)
+		m = mouse(m, tea.MouseClickMsg{
+			X:      at.X,
+			Y:      at.Y,
+			Button: tea.MouseLeft,
+		})
+
+		assert.NotContains(t, stripANSI(viewContent(m)), "00000000  ")
+	})
+
 	t.Run("a wholly added file drops its markings", func(t *testing.T) {
 		content := viewContent(diffPreviewModel(t))
 

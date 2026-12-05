@@ -19,12 +19,15 @@ type (
 	}
 
 	autoSizeTickMsg struct{ generation int }
+
+	paneWidthSuggester interface {
+		preferredWidth(opts *view.Options) int
+	}
 )
 
 const (
 	autoSizeTickInterval = 12 * time.Millisecond
 	autoSizeStepPercent  = 3
-	autoSizeTermWidth    = 80
 )
 
 // AutoSize reports whether focused panes widen to fit their content
@@ -77,10 +80,8 @@ func (ec *EditorComponent) autoSizeWidthTarget(pane view.Pane) int {
 	switch p := pane.(type) {
 	case *view.View:
 		want = ec.autoSizeRulerWidth(p)
-	case *BinaryPane:
-		want = binaryTargetWidth(p.offsetWidth())
-	case *TerminalPane:
-		want = autoSizeTermWidth
+	case paneWidthSuggester:
+		want = p.preferredWidth(ec.context.Editor.Options())
 	}
 	if want <= pane.Area().Width {
 		return 0

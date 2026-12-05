@@ -13,6 +13,7 @@
   "prompt.scrollbackSearch": "Cerca nella cronologia",
   "prompt.searchBackward": "Cerca all’indietro",
   "prompt.searchForward": "Cerca in avanti",
+  "status.binaryOffset": "{offset} / {size} byte",
   "status.clipboardCopied": "selezione copiata negli appunti",
   "status.counted": "Conteggiati",
   "status.fileChanged": "'{file}' è stato modificato sul disco; usa :reload o :write",

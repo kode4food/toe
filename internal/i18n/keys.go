@@ -24,6 +24,7 @@ const (
 	StatusImageUnsupported    Key = "status.imageUnsupported"
 	StatusTerminalStarting    Key = "status.terminalStarting"
 	StatusPaneMaximized       Key = "status.paneMaximized"
+	StatusBinaryOffset        Key = "status.binaryOffset"
 	StatusMacroRecording      Key = "status.macroRecording"
 
 	StatusFileDeleted          Key = "status.fileDeleted"

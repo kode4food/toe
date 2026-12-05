@@ -57,9 +57,10 @@ type (
 	}
 
 	// Draggable is a pane that handles mouse drags itself. Drags span several events with
-	// cross-event state, so they stay separate from PaneInput
+	// cross-event state, so they stay separate from PaneInput. BeginDrag receives the focus state
+	// from before the press moved focus
 	Draggable interface {
-		BeginDrag(*Context, geom.Point, tea.KeyMod) bool
+		BeginDrag(cx *Context, at geom.Point, mod tea.KeyMod, wasFocused bool) bool
 		ContinueDrag(*Context, geom.Point) tea.Cmd
 		EndDrag(*Context, geom.Point) tea.Cmd
 		CancelDrag()

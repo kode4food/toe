@@ -9,8 +9,12 @@ import (
 
 func (p *previewBinaryEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.Point) {
 	offsetWidth := binaryOffsetWidth(p.size)
+	contentWidth := ctx.size.Width
+	if ctx.editor.Options().Scrollbar {
+		contentWidth = max(contentWidth-binaryScrollbarWidth, 0)
+	}
 	width := binaryBytesPerRow(binaryBytesPerRowArgs{
-		width:       ctx.size.Width,
+		width:       contentWidth,
 		offsetWidth: offsetWidth,
 	})
 	rows := (p.size + int64(width) - 1) / int64(width)
@@ -42,9 +46,30 @@ func (p *previewBinaryEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geo
 			data:        data[start:end],
 			bytesPerRow: width,
 			offsetWidth: offsetWidth,
-			maxWidth:    ctx.size.Width,
+			maxWidth:    contentWidth,
 			styles:      styles,
 		})
+	}
+	// a snapshot is not the file on disk, so its offsets would not match the opened pane
+	if ctx.hit != nil && p.data == nil {
+		ctx.hit.dump = previewDumpHit{
+			topRow:   at.Y,
+			offset:   offset,
+			rowBytes: width,
+			rows:     min(ctx.size.Height, (len(data)+width-1)/width),
+		}
+	}
+	if contentWidth < ctx.size.Width && ctx.size.Height > 0 {
+		bar := &ctx.picker.preview.bar
+		bar.reset(
+			scrollbarGeom{
+				rows:   ctx.size.Height,
+				maxTop: ctx.picker.preview.vScroll.end.Line,
+			},
+			at.Add(geom.Point{X: contentWidth}),
+			ctx.styles, scroll,
+		)
+		bar.draw(ctx.scrollbarPlacement(), buf)
 	}
 }
 

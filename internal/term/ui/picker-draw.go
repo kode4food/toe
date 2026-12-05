@@ -136,6 +136,7 @@ func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Ar
 		hit = &p.preview.hit
 		hit.item = item
 		hit.rows = hit.rows[:0]
+		hit.dump = previewDumpHit{}
 	}
 	var target PickerTarget
 	if item != nil {
@@ -185,6 +186,7 @@ func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Ar
 	ctx.renderInto(buf, area.Point.Add(geom.Point{X: overlayPadX}))
 	if hit != nil {
 		hit.origin = hit.origin.Sub(area.Point)
+		hit.dump.topRow -= area.Y
 	}
 }
 

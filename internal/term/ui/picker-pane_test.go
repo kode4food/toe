@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -21,7 +23,10 @@ import (
 	"github.com/kode4food/toe/internal/view"
 )
 
-const pinnedScrollFiles = 60
+const (
+	pinnedScrollFiles     = 60
+	pinnedDumpScrollSteps = 10
+)
 
 func TestPinnedPicker(t *testing.T) {
 	t.Run("renders as an editor pane", func(t *testing.T) {
@@ -157,6 +162,103 @@ func TestPinnedPicker(t *testing.T) {
 		})
 		assert.Equal(t, pinned.ID(), e.Tree().Focus())
 	})
+
+	t.Run("replaces a binary pane", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		dir := e.Cwd()
+		path := writeBinaryFile(t, filepath.Join(dir, "first.bin"), 256)
+		second := writeBinaryFile(t, filepath.Join(dir, "second.bin"), 256)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+		first := e.FocusedPane()
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		if !assert.NotNil(t, e.Tree().PinnedPane()) {
+			return
+		}
+
+		for _, ch := range "second" {
+			m = sendKey(m, ch)
+		}
+		sendSpecial(m, tea.KeyEnter)
+
+		pane, ok := e.FocusedPane().(*ui.BinaryPane)
+		if !assert.True(t, ok) {
+			return
+		}
+		assert.Equal(t, first.ID(), pane.ID())
+		assert.Equal(t, second, pane.Path())
+	})
+
+	for _, tc := range []struct {
+		name  string
+		split bool
+	}{
+		{name: "opens first visible dump row"},
+		{name: "shows byte in shorter pane", split: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, e := pickerPaneModel(t, t.TempDir())
+			dir := e.Cwd()
+			textPath := filepath.Join(dir, "text.txt")
+			testutil.WriteFile(t, textPath, []byte("example"))
+			writeBinaryFile(t, filepath.Join(dir, "data.bin"), 4096)
+			_, err := e.OpenFile(textPath)
+			assert.NoError(t, err)
+			if tc.split && !assert.NoError(t, e.SplitFocused(view.LayoutHorizontal)) {
+				return
+			}
+			target := e.FocusedPane()
+			m = sendKeyAndFeed(sendKey(m, ' '), 'e')
+			m = sendModified(m, 't', tea.ModCtrl)
+			for _, ch := range "data" {
+				m = sendKeyAndFeed(m, ch)
+			}
+			dumpRow := regexp.MustCompile(`([0-9a-f]{8})  [0-9a-f]{2} `)
+			at, ok := screenMatch(stripANSI(viewContent(m)), dumpRow)
+			if !assert.True(t, ok) {
+				return
+			}
+			for range pinnedDumpScrollSteps {
+				m = mouse(m, tea.MouseWheelMsg{
+					X:      at.X,
+					Y:      at.Y,
+					Button: tea.MouseWheelDown,
+				})
+			}
+
+			frame := stripANSI(viewContent(m))
+			matches := dumpRow.FindAllStringSubmatch(frame, -1)
+			if !assert.NotEmpty(t, matches) {
+				return
+			}
+			match := matches[0]
+			if tc.split {
+				assert.Greater(t, len(matches), target.Area().Height)
+				match = matches[len(matches)-1]
+			}
+			clicked, err := strconv.ParseInt(match[1], 16, 64)
+			assert.NoError(t, err)
+			assert.Greater(t, clicked, int64(0))
+			m = clickPickerText(t, m, match[0])
+
+			_, ok = e.FocusedPane().(*ui.BinaryPane)
+			assert.True(t, ok)
+			visible := dumpRow.FindAllStringSubmatch(stripANSI(viewContent(m)), -1)
+			if !assert.GreaterOrEqual(t, len(visible), 2) {
+				return
+			}
+			first, err := strconv.ParseInt(visible[0][1], 16, 64)
+			assert.NoError(t, err)
+			second, err := strconv.ParseInt(visible[1][1], 16, 64)
+			assert.NoError(t, err)
+			last, err := strconv.ParseInt(visible[len(visible)-1][1], 16, 64)
+			assert.NoError(t, err)
+			assert.Greater(t, first, int64(0))
+			assert.GreaterOrEqual(t, clicked, first)
+			assert.Less(t, clicked, last+second-first)
+		})
+	}
 
 	t.Run("reuses and closes the pinned pane", func(t *testing.T) {
 		m, e := pickerPaneModel(t, t.TempDir())
@@ -604,6 +706,18 @@ func clickPickerText(t *testing.T, m ui.Model, text string) ui.Model {
 	}
 	assert.Fail(t, "missing picker text "+text)
 	return m
+}
+
+func screenMatch(frame string, re *regexp.Regexp) (geom.Point, bool) {
+	for y, line := range strings.Split(frame, "\n") {
+		if loc := re.FindStringIndex(line); loc != nil {
+			return geom.Point{
+				X: runewidth.StringWidth(line[:loc[0]]),
+				Y: y,
+			}, true
+		}
+	}
+	return geom.Point{}, false
 }
 
 func pickerPaneModel(t *testing.T, dir string) (ui.Model, *view.Editor) {

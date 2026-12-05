@@ -77,7 +77,10 @@ type (
 	}
 )
 
-const maxPendingNotes = 8
+const (
+	maxPendingNotes   = 8
+	terminalAutoWidth = 80
+)
 
 var (
 	ErrScrollbackNoMatch = errors.New("pattern not found in scrollback")
@@ -91,6 +94,7 @@ var (
 	_ PaneCursor         = (*TerminalPane)(nil)
 	_ Pasteable          = (*TerminalPane)(nil)
 	_ Draggable          = (*TerminalPane)(nil)
+	_ paneWidthSuggester = (*TerminalPane)(nil)
 )
 
 // NewTerminalPane spawns shell in a PTY and pumps its output into a VT emulator sized w by h
@@ -395,6 +399,10 @@ func (t *TerminalPane) ConsumeNotifications() []string {
 	notes := t.metadata.notes
 	t.metadata.notes = nil
 	return notes
+}
+
+func (t *TerminalPane) preferredWidth(*view.Options) int {
+	return terminalAutoWidth
 }
 
 func (t *TerminalPane) hasOutput() bool {

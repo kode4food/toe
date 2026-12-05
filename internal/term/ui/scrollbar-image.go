@@ -36,6 +36,10 @@ type (
 		redraw *view.Tree
 		id     uint32
 	}
+
+	scrollbarImager interface {
+		scrollbarImageCmd(*Context) tea.Cmd
+	}
 )
 
 const (
@@ -57,8 +61,8 @@ func (m Model) scrollbarImageCmd() tea.Cmd {
 	var cmds []tea.Cmd
 	cx.Editor.Tree().RangeVisible(func(p view.Pane) bool {
 		var cmd tea.Cmd
-		if pp, ok := p.(*pickerPane); ok && pp.component != nil {
-			cmd = pp.component.listScrollbarImageCmd(cx)
+		if si, ok := p.(scrollbarImager); ok {
+			cmd = si.scrollbarImageCmd(cx)
 		} else if bar := cache.viewScrollbars[p.ID()]; bar != nil {
 			cmd = bar.bar.displayCmd(cx.images, scrollbarImageID(uint32(p.ID())))
 		}

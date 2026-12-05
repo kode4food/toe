@@ -13,6 +13,11 @@
   "prompt.scrollbackSearch": "Rechercher dans l’historique",
   "prompt.searchBackward": "Rechercher vers l’arrière",
   "prompt.searchForward": "Rechercher vers l’avant",
+  "status.binaryOffset": {
+    "zero": "{offset} / {size} octet",
+    "one": "{offset} / {size} octet",
+    "other": "{offset} / {size} octets"
+  },
   "status.clipboardCopied": "sélection copiée dans le presse-papiers",
   "status.counted": "Comptées",
   "status.fileChanged": "'{file}' a été modifié sur le disque ; utilisez :reload ou :write",

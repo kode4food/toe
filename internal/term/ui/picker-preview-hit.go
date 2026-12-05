@@ -15,6 +15,14 @@ type (
 		tabWidth int
 		hScroll  int
 		rows     []previewHitRow
+		dump     previewDumpHit
+	}
+
+	previewDumpHit struct {
+		topRow   int
+		offset   int64
+		rowBytes int
+		rows     int
 	}
 
 	previewHitRow struct {
@@ -73,6 +81,15 @@ func (p *previewHitMap) selector(picker *Picker, at geom.Point) GotoSelector {
 		}
 		return core.PointSelection(min(start+target.Column-1, end)), true
 	}
+}
+
+func (p *previewHitMap) dumpOffset(at geom.Point) (int64, int, bool) {
+	d := p.dump
+	row := at.Y - d.topRow
+	if row < 0 || row >= d.rows {
+		return 0, 0, false
+	}
+	return d.offset + int64(row)*int64(d.rowBytes), row, true
 }
 
 func (p *previewHitMap) column(row previewHitRow, at geom.Point) (int, bool) {

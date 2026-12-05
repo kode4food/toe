@@ -60,6 +60,42 @@ func TestBinaryPane(t *testing.T) {
 		assert.NotContains(t, line, "08 09")
 	})
 
+	t.Run("labels a single byte", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 1)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+		m := resize(ui.New(e, command.NewKeymaps()), 80, 8)
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "0 / 1 byte")
+		assert.NotContains(t, out, "0 / 1 bytes")
+	})
+
+	t.Run("pads the last ASCII column", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 21)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+
+		m := ui.New(e, command.NewKeymaps())
+		for _, tc := range []struct {
+			name  string
+			width int
+			ascii string
+		}{
+			{name: "sixteen bytes per row", width: 80, ascii: "│.....           │"},
+			{name: "eight bytes per row", width: 50, ascii: "│.....   │"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				m = resize(m, tc.width, 8)
+				line := dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "00000010")
+				assert.Contains(t, line, tc.ascii)
+			})
+		}
+	})
+
 	t.Run("dims when unfocused", func(t *testing.T) {
 		root := t.TempDir()
 		path := writeBinaryFile(t, filepath.Join(root, "tool"), 256)
@@ -90,6 +126,142 @@ func TestBinaryPane(t *testing.T) {
 		assert.NotEmpty(t, dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "00000010"))
 	})
 
+	t.Run("reserves scrollbar column", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 256)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+
+		m := resize(ui.New(e, command.NewKeymaps()), 78, 10)
+		line := dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "00000000")
+		assert.NotContains(t, line, "08 09")
+
+		e.Options().Scrollbar = false
+		e.Options().Gen++
+		line = dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "00000000")
+		assert.Contains(t, line, "08 09")
+	})
+
+	t.Run("preserves byte offset on reflow", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 512)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+		m := resize(ui.New(e, command.NewKeymaps()), 78, 8)
+		m = sendSpecial(m, tea.KeyDown)
+		m = resize(m, 79, 8)
+		line := dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "00000008")
+		assert.Contains(t, line, "16 17")
+
+		m = sendSpecial(m, tea.KeyDown)
+		line = dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "00000018")
+		assert.Contains(t, line, "26 27")
+	})
+
+	t.Run("clamps reflow at end of file", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 512)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+		m := resize(ui.New(e, command.NewKeymaps()), 78, 8)
+		m = sendSpecial(m, tea.KeyEnd)
+
+		e.Options().Scrollbar = false
+		e.Options().Gen++
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "400 / 512 bytes")
+		assert.Contains(t, out, "000001f0")
+
+		e.Options().Scrollbar = true
+		e.Options().Gen++
+		assert.Contains(t, stripANSI(viewContent(m)), "456 / 512 bytes")
+
+		e.Options().Scrollbar = false
+		e.Options().Gen++
+		m = sendSpecial(m, tea.KeyUp)
+		assert.Contains(t, stripANSI(viewContent(m)), "384 / 512 bytes")
+	})
+
+	t.Run("scrollbar click jumps to end", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 512)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+		m := resize(ui.New(e, command.NewKeymaps()), 80, 8)
+		dump := dumpRows(strings.Split(stripANSI(viewContent(m)), "\n"))
+		assert.Greater(t, dump.rowCount, 1)
+
+		m.Update(tea.MouseClickMsg{
+			X:      79,
+			Y:      dump.firstRow + dump.rowCount - 1,
+			Button: tea.MouseLeft,
+		})
+
+		lines := strings.Split(stripANSI(viewContent(m)), "\n")
+		assert.NotEmpty(t, dumpLine(lines, "000001f0"))
+		assert.Empty(t, dumpLine(lines, "00000000"))
+	})
+
+	t.Run("scrollbar drag scrolls", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 512)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+		m := resize(ui.New(e, command.NewKeymaps()), 80, 8)
+		dump := dumpRows(strings.Split(stripANSI(viewContent(m)), "\n"))
+
+		m.Update(tea.MouseClickMsg{
+			X:      79,
+			Y:      dump.firstRow,
+			Button: tea.MouseLeft,
+		})
+		m.Update(tea.MouseMotionMsg{
+			X:      79,
+			Y:      dump.firstRow + dump.rowCount - 1,
+			Button: tea.MouseLeft,
+		})
+		m.Update(tea.MouseReleaseMsg{
+			X:      79,
+			Y:      dump.firstRow + dump.rowCount - 1,
+			Button: tea.MouseLeft,
+		})
+
+		assert.NotEmpty(t, dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "000001f0"))
+	})
+
+	t.Run("drags an unfocused scrollbar", func(t *testing.T) {
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), 512)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+		first := e.FocusedPane()
+		m := resize(ui.New(e, command.NewKeymaps()), 160, 8)
+		if !assert.NoError(t, e.SplitFocused(view.LayoutVertical)) {
+			return
+		}
+		assert.NotEqual(t, first.ID(), e.Tree().Focus())
+		dump := dumpRows(strings.Split(stripANSI(viewContent(m)), "\n"))
+		x := first.Area().Right()
+		m = mouse(m, tea.MouseClickMsg{
+			X:      x,
+			Y:      dump.firstRow,
+			Button: tea.MouseLeft,
+		})
+		assert.Equal(t, first.ID(), e.Tree().Focus())
+		m = mouse(m, tea.MouseMotionMsg{
+			X:      x,
+			Y:      dump.firstRow + dump.rowCount - 1,
+			Button: tea.MouseLeft,
+		})
+		assert.NotEmpty(t, dumpLine(strings.Split(stripANSI(viewContent(m)), "\n"), "000001f0"))
+	})
+
 	t.Run("restores path and offset", func(t *testing.T) {
 		root := t.TempDir()
 		path := writeBinaryFile(t, filepath.Join(root, "tool"), 512)
@@ -97,7 +269,7 @@ func TestBinaryPane(t *testing.T) {
 		e := view.NewEditor(root)
 		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
 		assert.NoError(t, err)
-		m := resize(ui.New(e, command.NewKeymaps()), 80, 6)
+		m := resize(ui.New(e, command.NewKeymaps()), 78, 6)
 		m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 		assert.NoError(t, e.SaveSession(session, nil))
 
@@ -110,7 +282,7 @@ func TestBinaryPane(t *testing.T) {
 
 		_, ok := next.FocusedPane().(*ui.BinaryPane)
 		assert.True(t, ok)
-		assert.NotEmpty(t, dumpLine(strings.Split(stripANSI(viewContent(nm)), "\n"), "00000010"))
+		assert.NotEmpty(t, dumpLine(strings.Split(stripANSI(viewContent(nm)), "\n"), "00000008"))
 	})
 }
 
@@ -123,6 +295,25 @@ func writeBinaryFile(t *testing.T, path string, size int) string {
 	}
 	assert.NoError(t, os.WriteFile(path, data, 0o755))
 	return path
+}
+
+type dumpRowsRes struct {
+	firstRow int
+	rowCount int
+}
+
+func dumpRows(lines []string) dumpRowsRes {
+	res := dumpRowsRes{firstRow: -1}
+	for i, line := range lines {
+		if !strings.Contains(line, "│") {
+			continue
+		}
+		if res.firstRow < 0 {
+			res.firstRow = i
+		}
+		res.rowCount++
+	}
+	return res
 }
 
 func dumpLine(lines []string, offset string) string {

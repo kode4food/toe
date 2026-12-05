@@ -31,6 +31,10 @@ func TestDetectLanguage(t *testing.T) {
 		assert.True(t, ok)
 		assert.Equal(t, "c3lsp", langs.LanguageServers["c3lsp"].Command)
 		assert.Equal(t, []string{"c3lsp"}, r.Get("c3").LanguageServers)
+		assert.Equal(t, &language.Formatter{
+			Command: "c3fmt",
+			Args:    []string{"--stdin", "--stdout"},
+		}, r.Get("c3").Formatter)
 	})
 
 	t.Run("detects Odin and its server", func(t *testing.T) {

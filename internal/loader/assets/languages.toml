@@ -202,6 +202,8 @@ roots = ["project.json", "c3lsp.json"]
 comment-token = "//"
 block-comment-tokens = [{ start = "/*", end = "*/" }]
 language-servers = ["c3lsp"]
+auto-format = true
+formatter = { command = "c3fmt", args = ["--stdin", "--stdout"] }
 indent = { tab-width = 4, unit = "    " }
 
 [[language]]
@@ -212,6 +214,7 @@ roots = ["ols.json"]
 comment-token = "//"
 block-comment-tokens = [{ start = "/*", end = "*/" }]
 language-servers = ["ols"]
+auto-format = true
 indent = { tab-width = 4, unit = "\t" }
 
 [[language]]

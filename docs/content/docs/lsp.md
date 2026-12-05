@@ -106,4 +106,4 @@ auto-format = true
 formatter = { command = "gofmt" }
 ```
 
-If a language server and formatter are both configured, the language server's formatting is used.
+If a language server and formatter are both configured, the formatter is used.

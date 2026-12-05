@@ -4,7 +4,7 @@
 package vcs
 
 import (
-	"os"
+	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -123,48 +123,67 @@ func (s *Session) DiffBase(doc *view.Document) (string, bool) {
 // file. It reads both sides from the provider each call, so it is intended for on-demand use such
 // as picker previews
 func (s *Session) StagedDiffHunks(path string) []view.DiffHunk {
+	head, err := s.HeadText(path)
+	if err != nil {
+		return nil
+	}
+	index, err := s.IndexText(path)
+	if err != nil {
+		return nil
+	}
+	if core.LooksBinary([]byte(head)) || core.LooksBinary([]byte(index)) {
+		return nil
+	}
 	return view.Diff(view.DiffSides{
-		Base: core.NewRope(s.HeadText(path)),
-		Doc:  core.NewRope(s.IndexText(path)),
+		Base: core.NewRope(head),
+		Doc:  core.NewRope(index),
 	})
 }
 
 // UnstagedDiffHunks computes hunks between the staged and current contents of a workspace file,
 // preferring its open document over the copy on disk
 func (s *Session) UnstagedDiffHunks(path string) []view.DiffHunk {
+	index, err := s.IndexText(path)
+	if err != nil || core.LooksBinary([]byte(index)) {
+		return nil
+	}
 	if doc, ok := s.editor.DocumentByPath(path); ok {
 		return view.Diff(view.DiffSides{
-			Base: core.NewRope(s.IndexText(path)),
+			Base: core.NewRope(index),
 			Doc:  doc.Text(),
 		})
 	}
-	data, err := os.ReadFile(path)
+	data, err := core.LoadText(path)
 	if err != nil {
 		return nil
 	}
 	return view.Diff(view.DiffSides{
-		Base: core.NewRope(s.IndexText(path)),
+		Base: core.NewRope(index),
 		Doc:  baseRope(data),
 	})
 }
 
 // HeadText returns the head text of an arbitrary workspace file. It reads from the provider on
 // every call, so it is intended for on-demand use such as picker previews
-func (s *Session) HeadText(path string) string {
-	if base, err := s.provider.DiffBase(path); err == nil {
-		return baseRope(base).String()
+func (s *Session) HeadText(path string) (string, error) {
+	base, err := s.provider.DiffBase(path)
+	if errors.Is(err, view.ErrVCSBlobTooLarge) {
+		return "", err
 	}
-	return ""
+	return snapshotText(base), nil
 }
 
 // IndexText returns the staged text of an arbitrary workspace file, falling back to its head text
 // when the file has no entry in the index
-func (s *Session) IndexText(path string) string {
+func (s *Session) IndexText(path string) (string, error) {
 	data, err := s.provider.IndexText(s.editor.Cwd(), path)
+	if errors.Is(err, view.ErrVCSBlobTooLarge) {
+		return "", err
+	}
 	if err != nil {
 		return s.HeadText(path)
 	}
-	return baseRope(data).String()
+	return snapshotText(data), nil
 }
 
 // HeadName returns the head display name for the document's repository
@@ -386,6 +405,16 @@ func (s *Session) notifyUpdate() {
 	case s.updates <- struct{}{}:
 	default:
 	}
+}
+
+// Binary previews need the exact bytes, including a leading BOM
+func snapshotText(data []byte) string {
+	raw := string(data)
+	text, hadBOM := strings.CutPrefix(raw, "\ufeff")
+	if hadBOM && core.LooksBinary(data) {
+		return raw
+	}
+	return text
 }
 
 func baseRope(data []byte) core.Rope {

@@ -32,7 +32,7 @@ func (p *pinnedPreview) Layout(cx *Context, screen geom.Size) (geom.Area, bool) 
 		Width:  screen.Width - x,
 		Height: p.pane.area.Height - overlayKeepClear,
 	}
-	p.dragAvailable = avail.Size
+	p.drag.available = avail.Size
 	if avail.Width < pickerMinFrameSize || avail.Height < pickerMinFrameSize {
 		return geom.Area{}, false
 	}
@@ -66,7 +66,7 @@ func (p *pinnedPreview) PaintBuffer(cx *Context, area geom.Area) *tui.Buffer {
 		inner := frame.drawSingle(buf, geom.Area{Size: area.Size}, 0)
 		p.drawPreview(cx, buf, inner, frame.contentStyle.BgColor())
 	})
-	p.previewBounds = (popup{}).innerArea(area)
+	p.preview.bounds = (popup{}).innerArea(area)
 	return buf
 }
 
@@ -75,7 +75,7 @@ func (c *Context) pinnedPreviewPlacement(screen geom.Size) (bufferOverlayPlaceme
 	if p == nil {
 		return bufferOverlayPlacement{}, false
 	}
-	ov := &p.component.previewPopup
+	ov := &p.component.preview.popup
 	area, ok := ov.Layout(c, screen)
 	if !ok {
 		ov.bounds = geom.Area{}

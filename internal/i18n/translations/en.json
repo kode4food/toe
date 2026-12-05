@@ -21,6 +21,8 @@
   "status.fileReloaded": "'{file}' reloaded",
   "status.fileWatchUnavailable": "file watching unavailable: {error}",
   "status.imageLoading": "Loading image…",
+  "status.previewTooLarge": "<File too large to preview>",
+  "status.previewFileNotFound": "<File not found>",
   "status.imageUnsupported": "Images not supported by this terminal",
   "status.lspNoCodeActions": "No configured language server supports code actions",
   "status.lspNoDocSymbols": "No configured language server supports document symbols",

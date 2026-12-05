@@ -2,6 +2,12 @@
 
 Notable changes to toe.
 
+## 0.4.25
+
+### Interface
+
+- The changed-file picker previews changed images as images and other binary files as a hex dump
+
 ## 0.4.24
 
 ### Interface

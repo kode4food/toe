@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/highlight"
 	"github.com/kode4food/toe/internal/term/syntax"
 	"github.com/kode4food/toe/internal/tui"
@@ -43,7 +45,7 @@ type (
 		rows []previewDirRow
 	}
 
-	noPreviewEntry string
+	noPreviewEntry i18n.Key
 
 	previewImageEntry struct {
 		image *Image
@@ -54,6 +56,7 @@ type (
 	previewBinaryEntry struct {
 		path string
 		size int64
+		data []byte
 	}
 
 	previewDirRow struct {
@@ -62,8 +65,12 @@ type (
 	}
 )
 
-// PickerMaxPreview is the largest file size a picker will preview inline
-const PickerMaxPreview = 10 * 1024 * 1024
+const (
+	// PickerMaxPreview is the largest file size a picker will preview inline
+	PickerMaxPreview = 10 * 1024 * 1024
+
+	previewTooLarge = noPreviewEntry(i18n.StatusPreviewTooLarge)
+)
 
 func (p previewCache) doc(sc *syntax.Cache, doc *view.Document) *previewDocEntry {
 	lang := doc.Lang()
@@ -105,25 +112,22 @@ func (p previewCache) path(
 // cached apart from the working file
 func (p previewCache) indexText(
 	sc *syntax.Cache, registry *language.Registry, vc view.VersionControl, path string,
-) *previewDocEntry {
+) previewCacheEntry {
 	key := previewIndexKey(path)
-	if entry, ok := p[key].(*previewDocEntry); ok {
+	if entry, ok := p[key]; ok {
 		return entry
 	}
-	text := highlight.NormalizeNewlines(vc.IndexText(path))
-	lang := registry.Detect(language.DetectArgs{
-		Path:    path,
-		Content: text,
-		Default: view.DefaultLanguage,
-	})
-	entry := &previewDocEntry{
-		rope: core.NewRope(text),
-		spans: previewSpans(previewSpansArgs{
-			cache: sc,
-			text:  text,
-			lang:  lang,
-		}),
-		lang: lang,
+	raw, err := vc.IndexText(path)
+	var entry previewCacheEntry
+	if err != nil || len(raw) > PickerMaxPreview {
+		entry = previewTooLarge
+	} else if isBinarySnapshot(raw) {
+		maps.DeleteFunc(p, func(k previewCacheKey, v previewCacheEntry) bool {
+			return k.staged && isSnapshotMedia(v)
+		})
+		entry = binarySnapshot(path, []byte(raw))
+	} else {
+		entry = textPreview(path, sc, registry, raw)
 	}
 	p[key] = entry
 	return entry
@@ -161,7 +165,7 @@ func previewIndexKey(path string) previewCacheKey {
 func loadPathPreview(sc *syntax.Cache, registry *language.Registry, path string) previewCacheEntry {
 	info, err := os.Stat(path)
 	if err != nil {
-		return noPreviewEntry("<File not found>")
+		return noPreviewEntry(i18n.StatusPreviewFileNotFound)
 	}
 	if info.IsDir() {
 		return &previewDirEntry{
@@ -176,16 +180,22 @@ func loadPathPreview(sc *syntax.Cache, registry *language.Registry, path string)
 				size: info.Size(),
 			}
 		}
-		return noPreviewEntry("<File too large to preview>")
+		return previewTooLarge
 	}
 	data, err := core.LoadText(path)
 	if err != nil {
 		if errors.Is(err, core.ErrBinaryFile) {
 			return binaryPreview(path)
 		}
-		return noPreviewEntry("<File not found>")
+		return noPreviewEntry(i18n.StatusPreviewFileNotFound)
 	}
-	text := highlight.NormalizeNewlines(string(data))
+	return textPreview(path, sc, registry, string(data))
+}
+
+func textPreview(
+	path string, sc *syntax.Cache, registry *language.Registry, raw string,
+) *previewDocEntry {
+	text := highlight.NormalizeNewlines(raw)
 	lang := registry.Detect(language.DetectArgs{
 		Path:    path,
 		Content: text,
@@ -209,24 +219,51 @@ func binaryPreview(path string) previewCacheEntry {
 			if value, err := filepath.Abs(path); err == nil {
 				abs = value
 			}
-			return &previewImageEntry{
-				image: img,
-				id: kittyImageID(kittyImageIDArgs{
-					content: img.ContentID(),
-					surface: 0,
-					preview: true,
-				}),
-				path: abs,
-			}
+			return imagePreview(img, abs)
 		}
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return noPreviewEntry("<File not found>")
+		return noPreviewEntry(i18n.StatusPreviewFileNotFound)
 	}
 	return &previewBinaryEntry{
 		path: path,
 		size: info.Size(),
+	}
+}
+
+func isBinarySnapshot(text string) bool {
+	return core.LooksBinary([]byte(text[:min(len(text), core.BinarySampleSize)]))
+}
+
+func isSnapshotMedia(entry previewCacheEntry) bool {
+	switch entry.(type) {
+	case *previewBinaryEntry, *previewImageEntry:
+		return true
+	}
+	return false
+}
+
+func binarySnapshot(path string, data []byte) previewCacheEntry {
+	if isImagePath(path) {
+		if img, err := decodeImage(path, data); err == nil {
+			return imagePreview(img, "")
+		}
+	}
+	return &previewBinaryEntry{
+		size: int64(len(data)),
+		data: data,
+	}
+}
+
+func imagePreview(img *Image, path string) *previewImageEntry {
+	return &previewImageEntry{
+		image: img,
+		id: kittyImageID(kittyImageIDArgs{
+			content: img.ContentID(),
+			preview: true,
+		}),
+		path: path,
 	}
 }
 

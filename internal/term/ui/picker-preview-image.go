@@ -58,9 +58,13 @@ func (p *PickerComponent) previewImageCmd(cx *Context, screen geom.Size) tea.Cmd
 			cells: res.cells,
 		})
 	}
+	var list tea.Cmd
+	if p.pane == nil {
+		list = p.listScrollbarImageCmd(cx)
+	}
 	preview := &p.state.preview
-	return tea.Batch(cmd, preview.barImg.displayCmd(
-		cx.images, &preview.bar, scrollbarImageID(previewScrollbarSurface),
+	return tea.Batch(cmd, list, preview.bar.displayCmd(
+		cx.images, scrollbarImageID(previewScrollbarSurface),
 	))
 }
 
@@ -83,9 +87,15 @@ func (p *PickerComponent) previewImage(cx *Context, screen geom.Size) (previewIm
 	if size.IsEmpty() {
 		return previewImageRes{}, false
 	}
-	entry, ok := p.state.preview.cache.path(
-		cx.Syntax, cx.Editor.Languages(), item.Location.Target.Path,
-	).(*previewImageEntry)
+	var preview previewCacheEntry
+	if vc := cx.Editor.VersionControl(); item.DiffPreview && vc != nil {
+		preview = p.state.changePreview(cx.Syntax, vc, item)
+	} else {
+		preview = p.state.preview.cache.path(
+			cx.Syntax, cx.Editor.Languages(), item.Location.Target.Path,
+		)
+	}
+	entry, ok := preview.(*previewImageEntry)
 	if !ok {
 		return previewImageRes{}, false
 	}
@@ -105,7 +115,7 @@ func (p *PickerComponent) previewImage(cx *Context, screen geom.Size) (previewIm
 
 func (p *PickerComponent) previewImageSize(cx *Context, screen geom.Size) geom.Size {
 	if p.pane != nil {
-		area, ok := p.previewPopup.Layout(cx, screen)
+		area, ok := p.preview.popup.Layout(cx, screen)
 		if !ok {
 			return geom.Size{}
 		}

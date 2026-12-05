@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"maps"
+
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/term/theme"
@@ -15,8 +17,7 @@ type (
 		highlight func(string) tui.Style
 		working   *previewDocEntry
 		base      *previewDocEntry
-		bar       *scrollbar
-		barImg    *scrollbarImageState
+		bar       *renderedScrollbar
 		barPlace  scrollbarPlacement
 		lines     []diffPreviewLine
 
@@ -76,7 +77,7 @@ const (
 	tintAmount      = 0.2
 )
 
-func (p *Picker) diffBaseFor(vc view.VersionControl, path string, staged bool) *previewDocEntry {
+func (p *Picker) diffBaseFor(vc view.VersionControl, path string, staged bool) previewCacheEntry {
 	key := diffBaseKey{
 		path:   path,
 		staged: staged,
@@ -84,11 +85,24 @@ func (p *Picker) diffBaseFor(vc view.VersionControl, path string, staged bool) *
 	if entry, ok := p.preview.diffBaseCache[key]; ok {
 		return entry
 	}
-	text := vc.IndexText(path)
+	var text string
+	var err error
 	if staged {
-		text = vc.HeadText(path)
+		text, err = vc.HeadText(path)
+	} else {
+		text, err = vc.IndexText(path)
 	}
-	entry := &previewDocEntry{rope: core.NewRope(text)}
+	var entry previewCacheEntry
+	if err != nil || len(text) > PickerMaxPreview {
+		entry = previewTooLarge
+	} else if isBinarySnapshot(text) {
+		maps.DeleteFunc(p.preview.diffBaseCache, func(_ diffBaseKey, v previewCacheEntry) bool {
+			return isSnapshotMedia(v)
+		})
+		entry = binarySnapshot(path, []byte(text))
+	} else {
+		entry = &previewDocEntry{rope: core.NewRope(text)}
+	}
 	p.preview.diffBaseCache[key] = entry
 	return entry
 }
@@ -348,7 +362,7 @@ func drawDiffPreviewScrollbar(args *diffPreviewRender, buf *tui.Buffer, start in
 			bar.addMark(row, dl.mark)
 		}
 	}
-	args.barPlace.draw(bar, args.barImg, buf)
+	bar.draw(args.barPlace, buf)
 }
 
 func tintToward(args tintColors) tui.Color {

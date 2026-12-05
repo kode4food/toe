@@ -176,6 +176,7 @@ func (c *Context) pinnedPicker() *pickerPane {
 }
 
 func (p *PickerComponent) togglePin(cx *Context, comp *Compositor) tea.Cmd {
+	p.drag.cancel()
 	if p.pane != nil {
 		p.pane.focusTarget()
 		cx.Editor.Tree().Remove(p.pane.ID())
@@ -246,7 +247,8 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 			return ignored(), nil
 		}
 	case tea.MouseMotionMsg, tea.MouseReleaseMsg:
-		if !p.component.dragPreview && !p.component.dragEdge.active() {
+		c := p.component
+		if c.drag.target == pickerDragNone {
 			return ignored(), nil
 		}
 	default:
@@ -256,7 +258,7 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 }
 
 func (p *pickerPane) previewContains(at geom.Point) bool {
-	return p.component.previewPopup.bounds.Contains(at) && p.previewActive()
+	return p.component.preview.popup.bounds.Contains(at) && p.previewActive()
 }
 
 func (p *pickerPane) focusAcceptTarget(

@@ -389,8 +389,12 @@ func TestSession(t *testing.T) {
 		s := vcs.Attach(e)
 		defer s.Close()
 
-		assert.Equal(t, "one\ntwo\nthree\n", s.HeadText(path))
-		assert.Empty(t, s.HeadText(filepath.Join(repo, "untracked.txt")))
+		text, err := s.HeadText(path)
+		assert.NoError(t, err)
+		assert.Equal(t, "one\ntwo\nthree\n", text)
+		missing, err := s.HeadText(filepath.Join(repo, "untracked.txt"))
+		assert.NoError(t, err)
+		assert.Empty(t, missing)
 	})
 
 	t.Run("changed files fails outside a repo", func(t *testing.T) {

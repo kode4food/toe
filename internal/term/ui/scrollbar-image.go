@@ -16,6 +16,11 @@ import (
 )
 
 type (
+	renderedScrollbar struct {
+		scrollbar
+		image scrollbarImageState
+	}
+
 	scrollbarImageState struct {
 		image    *Image
 		styles   *styles
@@ -36,6 +41,7 @@ type (
 const (
 	scrollbarImageSalt            = 0x5C401B
 	previewScrollbarSurface       = 0xB17E5C
+	pickerListScrollbarSurface    = 0xB17E5D
 	scrollbarRevChunk             = 256
 	scrollbarMarkThicknessDivisor = 8
 	rgbaPixelBytes                = 4
@@ -50,13 +56,13 @@ func (m Model) scrollbarImageCmd() tea.Cmd {
 	}
 	var cmds []tea.Cmd
 	cx.Editor.Tree().RangeVisible(func(p view.Pane) bool {
-		bar := cache.viewScrollbars[p.ID()]
-		if bar == nil {
-			return true
+		var cmd tea.Cmd
+		if pp, ok := p.(*pickerPane); ok && pp.component != nil {
+			cmd = pp.component.listScrollbarImageCmd(cx)
+		} else if bar := cache.viewScrollbars[p.ID()]; bar != nil {
+			cmd = bar.bar.displayCmd(cx.images, scrollbarImageID(uint32(p.ID())))
 		}
-		if cmd := bar.img.displayCmd(
-			cx.images, &bar.bar, scrollbarImageID(uint32(p.ID())),
-		); cmd != nil {
+		if cmd != nil {
 			cmds = append(cmds, cmd)
 		}
 		return true
@@ -65,14 +71,6 @@ func (m Model) scrollbarImageCmd() tea.Cmd {
 		return nil
 	}
 	return tea.Batch(cmds...)
-}
-
-func (r *renderPass) drawScrollbar(bar *scrollbar, buf *tui.Buffer, id view.Id) {
-	vs, ok := r.editor.cache.viewScrollbars[id]
-	if !ok {
-		return
-	}
-	r.scrollbarPlacement(id).draw(bar, &vs.img, buf)
 }
 
 func (r *renderPass) scrollbarPlacement(id view.Id) scrollbarPlacement {
@@ -99,7 +97,9 @@ func (s *scrollbar) rowKind(at core.Span) scrollMarkKind {
 	return kind
 }
 
-func (s scrollbarPlacement) draw(bar *scrollbar, st *scrollbarImageState, buf *tui.Buffer) {
+func (r *renderedScrollbar) draw(s scrollbarPlacement, buf *tui.Buffer) {
+	bar := &r.scrollbar
+	st := &r.image
 	if !s.images.graphics {
 		bar.draw(buf)
 		return
@@ -173,7 +173,9 @@ func (s *scrollbarImageState) ensure(bar *scrollbar) (*Image, uint64, bool) {
 	return s.image, s.rev, true
 }
 
-func (s *scrollbarImageState) displayCmd(images *imageRegistry, bar *scrollbar, id uint32) tea.Cmd {
+func (r *renderedScrollbar) displayCmd(images *imageRegistry, id uint32) tea.Cmd {
+	s := &r.image
+	bar := &r.scrollbar
 	if !images.graphics || images.inFlight(id) {
 		return nil
 	}

@@ -18,7 +18,7 @@ func (p *previewBinaryEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geo
 		core.VisualPos{}, core.VisualRowWalk{Lines: int(rows)}, ctx.size.Height,
 	).Line
 	offset := int64(scroll * width)
-	data, err := readBinaryRange(p.path, offset, width*ctx.size.Height)
+	data, err := p.read(offset, width*ctx.size.Height)
 	area := geom.Area{
 		Point: at,
 		Size:  ctx.size,
@@ -46,4 +46,12 @@ func (p *previewBinaryEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geo
 			styles:      styles,
 		})
 	}
+}
+
+func (p *previewBinaryEntry) read(offset int64, count int) ([]byte, error) {
+	if p.data == nil {
+		return readBinaryRange(p.path, offset, count)
+	}
+	start := min(offset, p.size)
+	return p.data[start:min(start+int64(count), p.size)], nil
 }

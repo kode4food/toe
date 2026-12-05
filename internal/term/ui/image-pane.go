@@ -94,17 +94,7 @@ func LoadImage(path string) (*Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	img, format, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidImage, path)
-	}
-	hash := fnv.New32a()
-	_, _ = hash.Write(data)
-	return &Image{
-		Image:  img,
-		id:     hash.Sum32(),
-		format: format,
-	}, nil
+	return decodeImage(path, data)
 }
 
 // NewImagePane loads path into an image pane
@@ -415,6 +405,20 @@ func (p *ImagePane) restorePan(session *view.PaneSession) {
 		Y: y,
 	}
 	p.dirty = true
+}
+
+func decodeImage(path string, data []byte) (*Image, error) {
+	img, format, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrInvalidImage, path)
+	}
+	hash := fnv.New32a()
+	_, _ = hash.Write(data)
+	return &Image{
+		Image:  img,
+		id:     hash.Sum32(),
+		format: format,
+	}, nil
 }
 
 func sessionInt(session *view.PaneSession, key string) (int, bool) {

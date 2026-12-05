@@ -57,10 +57,9 @@ type (
 		scrollFor     int
 		scrollTarget  PickerTarget
 		cache         previewCache
-		diffBaseCache map[diffBaseKey]*previewDocEntry
+		diffBaseCache map[diffBaseKey]previewCacheEntry
 		diffLines     diffLineCache
-		bar           scrollbar
-		barImg        scrollbarImageState
+		bar           renderedScrollbar
 	}
 
 	selectedTarget struct {
@@ -302,7 +301,7 @@ func NewPicker(e *view.Editor, source PickerSource) *Picker {
 		},
 		preview: previewState{
 			cache:         previewCache{},
-			diffBaseCache: map[diffBaseKey]*previewDocEntry{},
+			diffBaseCache: map[diffBaseKey]previewCacheEntry{},
 		},
 	}
 	return p

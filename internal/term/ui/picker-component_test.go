@@ -21,9 +21,46 @@ type fixedPickerSource struct {
 	stateKey string
 }
 
+const (
+	scrollTestItems     = 30
+	scrollTestShortList = 5
+	scrollTestWidth     = 120
+	scrollTestHeight    = 20
+	scrollTestBarX      = 59
+	scrollTestFirstY    = 4
+	scrollTestLastY     = 16
+)
+
 func TestPickerScroll(t *testing.T) {
-	// at 120x20 the listBounds are x=7, y=4, w=53, h=12, so valid x is [7,59] and y is [4,15], with
-	// the preview pane at x >= 60 inside the picker
+	t.Run("drag overflowing list", func(t *testing.T) {
+		m := fixedPicker(t, scrollTestItems, scrollTestWidth, scrollTestHeight)
+		_ = m.View()
+		m = mouse(m, tea.MouseClickMsg{
+			X:      scrollTestBarX,
+			Y:      scrollTestFirstY,
+			Button: tea.MouseLeft,
+		})
+		m = mouse(m, tea.MouseMotionMsg{
+			X:      scrollTestBarX,
+			Y:      scrollTestLastY,
+			Button: tea.MouseLeft,
+		})
+		m = mouse(m, tea.MouseReleaseMsg{Button: tea.MouseLeft})
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, fmt.Sprintf("item%02d", scrollTestItems-1))
+		assert.Contains(t, out, "CONTENT-00")
+	})
+
+	t.Run("fitting list uses last column", func(t *testing.T) {
+		m := fixedPicker(t, scrollTestShortList, scrollTestWidth, scrollTestHeight)
+		_ = m.View()
+		m = mouse(m, tea.MouseClickMsg{
+			X:      scrollTestBarX,
+			Y:      scrollTestFirstY + 1,
+			Button: tea.MouseLeft,
+		})
+		assert.Contains(t, stripANSI(viewContent(m)), "CONTENT-01")
+	})
 
 	t.Run("wheel list keeps selection", func(t *testing.T) {
 		m := fixedPicker(t, 30, 120, 20)

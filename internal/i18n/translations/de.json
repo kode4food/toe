@@ -21,6 +21,8 @@
   "status.fileReloaded": "'{file}' neu geladen",
   "status.fileWatchUnavailable": "Dateiüberwachung nicht verfügbar: {error}",
   "status.imageLoading": "Bild wird geladen…",
+  "status.previewTooLarge": "<Datei zu groß für die Vorschau>",
+  "status.previewFileNotFound": "<Datei nicht gefunden>",
   "status.imageUnsupported": "Bilder werden von diesem Terminal nicht unterstützt",
   "status.lspNoCodeActions": "Kein konfigurierter Sprachserver unterstützt Codeaktionen",
   "status.lspNoDocSymbols": "Kein konfigurierter Sprachserver unterstützt Dokumentsymbole",

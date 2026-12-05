@@ -1,5 +1,7 @@
 package view
 
+import "errors"
+
 type (
 	// VersionControl exposes version-control state to commands, pickers, and rendering.
 	// Implementations live outside the view package. The editor only holds the seam
@@ -19,12 +21,13 @@ type (
 		// file
 		UnstagedDiffHunks(path string) []DiffHunk
 
-		// HeadText returns the head text of an arbitrary workspace file, empty when it has none
-		HeadText(path string) string
+		// HeadText returns the head text of an arbitrary workspace file, empty when it has none.
+		// It returns ErrVCSBlobTooLarge when the snapshot exceeds the read limit
+		HeadText(path string) (string, error)
 
 		// IndexText returns the staged text of an arbitrary workspace file, falling back to its
 		// head text when it has no entry in the index
-		IndexText(path string) string
+		IndexText(path string) (string, error)
 
 		// HeadName returns a short display name for the current head of the repository containing
 		// the document
@@ -82,6 +85,10 @@ const (
 	FileChangeConflict
 	FileChangeDeleted
 	FileChangeRenamed
+)
+
+var (
+	ErrVCSBlobTooLarge = errors.New("version-control blob too large")
 )
 
 // PureInsertion reports whether the hunk only adds document lines

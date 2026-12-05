@@ -83,9 +83,8 @@ type (
 	}
 
 	viewScrollbar struct {
-		bar       scrollbar
+		bar       renderedScrollbar
 		markers   scrollbar
-		img       scrollbarImageState
 		doc       *docRenderCache
 		rev       int
 		gutterRev int
@@ -196,7 +195,7 @@ type ensureScrollbarArgs struct {
 	topLine int
 }
 
-func (r *renderCache) ensureScrollbar(args ensureScrollbarArgs) *scrollbar {
+func (r *renderCache) ensureScrollbar(args ensureScrollbarArgs) *renderedScrollbar {
 	bar := r.viewScrollbars[args.id]
 	if bar == nil {
 		bar = &viewScrollbar{}

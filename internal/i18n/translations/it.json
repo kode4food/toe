@@ -21,6 +21,8 @@
   "status.fileReloaded": "'{file}' ricaricato",
   "status.fileWatchUnavailable": "monitoraggio dei file non disponibile: {error}",
   "status.imageLoading": "Caricamento immagine…",
+  "status.previewTooLarge": "<File troppo grande per l’anteprima>",
+  "status.previewFileNotFound": "<File non trovato>",
   "status.imageUnsupported": "Immagini non supportate da questo terminale",
   "status.lspNoCodeActions": "Nessun server di linguaggio configurato supporta le azioni codice",
   "status.lspNoDocSymbols": "Nessun server di linguaggio configurato supporta i simboli del documento",

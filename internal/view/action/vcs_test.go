@@ -36,12 +36,12 @@ func (s *stubVC) UnstagedDiffHunks(string) []view.DiffHunk {
 	return s.hunks
 }
 
-func (s *stubVC) HeadText(string) string {
-	return s.base
+func (s *stubVC) HeadText(string) (string, error) {
+	return s.base, nil
 }
 
-func (s *stubVC) IndexText(string) string {
-	return s.base
+func (s *stubVC) IndexText(string) (string, error) {
+	return s.base, nil
 }
 
 func (s *stubVC) HeadName(*view.Document) (string, bool) {

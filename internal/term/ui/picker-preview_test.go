@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/builtin/files"
 	"github.com/kode4food/toe/internal/term/command"
 
@@ -747,7 +748,7 @@ func TestPickerPreviewPlaceholders(t *testing.T) {
 		m = resize(m, 120, 30)
 		m = sendKey(m, 'p')
 		out := stripANSI(viewContent(m))
-		assert.Contains(t, out, "<File not found>")
+		assert.Contains(t, out, i18n.Text(i18n.StatusPreviewFileNotFound))
 	})
 
 	t.Run("directory path shows contents", func(t *testing.T) {
@@ -793,7 +794,7 @@ func TestPickerPreviewPlaceholders(t *testing.T) {
 		m = resize(m, 120, 30)
 		m = sendKey(m, 'p')
 		out := stripANSI(viewContent(m))
-		assert.Contains(t, out, "<File too large to preview>")
+		assert.Contains(t, out, i18n.Text(i18n.StatusPreviewTooLarge))
 	})
 
 	t.Run("large binary shows dump", func(t *testing.T) {
@@ -815,7 +816,7 @@ func TestPickerPreviewPlaceholders(t *testing.T) {
 		m = sendKey(m, 'p')
 		out := stripANSI(viewContent(m))
 		assert.Contains(t, out, "00000000  00 00 00 00 00 00 00 00")
-		assert.NotContains(t, out, "<File too large to preview>")
+		assert.NotContains(t, out, i18n.Text(i18n.StatusPreviewTooLarge))
 	})
 
 	t.Run("invalidates not found preview", func(t *testing.T) {
@@ -834,7 +835,7 @@ func TestPickerPreviewPlaceholders(t *testing.T) {
 		)
 		m = resize(m, 120, 30)
 		m = sendKey(m, 'p')
-		assert.Contains(t, stripANSI(viewContent(m)), "<File not found>")
+		assert.Contains(t, stripANSI(viewContent(m)), i18n.Text(i18n.StatusPreviewFileNotFound))
 
 		assert.NoError(t, os.WriteFile(path, []byte("now here\n"), 0o644))
 		m = sendKey(m, 'x')

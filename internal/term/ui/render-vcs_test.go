@@ -2,6 +2,7 @@ package ui_test
 
 import (
 	"fmt"
+	"image/color"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,9 +14,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/testutil"
+	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/vcs"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -558,8 +561,98 @@ func TestChangedFilePicker(t *testing.T) {
 		assert.NotContains(t, out, "- first")
 		assert.Contains(t, out, "first")
 		assert.Contains(t, out, "second")
-		assert.NotContains(t, out, "<File not found>")
+		assert.NotContains(t, out, i18n.Text(i18n.StatusPreviewFileNotFound))
 	})
+
+	t.Run("modified binary previews as hex", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		bin := testutil.GitCommitFile(t, repo, "blob.dat", []byte("\x00\x01\x02\x03old"))
+		testutil.WriteFile(t, bin, []byte("\x00\xfe\xfd\xfcnew"))
+
+		m := changedFilePicker(t, repo)
+
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "00 fe fd fc")
+		assert.NotContains(t, out, "00 01 02 03")
+	})
+
+	t.Run("large staged binary shows limit", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		path := testutil.GitCommitFile(t, repo, "blob.dat", []byte("old"))
+		testutil.WriteFile(t, path, make([]byte, view.MaxDiffBytes+1))
+		testutil.RunGit(t, repo, "add", "blob.dat")
+
+		m := changedFilePicker(t, repo)
+		assert.Contains(t, stripANSI(viewContent(m)), i18n.Text(i18n.StatusPreviewTooLarge))
+	})
+
+	t.Run("staged binary keeps index bytes", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		path := testutil.GitCommitFile(t, repo, "blob.dat", []byte("old"))
+		testutil.WriteFile(t, path, []byte("\x00\xfe\xfd\xfc"))
+		testutil.RunGit(t, repo, "add", "blob.dat")
+		testutil.WriteFile(t, path, []byte("worktree contents"))
+
+		m := changedFilePicker(t, repo)
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "00 fe fd fc")
+		assert.NotContains(t, out, "worktree contents")
+	})
+
+	t.Run("deleted binary previews as hex", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		gone := testutil.GitCommitFile(t, repo, "blob.dat", []byte("\xef\xbb\xbf\x00\x01\x02\xfd"))
+		assert.NoError(t, os.Remove(gone))
+
+		m := changedFilePicker(t, repo)
+
+		assert.Contains(t, stripANSI(viewContent(m)), "ef bb bf 00 01 02 fd")
+	})
+
+	t.Run("modified image previews as image", func(t *testing.T) {
+		for _, key := range []string{"KITTY_WINDOW_ID", "TERM", "TERM_PROGRAM"} {
+			t.Setenv(key, "")
+		}
+		repo := testutil.GitRepo(t)
+		writeRenderImage(t, repo, 1, 1, color.Black)
+		testutil.RunGit(t, repo, "add", "pic.png")
+		testutil.RunGit(t, repo, "commit", "-qm", "add image")
+		writeRenderImage(t, repo, 1, 1, color.White)
+
+		m := changedFilePicker(t, repo)
+
+		assert.Contains(t, stripANSI(viewContent(m)), i18n.Text(i18n.StatusImageUnsupported))
+	})
+
+	for _, state := range []string{"staged", "deleted"} {
+		t.Run(state+" image uses git contents", func(t *testing.T) {
+			t.Setenv("KITTY_WINDOW_ID", "1")
+			repo := testutil.GitRepo(t)
+			testutil.RunGit(t, repo, "commit", "--allow-empty", "-qm", "initial")
+			path := writeRenderImage(t, repo, 1, 1, color.White)
+			testutil.RunGit(t, repo, "add", "pic.png")
+			if state == "deleted" {
+				testutil.RunGit(t, repo, "commit", "-qm", "add image")
+				assert.NoError(t, os.Remove(path))
+			} else {
+				testutil.WriteFile(t, path, []byte("working tree"))
+			}
+
+			e := view.NewEditor(repo)
+			e.Options().Scrollbar = false
+			s := vcs.Attach(e)
+			t.Cleanup(s.Close)
+			m := ui.New(e, command.NewKeymaps()).WithInitialPicker(ui.NewChangedFilePicker)
+			t.Cleanup(m.Close)
+			size := tea.WindowSizeMsg{
+				Width:  scrollTestWidth,
+				Height: scrollTestHeight,
+			}
+			next, cmd := m.Update(size)
+			m = feedImageMsgs(next.(ui.Model), cmd)
+			assert.Contains(t, viewContent(m), string(tui.PlaceholderRune))
+		})
+	}
 
 	t.Run("lists deleted and renamed files", func(t *testing.T) {
 		repo := testutil.GitRepo(t)

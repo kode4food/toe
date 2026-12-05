@@ -9,6 +9,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/highlight"
 	"github.com/kode4food/toe/internal/term/syntax"
 	"github.com/kode4food/toe/internal/term/theme"
@@ -59,24 +60,15 @@ type (
 		theme      *theme.Theme
 		styles     *styles
 		background tui.Color
-		bar        *scrollbar
-		barImg     *scrollbarImageState
+		bar        *renderedScrollbar
 		barPlace   scrollbarPlacement
 	}
 )
 
 func (p *previewCtx) renderInto(buf *tui.Buffer, at geom.Point) {
-	if p.item.DiffPreview {
-		switch p.item.DiffKind {
-		case view.FileChangeAdded, view.FileChangeUntracked:
-			// no-op
-		case view.FileChangeDeleted:
-			p.renderDeletedInto(buf, at)
-			return
-		default:
-			p.renderDiffInto(buf, at)
-			return
-		}
+	if p.item.DiffPreview && p.item.DiffKind != view.FileChangeUntracked {
+		p.renderDiffInto(buf, at)
+		return
 	}
 	switch {
 	case p.item.Location.Target.ID != view.InvalidDocumentId:
@@ -162,16 +154,6 @@ func (p *previewCtx) textWrap(gutter int) int {
 	return max(width, 1)
 }
 
-func (p *previewCtx) renderDeletedInto(buf *tui.Buffer, at geom.Point) {
-	vc := p.editor.VersionControl()
-	if vc == nil {
-		p.blitPlaceholderInto(buf, at, "<No version control>")
-		return
-	}
-	staged := p.item.Location.Target.Variant == changedFileStaged
-	p.picker.diffBaseFor(vc, p.item.BasePath, staged).renderInto(p, buf, at)
-}
-
 func (p *previewCtx) renderDiffInto(buf *tui.Buffer, at geom.Point) {
 	vc := p.editor.VersionControl()
 	if vc == nil {
@@ -179,8 +161,17 @@ func (p *previewCtx) renderDiffInto(buf *tui.Buffer, at geom.Point) {
 		return
 	}
 	staged := p.item.Location.Target.Variant == changedFileStaged
-	base := p.picker.diffBaseFor(vc, p.item.BasePath, staged)
-	work := p.workingPreview(vc, staged)
+	entry := p.picker.changePreview(p.syntax, vc, p.item)
+	work, ok := entry.(*previewDocEntry)
+	if !ok || p.item.DiffKind == view.FileChangeDeleted || p.item.DiffKind == view.FileChangeAdded {
+		entry.renderInto(p, buf, at)
+		return
+	}
+	base, ok := p.picker.diffBaseFor(vc, p.item.BasePath, staged).(*previewDocEntry)
+	if !ok {
+		work.renderInto(p, buf, at)
+		return
+	}
 	opts := p.editor.Options()
 	r := &diffPreviewRender{
 		hit:        p.hit,
@@ -189,7 +180,6 @@ func (p *previewCtx) renderDiffInto(buf *tui.Buffer, at geom.Point) {
 		working:    work,
 		base:       base,
 		bar:        &p.picker.preview.bar,
-		barImg:     &p.picker.preview.barImg,
 		barPlace:   p.scrollbarPlacement(),
 		lines: p.diffPreviewLines(diffPreviewLinesArgs{
 			base:    base,
@@ -213,31 +203,26 @@ func (p *previewCtx) renderDiffInto(buf *tui.Buffer, at geom.Point) {
 	p.picker.preview.hScroll = r.hScroll
 }
 
-// a staged row shows what a commit would record, so its working side is the index text rather than
-// the file on disk
-func (p *previewCtx) workingPreview(vc view.VersionControl, staged bool) *previewDocEntry {
+// Rendering and image transmission must use the same revision, even if the file is gone
+func (p *Picker) changePreview(
+	sc *syntax.Cache, vc view.VersionControl, item *PickerItem,
+) previewCacheEntry {
+	staged := item.Location.Target.Variant == changedFileStaged
+	if item.DiffKind == view.FileChangeDeleted {
+		return p.diffBaseFor(vc, item.BasePath, staged)
+	}
+	cache := p.preview.cache
+	target := item.Location.Target
 	if staged {
-		return p.picker.preview.cache.indexText(
-			p.syntax, p.editor.Languages(), vc, p.item.Location.Target.Path,
-		)
+		return cache.indexText(sc, p.editor.Languages(), vc, target.Path)
 	}
-	if p.item.Location.Target.ID != view.InvalidDocumentId {
-		if doc := p.editor.Document(p.item.Location.Target.ID); doc != nil {
-			return p.picker.preview.cache.doc(p.syntax, doc)
-		}
+	if doc := p.editor.Document(target.ID); doc != nil {
+		return cache.doc(sc, doc)
 	}
-	path := p.item.Location.Target.Path
-	if doc := openDocumentPreview(p.editor, path); doc != nil {
-		return p.picker.preview.cache.doc(p.syntax, doc)
+	if doc := openDocumentPreview(p.editor, target.Path); doc != nil {
+		return cache.doc(sc, doc)
 	}
-	e, ok := p.picker.preview.cache.path(p.syntax, p.editor.Languages(), path).(*previewDocEntry)
-	if ok {
-		return e
-	}
-	return &previewDocEntry{
-		rope: core.NewRope(""),
-		lang: view.DefaultLanguage,
-	}
+	return cache.path(sc, p.editor.Languages(), target.Path)
 }
 
 func (p *previewCtx) renderFileInto(buf *tui.Buffer, at geom.Point, path string) {
@@ -277,7 +262,6 @@ func (p *previewDocEntry) renderText(
 		hScroll:   ctx.picker.preview.hScroll,
 		styles:    ctx.styles,
 		bar:       &ctx.picker.preview.bar,
-		barImg:    &ctx.picker.preview.barImg,
 		barPlace:  ctx.scrollbarPlacement(),
 	}
 	renderPreviewDocInto(buf, r)
@@ -321,7 +305,7 @@ func (n noPreviewEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.Poi
 		buf, geom.Area{
 			Point: at,
 			Size:  ctx.size,
-		}, string(n), style,
+		}, i18n.Text(i18n.Key(n)), style,
 	)
 }
 

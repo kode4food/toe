@@ -233,7 +233,7 @@ func (r *renderPass) prepareContentRender(target *contentRenderTarget) *contentR
 		colWidth:      format.ViewportWidth,
 	}
 
-	var bar *scrollbar
+	var bar *renderedScrollbar
 	if target.scrollbar {
 		barGeom := scrollbarGeom{
 			rows:   target.area.Height,

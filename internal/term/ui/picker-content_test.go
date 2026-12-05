@@ -25,7 +25,11 @@ type (
 	}
 )
 
-const outlierPickerColumn = "an-extraordinarily-long-symbol-kind"
+const (
+	outlierPickerColumn = "an-extraordinarily-long-symbol-kind"
+	narrowColumnWidth   = 29
+	columnPickerHeight  = 12
+)
 
 func TestPickerRender(t *testing.T) {
 	t.Run("file picker preview pane", func(t *testing.T) {
@@ -291,7 +295,7 @@ func TestPickerRender(t *testing.T) {
 			[]command.KeyEvent{char('p')},
 		)
 
-		m = resize(m, 28, 12)
+		m = resize(m, narrowColumnWidth, columnPickerHeight)
 		m = sendKey(m, 'p')
 		narrow := stripANSI(viewContent(m))
 

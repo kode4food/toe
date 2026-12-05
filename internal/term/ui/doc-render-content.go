@@ -24,7 +24,7 @@ type (
 		lineCount     int
 		trailingEmpty bool
 
-		scrollbar *scrollbar
+		scrollbar *renderedScrollbar
 
 		docCache *docRenderCache
 		rawText  string
@@ -72,7 +72,7 @@ func (r *renderPass) renderContent(target *contentRenderTarget) {
 	r.paintContentOverlays(st)
 	renderContentRows(st)
 	if st.scrollbar != nil {
-		r.drawScrollbar(st.scrollbar, st.buf, target.view.ID())
+		st.scrollbar.draw(r.scrollbarPlacement(target.view.ID()), st.buf)
 	}
 	r.editor.cache.viewRowMaps[target.view.ID()] = st.rowMap
 }

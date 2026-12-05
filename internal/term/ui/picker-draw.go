@@ -56,7 +56,13 @@ func (p *pickerRender) drawList(area geom.Area) {
 	if p.component.pane == nil {
 		minRows = 1
 	}
-	ps.list.rows = max(area.Height-pickerPromptRows-headerH, minRows)
+	rows := area.Height - pickerPromptRows - headerH
+	ps.list.rows = max(rows, minRows)
+	showBar := p.context.Editor.Options().Scrollbar && area.Width > 0 &&
+		rows > 0 && len(ps.list.matched) > rows
+	if showBar {
+		area.Width--
+	}
 	p.width = area.Width
 	p.inset = overlayPadX
 	if len(ps.list.sections) > 0 || ps.list.hasBranches {
@@ -77,7 +83,7 @@ func (p *pickerRender) drawList(area geom.Area) {
 		itemY++
 	}
 	ps.clampScroll()
-	if p.component.listBounds.IsEmpty() {
+	if p.component.list.bounds.IsEmpty() {
 		ps.ensureCursorVisible()
 	}
 	for i := range ps.list.rows {
@@ -100,16 +106,34 @@ func (p *pickerRender) drawList(area geom.Area) {
 			Height: ps.list.rows,
 		}, pickerEmptyHint(ps))
 	}
+	c := p.component
+	c.list.bounds = geom.Area{
+		X:      area.X,
+		Y:      itemY,
+		Width:  area.Width,
+		Height: ps.list.rows,
+	}.Translate(c.bounds.Point)
+	c.list.barBounds = geom.Area{}
+	if showBar {
+		bar := geom.Area{
+			X:      area.X + area.Width,
+			Y:      itemY,
+			Width:  1,
+			Height: rows,
+		}
+		c.drawListScrollbar(p, bar.Point)
+		c.list.barBounds = bar.Translate(c.bounds.Point)
+	}
 }
 
 func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Area, bg tui.Color) {
 	ps := p.state
 
-	p.previewBounds = area
+	p.preview.bounds = area
 	item := ps.selection()
 	var hit *previewHitMap
 	if p.pane != nil {
-		hit = &p.previewHit
+		hit = &p.preview.hit
 		hit.item = item
 		hit.rows = hit.rows[:0]
 	}
@@ -130,15 +154,15 @@ func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Ar
 	}
 	innerW := previewInnerWidth(area.Width, cx.Editor.Options().Scrollbar)
 	th := cx.Theme()
-	if p.previewTheme != th || p.previewBackground != bg {
-		p.previewTheme = th
-		p.previewBackground = bg
-		p.previewStyle = previewHighlighter(th)
-		p.styles = buildStylesWithBackground(th, view.ModeNormal, bg)
+	if p.preview.theme != th || p.preview.background != bg {
+		p.preview.theme = th
+		p.preview.background = bg
+		p.preview.highlight = previewHighlighter(th)
+		p.preview.styles = buildStylesWithBackground(th, view.ModeNormal, bg)
 	}
 	ctx := previewCtx{
 		hit:       hit,
-		highlight: p.previewStyle,
+		highlight: p.preview.highlight,
 		picker:    ps,
 		item:      item,
 		editor:    ps.editor,
@@ -150,7 +174,7 @@ func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Ar
 		},
 		wrap:       p.previewWrapWidth(innerW),
 		theme:      th,
-		styles:     p.styles,
+		styles:     p.preview.styles,
 		background: bg,
 		hlFrom:     -1,
 	}

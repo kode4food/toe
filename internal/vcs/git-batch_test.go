@@ -9,6 +9,7 @@ import (
 
 	"github.com/kode4food/toe/internal/testutil"
 	"github.com/kode4food/toe/internal/vcs"
+	"github.com/kode4food/toe/internal/view"
 )
 
 func TestGitBatch(t *testing.T) {
@@ -70,6 +71,25 @@ func TestGitBatch(t *testing.T) {
 		base, err := git.DiffBase(path)
 		assert.NoError(t, err)
 		assert.Equal(t, "one\n", string(base))
+	})
+
+	t.Run("rejects oversized blobs", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		git := new(vcs.Git)
+		t.Cleanup(git.Close)
+
+		big := make([]byte, view.MaxDiffBytes+1)
+		batch := testutil.GitCommitFile(t, repo, "large.bin", big)
+		oneShot := testutil.GitCommitFile(t, repo, "large\nfile.bin", big)
+		small := testutil.GitCommitFile(t, repo, "small.txt", []byte("ok\n"))
+		for _, path := range []string{batch, oneShot} {
+			data, err := git.DiffBase(path)
+			assert.ErrorIs(t, err, view.ErrVCSBlobTooLarge)
+			assert.Empty(t, data)
+		}
+		data, err := git.DiffBase(small)
+		assert.NoError(t, err)
+		assert.Equal(t, "ok\n", string(data))
 	})
 
 	t.Run("reads after close", func(t *testing.T) {

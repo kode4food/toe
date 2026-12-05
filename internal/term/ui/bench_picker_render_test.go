@@ -2,7 +2,6 @@ package ui_test
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,35 +15,21 @@ import (
 	"github.com/kode4food/toe/internal/view"
 )
 
+const (
+	benchPickerBuffers = 500
+	benchPickerWidth   = 120
+	benchPickerHeight  = 40
+)
+
 // BenchmarkBufferPickerRender renders a multi-column picker over many open buffers, the per-frame
 // cost paid on every cursor move
 func BenchmarkBufferPickerRender(b *testing.B) {
-	root := b.TempDir()
-	e := view.NewEditor(root)
-	for i := range 500 {
-		path := filepath.Join(root, fmt.Sprintf("file%d.go", i))
-		src := fmt.Sprintf("package p\n\nfunc fn%d() {}\n", i)
-		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
-			b.Fatal(err)
-		}
-		if _, err := e.OpenFile(path); err != nil {
-			b.Fatal(err)
-		}
-	}
-	km := command.NewKeymaps()
-	m := ui.New(e, km)
-	bindNormalTestAction(
-		km, "buffer_picker", m.PickerAction(bufferPicker), []command.KeyEvent{char('p')},
-	)
-	m = resize(m, 120, 40)
-	m = sendKey(m, 'p')
-	frameSink(m)
+	benchBufferPickerRender(b, false)
+}
 
-	b.ReportAllocs()
-	for b.Loop() {
-		m = sendSpecial(m, tea.KeyDown)
-		frameSink(m)
-	}
+// BenchmarkPinnedPickerRender measures cursor moves in a pinned buffer picker
+func BenchmarkPinnedPickerRender(b *testing.B) {
+	benchBufferPickerRender(b, true)
 }
 
 // BenchmarkDiffPreview redraws long diff lines while scrolling
@@ -55,6 +40,59 @@ func BenchmarkDiffPreview(b *testing.B) {
 // BenchmarkDiffPreviewWrapped redraws the same lines soft-wrapped
 func BenchmarkDiffPreviewWrapped(b *testing.B) {
 	benchDiffPreview(b, true)
+}
+
+// BenchmarkChangedFileRowSwitch moves the changed-file picker onto a row it has not previewed yet
+// and renders the frame
+func BenchmarkChangedFileRowSwitch(b *testing.B) {
+	testutil.RequireGit(b)
+	b.Setenv("XDG_CONFIG_HOME", b.TempDir())
+	b.Run("staged", func(b *testing.B) {
+		benchChangedFileRows(b, true)
+	})
+	b.Run("unstaged", func(b *testing.B) {
+		benchChangedFileRows(b, false)
+	})
+}
+
+func benchBufferPickerRender(b *testing.B, pinned bool) {
+	b.Helper()
+	root := b.TempDir()
+	e := view.NewEditor(root)
+	for i := range benchPickerBuffers {
+		path := filepath.Join(root, fmt.Sprintf("file%d.go", i))
+		src := fmt.Sprintf("package p\n\nfunc fn%d() {}\n", i)
+		testutil.WriteFile(b, path, []byte(src))
+		if _, err := e.OpenFile(path); err != nil {
+			b.Fatal(err)
+		}
+	}
+	km := command.NewKeymaps()
+	m := ui.New(e, km)
+	b.Cleanup(m.Close)
+	bindNormalTestAction(
+		km, "buffer_picker", m.PickerAction(bufferPicker), []command.KeyEvent{char('p')},
+	)
+	m = resize(m, benchPickerWidth, benchPickerHeight)
+	m = sendKey(m, 'p')
+	if pinned {
+		m = sendModified(m, 't', tea.ModCtrl)
+	}
+	frameSink(m)
+
+	keys := [...]rune{tea.KeyDown, tea.KeyUp}
+	direction := 0
+	steps := 0
+	b.ReportAllocs()
+	for b.Loop() {
+		m = sendSpecial(m, keys[direction])
+		frameSink(m)
+		steps++
+		if steps == benchPickerBuffers-1 {
+			direction = 1 - direction
+			steps = 0
+		}
+	}
 }
 
 func benchDiffPreview(b *testing.B, wrap bool) {
@@ -93,19 +131,6 @@ func benchDiffPreview(b *testing.B, wrap bool) {
 		frameSink(m)
 		i++
 	}
-}
-
-// BenchmarkChangedFileRowSwitch moves the changed-file picker onto a row it has not previewed yet
-// and renders the frame
-func BenchmarkChangedFileRowSwitch(b *testing.B) {
-	testutil.RequireGit(b)
-	b.Setenv("XDG_CONFIG_HOME", b.TempDir())
-	b.Run("staged", func(b *testing.B) {
-		benchChangedFileRows(b, true)
-	})
-	b.Run("unstaged", func(b *testing.B) {
-		benchChangedFileRows(b, false)
-	})
 }
 
 // the repository holds a changed file per iteration, so no row is revisited and every switch reads

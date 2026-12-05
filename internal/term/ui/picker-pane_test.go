@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,8 @@ import (
 	"github.com/kode4food/toe/internal/vcs"
 	"github.com/kode4food/toe/internal/view"
 )
+
+const pinnedScrollFiles = 60
 
 func TestPinnedPicker(t *testing.T) {
 	t.Run("renders as an editor pane", func(t *testing.T) {
@@ -433,6 +436,34 @@ func TestPinnedPicker(t *testing.T) {
 		assert.Equal(t, path, e.Tree().Get(first).Path())
 		assert.Equal(t, terminal, e.Tree().Get(id))
 		assert.Equal(t, 4, e.Tree().Count())
+	})
+
+	t.Run("scrolls by its scrollbar", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		for i := range pinnedScrollFiles {
+			name := filepath.Join(e.Cwd(), fmt.Sprintf("f%02d.txt", i))
+			testutil.WriteFile(t, name, []byte("x"))
+		}
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "f00.txt")
+		assert.NotContains(t, out, "f59.txt")
+
+		a := pinned.Area()
+		m = mouse(m, tea.MouseClickMsg{
+			X:      a.Right(),
+			Y:      a.Bottom() - 1,
+			Button: tea.MouseLeft,
+		})
+		m = mouse(m, tea.MouseReleaseMsg{Button: tea.MouseLeft})
+		out = stripANSI(viewContent(m))
+		assert.Contains(t, out, "f59.txt")
+		assert.NotContains(t, out, "f00.txt")
 	})
 }
 

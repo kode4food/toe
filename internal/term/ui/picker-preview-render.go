@@ -129,7 +129,7 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 			}
 		},
 	}
-	var bar *scrollbar
+	var bar *renderedScrollbar
 	if barW > 0 {
 		bar = args.bar
 		bar.reset(
@@ -150,7 +150,7 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 	}
 	bufRow := renderContentRows(st)
 	if bar != nil {
-		args.barPlace.draw(bar, args.barImg, buf)
+		bar.draw(args.barPlace, buf)
 	}
 	applyRulers(applyRulersArgs{
 		buf: buf,

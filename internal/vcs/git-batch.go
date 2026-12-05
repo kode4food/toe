@@ -9,16 +9,19 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/kode4food/toe/internal/view"
 )
 
 type (
 	// blobs are keyed by object id, which addresses content, so cached blobs never go stale
 	gitRepo struct {
-		root  string
-		index string
-		stat  os.FileInfo
-		batch *catFile
-		blobs map[string][]byte
+		root      string
+		index     string
+		stat      os.FileInfo
+		batch     *catFile
+		blobs     map[string][]byte
+		blobBytes int
 	}
 
 	catFile struct {
@@ -42,14 +45,14 @@ const (
 )
 
 // cat-file cannot take a newline in an object name, and a failed process has nothing to serve, so
-// both fall back to a one-shot git show
+// both fall back to one-shot Git commands
 func (g *Git) readBlob(repo *gitRepo, spec string) ([]byte, error) {
 	if strings.ContainsRune(spec, '\n') {
-		return runGit(repo.root, "show", spec)
+		return repo.readBlobOnce(spec)
 	}
 	data, err := g.batchBlob(repo, spec)
-	if err != nil && !errors.Is(err, ErrGitCommand) {
-		return runGit(repo.root, "show", spec)
+	if err != nil && !errors.Is(err, ErrGitCommand) && !errors.Is(err, view.ErrVCSBlobTooLarge) {
+		return repo.readBlobOnce(spec)
 	}
 	return data, err
 }
@@ -58,7 +61,7 @@ func (g *Git) batchBlob(repo *gitRepo, spec string) ([]byte, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	data, err := repo.blob(spec)
-	if err != nil && !errors.Is(err, ErrGitCommand) {
+	if err != nil && !errors.Is(err, ErrGitCommand) && !errors.Is(err, view.ErrVCSBlobTooLarge) {
 		repo.stopBatch()
 	}
 	return data, err
@@ -75,6 +78,9 @@ func (g *gitRepo) blob(spec string) ([]byte, error) {
 	if h.kind != blobKind {
 		return nil, fmt.Errorf("%w: %s", ErrGitCommand, spec)
 	}
+	if h.size > view.MaxDiffBytes {
+		return nil, view.ErrVCSBlobTooLarge
+	}
 	if data, ok := g.blobs[h.oid]; ok {
 		return data, nil
 	}
@@ -86,10 +92,12 @@ func (g *gitRepo) blob(spec string) ([]byte, error) {
 		return nil, err
 	}
 	data = data[:h.size]
-	if len(g.blobs) >= maxCachedBlobs {
+	if len(g.blobs) >= maxCachedBlobs || g.blobBytes+len(data) > view.MaxDiffBytes {
 		clear(g.blobs)
+		g.blobBytes = 0
 	}
 	g.blobs[h.oid] = data
+	g.blobBytes += len(data)
 	return data, nil
 }
 
@@ -127,6 +135,26 @@ func (g *gitRepo) stopBatch() {
 	_ = g.batch.cmd.Process.Kill()
 	_ = g.batch.cmd.Wait()
 	g.batch = nil
+}
+
+func (g *gitRepo) readBlobOnce(spec string) ([]byte, error) {
+	oid, err := runGit(g.root, "rev-parse", "--verify", "--end-of-options", spec)
+	if err != nil {
+		return nil, err
+	}
+	id := strings.TrimSpace(string(oid))
+	size, err := runGit(g.root, "cat-file", "-s", id)
+	if err != nil {
+		return nil, err
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(size)))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %q", ErrGitBadBatch, size)
+	}
+	if n > view.MaxDiffBytes {
+		return nil, view.ErrVCSBlobTooLarge
+	}
+	return runGit(g.root, "cat-file", "blob", id)
 }
 
 func (c *catFile) request(line string) (catFileHeader, error) {

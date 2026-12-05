@@ -4,6 +4,9 @@ import (
 	"maps"
 	"slices"
 
+	odin "tree-sitter-grammars/tree-sitter-odin/bindings/go"
+
+	c3 "github.com/kode4food/tree-sitter-c3/bindings/go"
 	hcl "github.com/tree-sitter-grammars/tree-sitter-hcl/bindings/go"
 	makefile "github.com/tree-sitter-grammars/tree-sitter-make/bindings/go"
 	toml "github.com/tree-sitter-grammars/tree-sitter-toml/bindings/go"
@@ -23,6 +26,7 @@ import (
 var langRegistry = map[string]*sitter.Language{
 	"bash":       sitter.NewLanguage(bash.Language()),
 	"c":          sitter.NewLanguage(c.Language()),
+	"c3":         sitter.NewLanguage(c3.Language()),
 	"css":        sitter.NewLanguage(css.Language()),
 	"diff":       sitter.NewLanguage(diff.Language()),
 	"go":         sitter.NewLanguage(golang.Language()),
@@ -30,6 +34,7 @@ var langRegistry = map[string]*sitter.Language{
 	"html":       sitter.NewLanguage(html.Language()),
 	"javascript": sitter.NewLanguage(javascript.Language()),
 	"makefile":   sitter.NewLanguage(makefile.Language()),
+	"odin":       sitter.NewLanguage(odin.Language()),
 	"toml":       sitter.NewLanguage(toml.Language()),
 	"tsx":        sitter.NewLanguage(typescript.LanguageTSX()),
 	"typescript": sitter.NewLanguage(typescript.LanguageTypescript()),

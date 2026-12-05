@@ -13,6 +13,8 @@ marksman = { command = "marksman", args = ["server"] }
 typescript-language-server = { command = "typescript-language-server", args = ["--stdio"] }
 zls = { command = "zls" }
 clangd = { command = "clangd" }
+c3lsp = { command = "c3lsp" }
+ols = { command = "ols" }
 
 [[language]]
 name = "go"
@@ -191,6 +193,26 @@ comment-token = "//"
 block-comment-tokens = [{ start = "/*", end = "*/" }]
 language-servers = ["clangd"]
 indent = { tab-width = 4, unit = "    " }
+
+[[language]]
+name = "c3"
+injection-regex = "c3"
+file-types = ["c3", "c3i", "c3t"]
+roots = ["project.json", "c3lsp.json"]
+comment-token = "//"
+block-comment-tokens = [{ start = "/*", end = "*/" }]
+language-servers = ["c3lsp"]
+indent = { tab-width = 4, unit = "    " }
+
+[[language]]
+name = "odin"
+injection-regex = "odin"
+file-types = ["odin"]
+roots = ["ols.json"]
+comment-token = "//"
+block-comment-tokens = [{ start = "/*", end = "*/" }]
+language-servers = ["ols"]
+indent = { tab-width = 4, unit = "\t" }
 
 [[language]]
 name = "protobuf"

@@ -13,6 +13,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.9
 	github.com/charmbracelet/x/vt v0.1.0
 	github.com/creack/pty v1.1.24
+	github.com/kode4food/tree-sitter-c3 v0.13.2-0.20261205081748-e68adefe1700
 	github.com/mattn/go-runewidth v0.0.30
 	github.com/pmezard/go-difflib v1.0.0
 	github.com/rivo/uniseg v0.4.7
@@ -36,6 +37,7 @@ require (
 	go.lsp.dev/jsonrpc2 v1.0.1
 	go.lsp.dev/protocol v1.0.1
 	go.lsp.dev/uri v1.0.1
+	tree-sitter-grammars/tree-sitter-odin v1.3.0
 )
 
 require (
@@ -74,3 +76,6 @@ replace github.com/charmbracelet/x/ansi => github.com/kode4food/x/ansi v0.0.0-20
 replace github.com/tree-sitter/tree-sitter-diff => github.com/tree-sitter-grammars/tree-sitter-diff v0.1.0
 
 replace charm.land/bubbletea/v2 => github.com/kode4food/bubbletea/v2 v2.0.0-20261110083750-9be0dabe99d9
+
+// Upstream declares this module path without the GitHub host
+replace tree-sitter-grammars/tree-sitter-odin => github.com/tree-sitter-grammars/tree-sitter-odin v1.3.0

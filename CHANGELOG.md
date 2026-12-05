@@ -2,6 +2,13 @@
 
 Notable changes to toe.
 
+## 0.4.26
+
+### Language tooling
+
+- C3 syntax highlighting, text objects, and `c3lsp` language server support
+- Odin syntax highlighting, text objects, and `ols` language server support
+
 ## 0.4.25
 
 ### Interface

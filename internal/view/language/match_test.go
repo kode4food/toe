@@ -20,6 +20,30 @@ func TestDetectLanguage(t *testing.T) {
 		assert.Equal(t, "go", name)
 	})
 
+	t.Run("detects C3 and its server", func(t *testing.T) {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		r := new(language.Registry)
+		for _, path := range []string{"main.c3", "api.c3i", "main.c3t"} {
+			assert.Equal(t, "c3", r.Detect(language.DetectArgs{Path: path}))
+		}
+
+		langs, ok := language.LoadBundledLanguages()
+		assert.True(t, ok)
+		assert.Equal(t, "c3lsp", langs.LanguageServers["c3lsp"].Command)
+		assert.Equal(t, []string{"c3lsp"}, r.Get("c3").LanguageServers)
+	})
+
+	t.Run("detects Odin and its server", func(t *testing.T) {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		r := new(language.Registry)
+		assert.Equal(t, "odin", r.Detect(language.DetectArgs{Path: "main.odin"}))
+
+		langs, ok := language.LoadBundledLanguages()
+		assert.True(t, ok)
+		assert.Equal(t, "ols", langs.LanguageServers["ols"].Command)
+		assert.Equal(t, []string{"ols"}, r.Get("odin").LanguageServers)
+	})
+
 	t.Run("detects clang dotfiles as yaml", func(t *testing.T) {
 		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 		r := new(language.Registry)
@@ -246,6 +270,13 @@ func TestLoadBundledLanguages(t *testing.T) {
 				},
 				"zig": {
 					"build.zig",
+				},
+				"odin": {
+					"ols.json",
+				},
+				"c3": {
+					"project.json",
+					"c3lsp.json",
 				},
 				"c": {
 					"compile_commands.json",

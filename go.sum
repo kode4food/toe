@@ -41,6 +41,8 @@ github.com/hexops/gotextdiff v1.0.3 h1:gitA9+qJrrTCsiCl7+kh75nPqQt1cx4ZkudSTLoUq
 github.com/hexops/gotextdiff v1.0.3/go.mod h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSow5/V2vxeg=
 github.com/kode4food/bubbletea/v2 v2.0.0-20261110083750-9be0dabe99d9 h1:Drr2oDh+ci7BUEvk5HlMYzpUHb6/nrwMlIanQhm65jI=
 github.com/kode4food/bubbletea/v2 v2.0.0-20261110083750-9be0dabe99d9/go.mod h1:xWHeyxIX9/wiFU2kgPW04ojOZyTzrWf+8lGjUCaftiU=
+github.com/kode4food/tree-sitter-c3 v0.13.2-0.20261205081748-e68adefe1700 h1:M/YQczqVfvdBzrrnTowswFGxOJnp4o9R0Z9HW6y9eig=
+github.com/kode4food/tree-sitter-c3 v0.13.2-0.20261205081748-e68adefe1700/go.mod h1:639woftkpmakassuozswa+sT3/mULlpJ/Z8/9q5nBaY=
 github.com/kode4food/x/ansi v0.0.0-20261109100250-7b9a33f71d29 h1:a5JZppPkakr6xd+OayDFHOKuxHXAHbvbrU9cdrvSEec=
 github.com/kode4food/x/ansi v0.0.0-20261109100250-7b9a33f71d29/go.mod h1:DG/hpOnaI2QJ/KMMqLL2h0KVhluuJLazf8973P+Vy5w=
 github.com/lucasb-eyer/go-colorful v1.4.1 h1:1EO+WB73+EH8EVbzlrG3KLAfEypQWVHIBqlTf+2hNss=
@@ -69,6 +71,8 @@ github.com/tree-sitter-grammars/tree-sitter-hcl v1.2.0 h1:jl3v597Dii91OHcHAUrTQa
 github.com/tree-sitter-grammars/tree-sitter-hcl v1.2.0/go.mod h1:NzEB+a6rpv14H4tCrCfzhTorCyvYYb3T9+o/e4d0pdU=
 github.com/tree-sitter-grammars/tree-sitter-make v1.1.1 h1:JlFg2Gl++ldl0xzrZWMk9jilHKknc7jz2JNPd3uDBKk=
 github.com/tree-sitter-grammars/tree-sitter-make v1.1.1/go.mod h1:oS081OksouSnuE097RcJUtYVPJasQ24VvokDgwyFlfY=
+github.com/tree-sitter-grammars/tree-sitter-odin v1.3.0 h1:yzDFSgchqOp9cHb0jmo5XvAaWCTvvFPR+2XsOcV2qWE=
+github.com/tree-sitter-grammars/tree-sitter-odin v1.3.0/go.mod h1:2j7c5K2luIYkeVcRDf5idXrd0Bx1ayYCnYVPlvQQeYI=
 github.com/tree-sitter-grammars/tree-sitter-toml v0.7.0 h1:VQOyz+wSHzNZJ7gUMHAWVEP4Xt/YBZkeL7iurBv/9xc=
 github.com/tree-sitter-grammars/tree-sitter-toml v0.7.0/go.mod h1:hagl3VSOuQdsaDpGY13oGMz2cLK2tUDAf4mNNW2pDBQ=
 github.com/tree-sitter-grammars/tree-sitter-yaml v0.7.2 h1:Mmr9LYGTdr+8iD3ZEK1+j2FKZtY1Jt3y5Wq9dedgwfs=

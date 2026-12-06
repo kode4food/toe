@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	gitignore "github.com/sabhiram/go-gitignore"
+	ignore "github.com/sabhiram/go-gitignore"
 
 	"github.com/kode4food/toe/internal/loader"
 )
@@ -18,7 +18,7 @@ type (
 	PickerIgnore struct {
 		base    string
 		dir     string
-		matcher *gitignore.GitIgnore
+		matcher *ignore.GitIgnore
 	}
 
 	// PickerIgnoreOptions is which classes of path a picker walk includes
@@ -192,8 +192,8 @@ func ignoreDirs(target IgnoreTarget, parents bool) []string {
 	return dirs
 }
 
-func compileIgnore(path string) *gitignore.GitIgnore {
-	ig, err := gitignore.CompileIgnoreFile(path)
+func compileIgnore(path string) *ignore.GitIgnore {
+	ig, err := ignore.CompileIgnoreFile(path)
 	if err != nil {
 		return nil
 	}

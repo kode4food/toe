@@ -37,16 +37,10 @@ toe is opinionated because it is built for one tight workflow: systems programmi
 
 ## Install
 
-Install the latest stable release with Homebrew (recommended):
+Install the latest release with Homebrew (recommended):
 
 ```sh
 brew install kode4food/tap/toe
-```
-
-Odd minor versions (e.g. 0.3.x) are unstable previews, available separately:
-
-```sh
-brew install kode4food/tap/toe@next
 ```
 
 To build the current source:

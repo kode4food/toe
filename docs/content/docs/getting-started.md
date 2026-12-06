@@ -17,7 +17,7 @@ toe is a modal terminal editor built for systems programming.
 
 ## Installing
 
-Install the latest stable release with Homebrew (recommended):
+Install the latest release with Homebrew (recommended):
 
 ```sh
 brew install kode4food/tap/toe

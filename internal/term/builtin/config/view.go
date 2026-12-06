@@ -89,7 +89,8 @@ var viewFS embed.FS
 // ViewModule returns the split, scroll, and view-option commands
 func ViewModule(model ui.Model) command.Module {
 	cfg := new(viewSection)
-	z := kit.Prefixed(kit.Char('z'))
+	viewMenu := kit.LeaderPrefix(kit.Char('z'))
+	z := kit.Prefixed(kit.Or(kit.Char('z'), viewMenu))
 
 	return command.Module{
 		Translations: i18n.LoadTranslations(viewFS),
@@ -781,8 +782,28 @@ func ViewModule(model ui.Model) command.Module {
 			},
 		},
 		Labels: []command.PrefixLabel{
-			kit.Label("View", kit.Char('z'), command.DocNormalModes),
-			kit.Label("Window", kit.Ctrl('w'), command.PaneModes),
+			{
+				Label: "View",
+				Modes: command.DocNormalModes,
+				Seq:   kit.Char('z'),
+			},
+			{
+				Label: "Window",
+				Modes: command.PaneModes,
+				Seq:   kit.Ctrl('w'),
+			},
+			{
+				Label:    "View",
+				Modes:    command.DocNormalModes,
+				Seq:      viewMenu,
+				MenuOnly: true,
+			},
+			{
+				Label:    "Window",
+				Modes:    command.PaneModes,
+				Seq:      kit.LeaderPrefix(kit.Char('w')),
+				MenuOnly: true,
+			},
 		},
 	}
 }

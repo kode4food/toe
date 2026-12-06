@@ -6,9 +6,15 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/assert"
 
+	"github.com/kode4food/toe/internal/term/builtin"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/view"
+)
+
+const (
+	paletteTestWidth  = 120
+	paletteTestHeight = 30
 )
 
 func TestCommandPalettePicker(t *testing.T) {
@@ -25,6 +31,35 @@ func TestCommandPalettePicker(t *testing.T) {
 		assert.Contains(t, out, "description")
 		assert.Contains(t, out, "gp")
 		assert.Contains(t, out, "A command palette row")
+	})
+
+	t.Run("hides leader submenu bindings", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			shortcut string
+			menu     string
+		}{
+			{name: "vsplit", shortcut: "<C-w>v", menu: "w"},
+			{name: "align-view-top", shortcut: "zt", menu: "z"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				e := view.NewEditor(t.TempDir())
+				km := command.NewKeymaps()
+				m := ui.New(e, km)
+				_, err := builtin.Register(m, km)
+				assert.NoError(t, err)
+				m = m.WithInitialPicker(m.CommandPalettePicker)
+				m = resize(m, paletteTestWidth, paletteTestHeight)
+				for _, ch := range tc.name {
+					m = sendKey(m, ch)
+				}
+				out := stripANSI(viewContent(m))
+				assert.Contains(t, out, tc.name)
+				assert.Contains(t, out, tc.shortcut)
+				assert.NotContains(t, out, "<space>"+tc.menu)
+				assert.NotContains(t, out, "<C-\\>"+tc.menu)
+			})
+		}
 	})
 
 	t.Run("runs an argument-free command", func(t *testing.T) {

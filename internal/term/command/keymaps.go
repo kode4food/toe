@@ -31,6 +31,7 @@ type (
 		label    string
 		counted  bool
 		hints    HintProvider
+		menuOnly bool
 	}
 )
 
@@ -122,13 +123,12 @@ func (k *Keymaps) CommandsIn(mode view.Mode) []*Command {
 
 // Bindings returns key sequences bound to a command in a mode
 func (k *Keymaps) Bindings(mode view.Mode, name string) KeyBinding {
-	root, ok := k.modes[mode]
-	if !ok {
-		return nil
-	}
-	var bindings KeyBinding
-	root.collectBindings(name, nil, &bindings)
-	return bindings
+	return k.bindings(mode, name, false)
+}
+
+// ShortcutBindings returns key sequences intended for shortcut listings
+func (k *Keymaps) ShortcutBindings(mode view.Mode, name string) KeyBinding {
+	return k.bindings(mode, name, true)
 }
 
 // Lookup traverses the key trie. The bool reports a complete match
@@ -150,6 +150,16 @@ func (k *Keymaps) Lookup(mode view.Mode, seq []KeyEvent) (KeyMatch, bool) {
 func (k *Keymaps) AcceptsCount(mode view.Mode, seq []KeyEvent) bool {
 	node := k.lookup(mode, seq)
 	return node != nil && node.countable()
+}
+
+func (k *Keymaps) bindings(mode view.Mode, name string, shortcutsOnly bool) KeyBinding {
+	root, ok := k.modes[mode]
+	if !ok {
+		return nil
+	}
+	var bindings KeyBinding
+	root.collectBindings(name, nil, &bindings, shortcutsOnly)
+	return bindings
 }
 
 func (k *Keymaps) declare(mode view.Mode, seq []KeyEvent) *keyTrieNode {
@@ -232,12 +242,17 @@ func (k *keyTrieNode) countable() bool {
 	return false
 }
 
-func (k *keyTrieNode) collectBindings(name string, seq []KeyEvent, bindings *KeyBinding) {
+func (k *keyTrieNode) collectBindings(
+	name string, seq []KeyEvent, bindings *KeyBinding, shortcutsOnly bool,
+) {
+	if shortcutsOnly && k.menuOnly {
+		return
+	}
 	if k.action != nil && k.name == name {
 		*bindings = append(*bindings, slices.Clone(seq))
 	}
 	for _, ev := range k.order {
 		child := k.children[ev]
-		child.collectBindings(name, append(seq, ev), bindings)
+		child.collectBindings(name, append(seq, ev), bindings, shortcutsOnly)
 	}
 }

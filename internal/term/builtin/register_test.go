@@ -227,7 +227,7 @@ func TestDefaults(t *testing.T) {
 		}
 
 		assert.Equal(t, []string{
-			"Y", "h", "a", "k", "r", "s", "S",
+			"w", "z", "Y", "h", "a", "k", "r", "s", "S",
 			"f", "F", "e", ".", "b", "j",
 			"d", "D", "/", "?", "'",
 			"A-c", "C", "g",
@@ -248,6 +248,33 @@ func TestDefaults(t *testing.T) {
 
 			assert.Equal(t, spaceTitle, aliasTitle)
 			assert.Equal(t, spaceHints, aliasHints)
+		}
+	})
+
+	t.Run("leader submenus mirror direct keys", func(t *testing.T) {
+		km := defaultKeymaps(t)
+		for _, tc := range []struct {
+			prefix command.KeyEvent
+			menu   rune
+			key    rune
+		}{
+			{prefix: ctrl('w'), menu: 'w', key: 'v'},
+			{prefix: test.Char('z'), menu: 'z', key: 't'},
+		} {
+			base := []command.KeyEvent{tc.prefix}
+			title, hints := km.PendingHints(nil, view.ModeNormal, base, false)
+			direct, ok := km.Lookup(view.ModeNormal, append(base, test.Char(tc.key)))
+			assert.True(t, ok)
+			assert.NotEmpty(t, hints)
+			for _, leader := range []command.KeyEvent{test.Char(' '), ctrl('\\')} {
+				seq := []command.KeyEvent{leader, test.Char(tc.menu)}
+				gotTitle, gotHints := km.PendingHints(nil, view.ModeNormal, seq, false)
+				assert.Equal(t, title, gotTitle)
+				assert.Equal(t, hints, gotHints)
+				got, ok := km.Lookup(view.ModeNormal, append(seq, test.Char(tc.key)))
+				assert.True(t, ok)
+				assert.Equal(t, direct.Name, got.Name)
+			}
 		}
 	})
 
@@ -284,7 +311,8 @@ func TestDefaults(t *testing.T) {
 		}
 
 		assert.Equal(t, "Leader", title)
-		assert.NotContains(t, labels, "w")
+		assert.Equal(t, "Window", labels["w"])
+		assert.NotContains(t, labels, "z")
 		assert.Equal(t, "Open file picker", labels["f"])
 		assert.Equal(t, "Paste clipboard into terminal", labels["p"])
 		assert.NotContains(t, labels, "y")
@@ -417,7 +445,7 @@ func TestDefaults(t *testing.T) {
 			Key:   "?",
 			Label: "Open command palette",
 		})
-		assert.NotContains(t, hints, command.KeyHint{
+		assert.Contains(t, hints, command.KeyHint{
 			Key:    "w",
 			Label:  "Window",
 			Prefix: true,

@@ -351,6 +351,8 @@ Press `Ctrl+\` to open the leader menu from any pane. In Normal and Select modes
 | Key | Action |
 |-----|--------|
 | `Ctrl+\`, then `:` | Open the command prompt in terminals, pinned pickers, and Insert mode |
+| `Space+w` | Open the [Window menu](#windows-and-splits) |
+| `Space+z` | Open the [View menu](#view-and-scroll-z) in Normal and Select modes |
 | `Space+Y` | Yank main selection to clipboard |
 | `Space+h` | Select symbol references |
 | `Space+a` | Perform code action |

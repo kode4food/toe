@@ -137,16 +137,16 @@ func Leader(ch rune) map[view.Mode]command.KeyBinding {
 	}
 }
 
-// Window binds each sub under the Ctrl-w window chord
+// Window binds each sub under Ctrl-w and the leader Window submenu
 func Window(subs ...command.KeyBinding) map[view.Mode]command.KeyBinding {
 	return map[view.Mode]command.KeyBinding{
 		view.ModeAny: WindowSeq(subs...),
 	}
 }
 
-// WindowSeq joins each sub under the Ctrl-w window chord
+// WindowSeq joins each sub under both Window prefixes
 func WindowSeq(subs ...command.KeyBinding) command.KeyBinding {
-	return Prefixed(Ctrl('w'))(subs...)
+	return Prefixed(Or(Ctrl('w'), LeaderPrefix(Char('w'))))(subs...)
 }
 
 // Label names a prefix key sequence for the pending-key hint popup

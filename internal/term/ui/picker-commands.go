@@ -41,9 +41,10 @@ func (c *commandPaletteSource) Load() PickerLoad {
 			continue
 		}
 		name := cmd.Aliases[0]
+		keys := commandModeKeyString(c.keymaps.ShortcutBindings(mode, cmd.Name))
 		items = append(items, slab.Add(PickerItem{
 			Display: name,
-			Columns: []string{name, commandKeyString(c.keymaps, mode, cmd.Name), cmd.DocString},
+			Columns: []string{name, keys, cmd.DocString},
 			Content: name,
 			Payload: cmd,
 		}))
@@ -85,10 +86,6 @@ func (c *commandPaletteSource) SkipPreview() {}
 
 func commandTakesArgs(sig command.Signature) bool {
 	return sig.Positionals.Max != 0 || sig.RawAfter > 0 || len(sig.Flags) > 0
-}
-
-func commandKeyString(km *command.Keymaps, mode view.Mode, name string) string {
-	return commandModeKeyString(km.Bindings(mode, name))
 }
 
 func commandModeKeyString(bindings command.KeyBinding) string {

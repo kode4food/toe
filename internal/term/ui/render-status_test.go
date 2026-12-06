@@ -941,7 +941,7 @@ func TestPendingKeyPopup(t *testing.T) {
 		top := lineIndexWith(lines, "\u256d")
 		assert.GreaterOrEqual(t, top, 0)
 		assert.Contains(t, lines[top+2], "\u251c")
-		assert.Contains(t, lines[top+3], "Yank main selection")
+		assert.Contains(t, lines[top+3], "Window")
 	})
 
 	t.Run("a hintless node is breadcrumb only", func(t *testing.T) {

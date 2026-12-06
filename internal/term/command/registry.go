@@ -54,7 +54,7 @@ func (r *Registry) RegisterModule(m Module) error {
 	}
 	for _, lbl := range m.Labels {
 		for _, mode := range lbl.Modes.Split() {
-			r.keymaps.LabelNode(mode, lbl.Seq, lbl.Label)
+			r.keymaps.labelPrefix(mode, lbl)
 		}
 	}
 	for i, o := range m.Options {

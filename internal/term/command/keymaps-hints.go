@@ -5,9 +5,10 @@ import "github.com/kode4food/toe/internal/view"
 // LabelNode names the node reached by each alternative in prefix, so a shared menu (e.g. the Space
 // and Ctrl-\ leaders) is labeled everywhere it is reached
 func (k *Keymaps) LabelNode(mode view.Mode, prefix KeyBinding, name string) {
-	for _, seq := range prefix {
-		k.declare(mode, seq).label = name
-	}
+	k.labelPrefix(mode, PrefixLabel{
+		Seq:   prefix,
+		Label: name,
+	})
 }
 
 // PendingHints returns the title and (key, label) pairs offered after seq in mode, from the node's
@@ -52,4 +53,12 @@ func (k *Keymaps) PendingHints(
 		}
 	}
 	return node.label, hints
+}
+
+func (k *Keymaps) labelPrefix(mode view.Mode, prefix PrefixLabel) {
+	for _, seq := range prefix.Seq {
+		node := k.declare(mode, seq)
+		node.label = prefix.Label
+		node.menuOnly = node.menuOnly || prefix.MenuOnly
+	}
 }

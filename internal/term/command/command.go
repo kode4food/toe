@@ -20,11 +20,12 @@ type (
 	}
 
 	// PrefixLabel names an intermediate key-sequence node for the pending-key hint popup, letting a
-	// module label the prefixes it owns
+	// module label the prefixes it owns and omit menu-only chords from shortcut listings
 	PrefixLabel struct {
-		Modes view.Mode
-		Seq   KeyBinding
-		Label string
+		Modes    view.Mode
+		Seq      KeyBinding
+		Label    string
+		MenuOnly bool
 	}
 
 	// Option describes a runtime editor option owned by a module. Toggle is nil when it is not

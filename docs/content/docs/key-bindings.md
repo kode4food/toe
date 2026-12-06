@@ -412,14 +412,17 @@ Image panes support the command prompt, window menu, and leader.
 
 Files that are neither text nor a supported image open as a read-only hexadecimal dump. Binary panes support the command prompt, window menu, and leader.
 
+The highlighted row follows the same file byte when the pane resizes. Scrolling with the mouse wheel or scrollbar keeps the same byte selected. The scrollbar mark shows where it is in the file, even when the row is out of view.
+
 | Key | Action |
 |-----|--------|
 | `:` | Enter command mode |
-| `j` / `k` / arrows | Scroll one row |
-| `PgDn` / `PgUp` | Scroll one page |
+| `j` / `↓` and `k` / `↑` | Move to the next or previous row |
+| `PgDn` / `PgUp` | Move one page |
 | `Home` | Jump to start |
 | `G` / `End` | Jump to end |
 | `g a` / `g m` | Goto last accessed / modified file |
+| Mouse click | Set the current row |
 | Mouse wheel | Scroll |
 | `Ctrl+w` | Window menu |
 
@@ -458,6 +461,7 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 | `BkSp` / `Ctrl+h` | Delete the last filter character |
 | `Ctrl+BkSp` / `Alt+BkSp` | Delete the last filter word |
 | `Ctrl+u` | Clear the filter |
+| Terminal paste | Append text to the filter |
 | `Ctrl+\` | Open the leader menu when pinned. Press `:` next to open the command prompt |
 | `Return` | Open selected item |
 | `Ctrl+s` | Open in horizontal split |
@@ -467,7 +471,7 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 
 Click the pin above the list to pin the picker, or click the unpin icon at the right end of its status bar to return it to a popup. With Nerd Fonts disabled, the controls are `[+]` and `[-]`. The pinned picker shows `PCK` in its status bar and stays visible as you edit. Opening another picker replaces it in the left pane. Use the window keys or click to focus it. The command prompt returns focus to the last active pane. To close the pinned picker, focus it and press `Ctrl+w q`. Saving and restoring a session brings back the pinned picker and its filter.
 
-While the pinned picker has focus, the Preview popup appears over the panes on the right. Drag its border to resize it. Its width and height settings are shared with the floating picker. The pinned File Explorer previews files. Scroll over a preview to read it, or click it to activate the selected row. Clicking text places the cursor where you clicked in the opened file. Move focus away from the picker to close the preview, or press `Escape` to return to the last active pane.
+While the pinned picker has focus, the Preview popup appears over the panes on the right. Drag its border to resize it. Its width and height settings are shared with the floating picker. The pinned File Explorer previews files. Scroll over a preview to read it, or click it to activate the selected row. Clicking text places the cursor where you clicked in the opened file. Clicking a row in a hex preview makes the corresponding byte current in the opened file. The preview closes when focus leaves the picker.
 
 Pickers that group their rows, such as the changed-file and diagnostics pickers, can collapse a group to its heading. A collapsed heading shows how many rows it holds, and the picker remembers which groups are collapsed until the session ends. Typing a filter shows every match, collapsed or not.
 

@@ -116,6 +116,9 @@ func buildStylesWithBackground(th *theme.Theme, mode view.Mode, bg tui.Color) *s
 		}
 		st.scrollThumb[kind] = tui.Style{}.Fg(thumbFg).Bg(thumbBg)
 	}
+	cursor := st.scrollTrack[scrollMarkCursor].FgColor()
+	st.scrollTrack[scrollMarkOutsideCursor] = st.scrollTrack[scrollMarkCursor]
+	st.scrollThumb[scrollMarkOutsideCursor] = tui.Style{}.Fg(cursor).Bg(thumbBg)
 	return st
 }
 

@@ -23,6 +23,7 @@ type (
 		path   string
 		size   int64
 		offset int64
+		cursor int64
 		bar    binaryScrollbar
 	}
 
@@ -34,7 +35,10 @@ type (
 	}
 )
 
-const binarySessionOffsetKey = "offset"
+const (
+	binarySessionOffsetKey    = "offset"
+	binarySessionSelectionKey = "selected_offset"
+)
 
 var (
 	_ view.Pane          = (*BinaryPane)(nil)
@@ -65,24 +69,28 @@ func NewBinaryPane(e *view.Editor, path string) (*BinaryPane, error) {
 	}, nil
 }
 
-// HandleEvent scrolls the binary dump
+// HandleEvent moves the current row or scrolls the binary dump
 func (p *BinaryPane) HandleEvent(cx *Context, msg tea.Msg) (EventResult, bool) {
 	switch m := msg.(type) {
 	case tea.KeyPressMsg:
 		switch {
 		case m.Code == tea.KeyDown || m.Text == "j":
-			p.scrollRows(1)
+			p.moveSelection(1)
 		case m.Code == tea.KeyUp || m.Text == "k":
-			p.scrollRows(-1)
+			p.moveSelection(-1)
 		case m.Code == tea.KeyPgDown || m.Code == tea.KeyKpPgDown:
-			p.scrollRows(p.contentRows())
+			p.moveSelectionPage(1)
 		case m.Code == tea.KeyPgUp || m.Code == tea.KeyKpPgUp:
-			p.scrollRows(-p.contentRows())
+			p.moveSelectionPage(-1)
 		case m.Code == tea.KeyHome:
-			p.setOffset(0)
+			p.showOffsetAt(0, 0)
 		case m.Code == tea.KeyEnd || m.Text == "G":
-			p.setOffset(p.maxOffset())
+			p.showOffsetAt(p.size-1, p.contentRows()-1)
 		default:
+			return ignored(), false
+		}
+	case tea.MouseClickMsg:
+		if m.Button != tea.MouseLeft || !p.selectRowAt(cx, m.Mouse()) {
 			return ignored(), false
 		}
 	case tea.MouseWheelMsg:
@@ -155,8 +163,13 @@ func (p *BinaryPane) SetArea(a geom.Area) {
 	if a == p.area {
 		return
 	}
+	previousRow := p.selectedRow(p.visibleOffset(), p.bytesPerRow())
+	selectionVisible := p.area.Height > 1 && previousRow >= 0 && previousRow < p.contentRows()
 	p.area = a
 	p.dirty = true
+	if selectionVisible {
+		p.revealSelection()
+	}
 }
 
 // MarkDirty flags the pane as needing a repaint
@@ -181,10 +194,11 @@ func (p *BinaryPane) Path() string {
 	return p.path
 }
 
-// SaveSession stores the binary path and viewport offset
+// SaveSession stores the binary path, viewport offset, and current byte
 func (p *BinaryPane) SaveSession(w *view.SessionWriter) {
 	w.SaveSlot(view.SessionKindBinary, p.path)
 	w.SaveValue(binarySessionOffsetKey, p.offset)
+	w.SaveValue(binarySessionSelectionKey, p.cursor)
 }
 
 // Split returns another pane displaying the same binary dump
@@ -194,6 +208,7 @@ func (p *BinaryPane) Split() (view.Pane, error) {
 		path:   p.path,
 		size:   p.size,
 		offset: p.offset,
+		cursor: p.cursor,
 		dirty:  true,
 	}, nil
 }
@@ -242,21 +257,26 @@ func (p *BinaryPane) setOffset(offset int64) {
 }
 
 func (p *BinaryPane) scrollToBarRow(y int) {
-	g := p.barGeom()
+	rows := p.bar.bounds.Height
 	row := y - p.bar.bounds.Y
-	top := g.topLineAt(row)
-	// the bar's last row means the end, which its rounding stops short of
-	if row >= g.rows-1 {
-		top = g.maxTop
+	switch {
+	case row >= rows-1:
+		p.setOffset(p.maxOffset())
+	case row <= 0:
+		p.setOffset(0)
+	default:
+		fraction := (float64(row) + 0.5) / float64(rows)
+		center := int64(float64(p.size) * fraction)
+		p.setOffset(center - p.pageBytes()/2)
 	}
-	p.setOffset(int64(top) * int64(p.bytesPerRow()))
 }
 
-func (p *BinaryPane) barGeom() scrollbarGeom {
-	return scrollbarGeom{
-		rows:   p.contentRows(),
-		maxTop: int(p.maxOffset() / int64(p.bytesPerRow())),
-	}
+func (p *BinaryPane) pageBytes() int64 {
+	return int64(p.contentRows()) * int64(p.bytesPerRow())
+}
+
+func (p *BinaryPane) scrollbarSlot(offset int64, slots int) int {
+	return int(float64(min(offset, p.size)) / float64(p.size) * float64(slots))
 }
 
 func (p *BinaryPane) scrollbarImageCmd(cx *Context) tea.Cmd {
@@ -267,8 +287,78 @@ func (p *BinaryPane) scrollbarImageCmd(cx *Context) tea.Cmd {
 }
 
 func (p *BinaryPane) showOffsetAt(offset int64, row int) {
+	p.selectOffset(offset)
 	row = min(max(row, 0), p.contentRows()-1)
-	p.setOffset(offset - int64(row)*int64(p.bytesPerRow()))
+	p.setOffset(p.cursor - int64(row)*int64(p.bytesPerRow()))
+}
+
+func (p *BinaryPane) selectOffset(offset int64) {
+	offset = min(max(offset, 0), max(p.size-1, 0))
+	if offset != p.cursor {
+		p.cursor = offset
+		p.dirty = true
+	}
+}
+
+func (p *BinaryPane) moveSelection(rows int) {
+	p.selectOffset(p.cursor + int64(rows)*int64(p.bytesPerRow()))
+	p.revealSelection()
+}
+
+func (p *BinaryPane) moveSelectionPage(direction int) {
+	width := p.bytesPerRow()
+	row := p.selectedRow(p.visibleOffset(), width)
+	step := int64(direction) * int64(p.contentRows()) * int64(width)
+	p.showOffsetAt(p.cursor+step, row)
+}
+
+func (p *BinaryPane) revealSelection() {
+	start := p.visibleOffset()
+	width := p.bytesPerRow()
+	row := p.selectedRow(start, width)
+	switch {
+	case row < 0:
+		p.setOffset(p.cursor)
+	case row >= p.contentRows():
+		p.setOffset(start + int64(row-p.contentRows()+1)*int64(width))
+	}
+}
+
+func (p *BinaryPane) selectedRow(start int64, width int) int {
+	if p.cursor < start || p.cursor >= p.size {
+		return -1
+	}
+	return int((p.cursor - start) / int64(width))
+}
+
+func (p *BinaryPane) selectRowAt(cx *Context, m tea.Mouse) bool {
+	yOffset := 0
+	if bufferlineVisible(cx) {
+		yOffset = 1
+	}
+	content := p.contentArea(yOffset)
+	at := geom.Point{
+		X: m.X,
+		Y: m.Y,
+	}
+	if !content.Contains(at) {
+		return false
+	}
+	offset := p.visibleOffset() + int64(at.Y-content.Y)*int64(p.bytesPerRow())
+	if offset >= p.size {
+		return false
+	}
+	p.selectOffset(offset)
+	return true
+}
+
+func (p *BinaryPane) contentArea(yOffset int) geom.Area {
+	return geom.Area{
+		X:      p.area.X,
+		Y:      p.area.Y + yOffset,
+		Width:  p.contentWidth(),
+		Height: max(p.area.Height-1, 0),
+	}
 }
 
 func (p *BinaryPane) maxOffset() int64 {
@@ -310,16 +400,24 @@ func registerBinaryPane(e *view.Editor) {
 			if err != nil {
 				return nil, err
 			}
-			raw, ok := session.Value(binarySessionOffsetKey)
-			if !ok {
-				return pane, nil
-			}
-			var offset int64
-			if err := json.Unmarshal(raw, &offset); err == nil {
-				pane.offset = min(max(offset, 0), pane.size)
-			}
+			offset := binarySessionPosition(session, binarySessionOffsetKey, 0)
+			pane.offset = min(max(offset, 0), pane.size)
+			cursor := binarySessionPosition(session, binarySessionSelectionKey, pane.offset)
+			pane.selectOffset(cursor)
 			return pane, nil
 		})
+}
+
+func binarySessionPosition(session *view.PaneSession, key string, fallback int64) int64 {
+	raw, ok := session.Value(key)
+	if !ok {
+		return fallback
+	}
+	var offset int64
+	if err := json.Unmarshal(raw, &offset); err == nil {
+		return offset
+	}
+	return fallback
 }
 
 func readBinaryRange(path string, offset int64, count int) ([]byte, error) {

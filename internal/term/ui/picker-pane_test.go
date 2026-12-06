@@ -28,6 +28,46 @@ const (
 	pinnedDumpScrollSteps = 10
 )
 
+func TestPickerFilter(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		pinned bool
+	}{
+		{name: "popup"},
+		{name: "pinned", pinned: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, e := pickerPaneModel(t, t.TempDir())
+			testutil.WriteFile(t, filepath.Join(e.Cwd(), "alpha.txt"), []byte("first"))
+			testutil.WriteFile(t, filepath.Join(e.Cwd(), "beta.txt"), []byte("second"))
+			m = sendKeyAndFeed(sendKey(m, ' '), 'e')
+			if tc.pinned {
+				m = sendModified(m, 't', tea.ModCtrl)
+			}
+			m = sendKeyAndFeed(m, 'a')
+			m = updateAndFeed(m, tea.PasteMsg{Content: "lpha\r\n"})
+			frame := stripANSI(viewContent(m))
+			assert.Contains(t, frame, "alpha.txt")
+			assert.NotContains(t, frame, "beta.txt")
+
+			m = sendSpecialAndFeed(m, tea.KeyEscape)
+			if tc.pinned {
+				assert.NotEqual(t, e.Tree().PinnedPane(), e.FocusedPane())
+				m = sendWindowKey(m, 'h')
+			} else {
+				assert.NotContains(t, stripANSI(viewContent(m)), "File Explorer")
+				m = sendKeyAndFeed(sendKey(m, ' '), 'e')
+			}
+			frame = stripANSI(viewContent(m))
+			assert.Contains(t, frame, "alpha.txt")
+			assert.NotContains(t, frame, "beta.txt")
+
+			m = sendModified(m, 'u', tea.ModCtrl)
+			assert.Contains(t, stripANSI(viewContent(m)), "beta.txt")
+		})
+	}
+}
+
 func TestPinnedPicker(t *testing.T) {
 	t.Run("renders as an editor pane", func(t *testing.T) {
 		m, e := pickerPaneModel(t, t.TempDir())
@@ -257,6 +297,12 @@ func TestPinnedPicker(t *testing.T) {
 			assert.Greater(t, first, int64(0))
 			assert.GreaterOrEqual(t, clicked, first)
 			assert.Less(t, clicked, last+second-first)
+			width := second - first
+			if !assert.Positive(t, width) {
+				return
+			}
+			selected := first + (clicked-first)/width*width
+			assertBinaryCurrentRow(t, m, fmt.Sprintf("%08x", selected))
 		})
 	}
 

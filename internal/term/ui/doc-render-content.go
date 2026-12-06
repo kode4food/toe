@@ -13,16 +13,13 @@ type (
 		buf  *tui.Buffer
 		area geom.Area
 
-		stopAtEnd bool
-		trackRows bool
-		afterRow  func(geom.Point, viewRowEntry, bool)
+		afterRow func(geom.Point, viewRowEntry, bool)
 
 		cursorLines map[int]struct{}
 		anchorLine  int
 		vOff        int
 
-		lineCount     int
-		trailingEmpty bool
+		lineCount int
 
 		scrollbar *renderedScrollbar
 
@@ -34,6 +31,10 @@ type (
 		diagnostics []diagnosticSpan
 		annotations []inlineAnnotation
 
+		stopAtEnd           bool
+		trackRows           bool
+		trailingEmpty       bool
+		cursorColumnEnabled bool
 		cursorLineEnabled   bool
 		relativeLineNumbers bool
 		insertMode          bool
@@ -43,10 +44,9 @@ type (
 		cursorLineSecBg tui.Color
 		contentX        int
 
-		cursorColumnEnabled bool
-		cursorColumnBg      tui.Color
-		rulers              []int
-		rulerBg             tui.Color
+		cursorColumnBg tui.Color
+		rulers         []int
+		rulerBg        tui.Color
 
 		gutter gutterSpec
 		row    rowRender
@@ -72,9 +72,79 @@ func (r *renderPass) renderContent(target *contentRenderTarget) {
 	r.paintContentOverlays(st)
 	renderContentRows(st)
 	if st.scrollbar != nil {
+		st.updateScrollbar()
 		st.scrollbar.draw(r.scrollbarPlacement(target.view.ID()), st.buf)
 	}
 	r.editor.cache.viewRowMaps[target.view.ID()] = st.rowMap
+}
+
+func (c *contentRenderState) updateScrollbar() {
+	if len(c.rowMap) == 0 {
+		return
+	}
+	g := c.scrollbar.geom
+	first := c.rowMap[0]
+	start := c.lineIdx[first.logLine].charStart + first.offset
+	from := c.scrollbarSlot(scrollbarSlotArgs{
+		line:      first.logLine,
+		charIndex: start,
+	})
+	lastRow := len(c.rowMap) - 1
+	for lastRow >= 0 && c.rowMap[lastRow].filler {
+		lastRow--
+	}
+	if lastRow < 0 {
+		return
+	}
+	last := c.rowMap[lastRow]
+	padding := len(c.rowMap) - 1 - lastRow
+	to := g.slotEnd(last.logLine + padding)
+	partial := padding == 0 && c.row.softWrap && c.row.lineNum == last.logLine &&
+		c.row.drawnEnd < c.row.lineEnd
+	if partial {
+		to = c.scrollbarSlot(scrollbarSlotArgs{
+			line:      last.logLine,
+			charIndex: c.row.drawnEnd,
+		})
+	}
+	c.scrollbar.thumbSlots = core.Span{
+		From: from,
+		To:   max(to, from+1),
+	}
+	for _, sp := range c.row.selSpans {
+		line := sp.line
+		if line < 0 {
+			continue
+		}
+		slot := c.scrollbarSlot(scrollbarSlotArgs{
+			line:      line,
+			charIndex: sp.cursor,
+		})
+		kind := scrollMarkCursor
+		if sp.cursor < start || partial && sp.cursor >= c.row.drawnEnd ||
+			line > last.logLine {
+			kind = scrollMarkOutsideCursor
+		}
+		c.scrollbar.marks[slot] = max(c.scrollbar.marks[slot], kind)
+	}
+}
+
+type scrollbarSlotArgs struct {
+	line      int
+	charIndex int
+}
+
+func (c *contentRenderState) scrollbarSlot(args scrollbarSlotArgs) int {
+	g := c.scrollbar.geom
+	start := g.slotAt(args.line)
+	if !c.row.softWrap {
+		return start
+	}
+	line := c.lineIdx[args.line]
+	offset := args.charIndex - line.charStart
+	length := c.lineIdx[args.line+1].charStart - line.charStart - line.endingWidth
+	end := g.slotEnd(args.line)
+	return min(start+offset*(end-start)/max(length, 1), max(start, end-1))
 }
 
 func (r *renderPass) paintContentOverlays(st *contentRenderState) {

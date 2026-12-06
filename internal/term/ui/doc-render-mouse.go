@@ -283,7 +283,11 @@ func (r *renderPass) scrollbarJumpTo(v *view.View, row int) {
 		rows:   max(v.ContentHeight(), 1),
 		maxTop: documentMaxTop(doc, v.ContentHeight()),
 	}
-	action.ScrollViewToLine(cx.Editor, v, g.topLineAt(row))
+	var thumb core.Span
+	if bar := r.editor.cache.viewScrollbars[v.ID()]; bar != nil {
+		thumb = bar.bar.thumbSlots
+	}
+	action.ScrollViewToLine(cx.Editor, v, g.centerViewportAt(row, thumb))
 	v.BeginFreeScroll(doc.Revision(), doc.SelectionFor(v.ID()))
 }
 

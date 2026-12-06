@@ -7,6 +7,7 @@ import (
 
 	"github.com/mattn/go-runewidth"
 
+	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/theme"
@@ -31,41 +32,49 @@ const (
 )
 
 func (r *renderPass) renderBinaryPane(buf *tui.Buffer, pane *BinaryPane, y0 int, focused bool) {
-	a := pane.Area()
-	content := geom.Area{
-		X:      a.X,
-		Y:      y0 + a.Y,
-		Width:  pane.contentWidth(),
-		Height: max(a.Height-1, 0),
-	}
+	content := pane.contentArea(y0)
 	th := r.context.ThemeFor(focused)
-	style := th.Get("ui.text")
-	data, offset, err := pane.readVisible()
-	if err != nil {
-		renderCenteredMessage(buf, content, i18n.ErrorText(err), style)
-	} else {
-		styles := binaryStyles(th, style)
-		width := pane.bytesPerRow()
-		for row := range content.Height {
-			start := row * width
-			if start >= len(data) {
-				break
-			}
-			end := min(start+width, len(data))
-			renderBinaryRow(renderBinaryRowArgs{
-				buf:         buf,
-				at:          content.Point.Add(geom.Point{Y: row}),
-				offset:      offset + int64(start),
-				data:        data[start:end],
-				bytesPerRow: width,
-				offsetWidth: pane.offsetWidth(),
-				maxWidth:    content.Width,
-				styles:      styles,
-			})
-		}
-	}
+	pane.renderRows(buf, content, th)
 	r.renderBinaryScrollbar(buf, pane, content, th)
 	r.renderBinaryStatus(buf, pane, y0, focused)
+}
+
+func (p *BinaryPane) renderRows(buf *tui.Buffer, content geom.Area, th *theme.Theme) {
+	style := th.Get("ui.text")
+	data, offset, err := p.readVisible()
+	if err != nil {
+		renderCenteredMessage(buf, content, i18n.ErrorText(err), style)
+		return
+	}
+	styles := binaryStyles(th, style)
+	width := p.bytesPerRow()
+	selected := p.selectedRow(offset, width)
+	for row := range content.Height {
+		start := row * width
+		if start >= len(data) {
+			break
+		}
+		end := min(start+width, len(data))
+		at := content.Point.Add(geom.Point{Y: row})
+		rowStyles := styles
+		if row == selected {
+			bg := binarySelectionBackground(th)
+			rowStyles = binaryStyles(th, style.Bg(bg))
+			rowStyles.location = th.Get("ui.linenr.selected").Bg(bg)
+			rowStyles.border = style.Bg(bg)
+			buf.FillRange(at, content.Width, tui.Style{}.Bg(bg))
+		}
+		renderBinaryRow(renderBinaryRowArgs{
+			buf:         buf,
+			at:          at,
+			offset:      offset + int64(start),
+			data:        data[start:end],
+			bytesPerRow: width,
+			offsetWidth: p.offsetWidth(),
+			maxWidth:    content.Width,
+			styles:      rowStyles,
+		})
+	}
 }
 
 func (r *renderPass) renderBinaryScrollbar(
@@ -84,15 +93,35 @@ func (r *renderPass) renderBinaryScrollbar(
 		X: content.X + content.Width,
 		Y: content.Y,
 	}
-	g := pane.barGeom()
-	top := int(pane.visibleOffset() / int64(pane.bytesPerRow()))
-	bar.rendered.reset(g, at, bar.styles, top)
+	g := scrollbarGeom{rows: content.Height}
+	bar.rendered.reset(g, at, bar.styles, 0)
+	pane.updateScrollbar(g.slots())
 	bar.rendered.draw(r.scrollbarPlacement(pane.ID()), buf)
 	bar.bounds = geom.Area{
 		X:      at.X,
 		Y:      at.Y,
 		Width:  binaryScrollbarWidth,
 		Height: g.rows,
+	}
+}
+
+func (p *BinaryPane) updateScrollbar(slots int) {
+	if p.size == 0 {
+		return
+	}
+	bar := &p.bar.rendered
+	offset := p.visibleOffset()
+	end := offset + min(p.pageBytes(), p.size-offset)
+	kind := scrollMarkCursor
+	if p.cursor < offset || p.cursor >= end {
+		kind = scrollMarkOutsideCursor
+	}
+	bar.marks[min(p.scrollbarSlot(p.cursor, slots), slots-1)] = kind
+	from := min(p.scrollbarSlot(offset, slots), slots-1)
+	to := p.scrollbarSlot(end, slots)
+	bar.thumbSlots = core.Span{
+		From: from,
+		To:   max(to, from+1),
 	}
 }
 
@@ -206,6 +235,14 @@ func binaryStyles(th *theme.Theme, base tui.Style) binaryRowStyles {
 			overlay: th.Get("ui.border"),
 		}),
 	}
+}
+
+func binarySelectionBackground(th *theme.Theme) tui.Color {
+	if bg := th.Get("ui.selection").BgColor(); !bg.IsReset() {
+		return bg
+	}
+	bg := th.Get("ui.background").BgColor()
+	return deriveBackground(bg, cursorHighlightPct, isLightTheme(th))
 }
 
 type binaryBytesPerRowArgs struct {

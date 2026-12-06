@@ -142,7 +142,7 @@ func (s *scrollbarImageState) seal(bar *scrollbar, size geom.Size) {
 	s.size = size
 	s.thumb = core.Span{}
 	if slots := g.slots(); slots > 0 {
-		thumb := g.thumbSpan(bar.topLine)
+		thumb := bar.thumbSpan()
 		s.thumb = core.Span{
 			From: thumb.From * size.Height / slots,
 			To:   thumb.To * size.Height / slots,
@@ -213,10 +213,11 @@ func renderScrollbarImage(marks *scrollbar, thumb core.Span, size geom.Size) *Im
 	held := scrollMarkNone
 	pending := 0
 	for y := range size.Height {
-		from := y * slots / size.Height
+		from := (y*slots + size.Height - 1) / size.Height
+		to := ((y+1)*slots + size.Height - 1) / size.Height
 		kind := marks.rowKind(core.Span{
 			From: from,
-			To:   max((y+1)*slots/size.Height, from+1),
+			To:   max(to, from+1),
 		})
 		switch {
 		case kind != scrollMarkNone:

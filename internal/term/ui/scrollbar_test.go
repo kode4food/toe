@@ -204,13 +204,13 @@ func TestScrollbar(t *testing.T) {
 		cells := scrollbarCells(t, scrollbarEditor(t, 200, true), scrollbarRows)
 
 		assert.Len(t, cells, scrollbarRows)
-		assert.Equal(t, []int{0, 1}, thumbRows(cells))
+		assert.Equal(t, []int{0}, thumbRows(cells))
 	})
 
 	t.Run("thumb fits a short document", func(t *testing.T) {
 		cells := scrollbarCells(t, scrollbarEditor(t, 12, true), scrollbarRows)
 
-		assert.Len(t, thumbRows(cells), 6)
+		assert.Len(t, thumbRows(cells), 5)
 	})
 
 	t.Run("thumb fills when nothing scrolls", func(t *testing.T) {
@@ -256,7 +256,7 @@ func TestScrollbar(t *testing.T) {
 
 		cells := scrollbarCells(t, viewContent(m), scrollbarRows)
 
-		assert.Equal(t, []int{scrollbarRows - 2, scrollbarRows - 1}, thumbRows(cells))
+		assert.Equal(t, []int{scrollbarRows - 1}, thumbRows(cells))
 	})
 
 	t.Run("marks a single diagnostic with a rule", func(t *testing.T) {
@@ -418,7 +418,10 @@ func TestScrollbar(t *testing.T) {
 		})
 
 		cells := scrollbarCells(t, viewContent(m), scrollbarRows)
-		assert.Greater(t, topVisibleLine(t, viewContent(m)), 150)
+		doc := e.FocusedDocument()
+		line, err := doc.Text().CharToLine(e.FocusedView().Offset().Anchor)
+		assert.NoError(t, err)
+		assert.Equal(t, doc.Text().LenLines()-1, line)
 		assert.Contains(t, thumbRows(cells), scrollbarRows-1)
 	})
 
@@ -458,8 +461,8 @@ func TestScrollbar(t *testing.T) {
 		assert.Equal(t, before, cursorLineOf(t, e))
 	})
 
-	t.Run("thumb holds every visible line's mark", func(t *testing.T) {
-		e := editorWithText(t, numberedLines(200))
+	t.Run("visible marks follow the thumb", func(t *testing.T) {
+		e := editorWithText(t, strings.TrimSuffix(numberedLines(200), "\n"))
 		e.Options().Scrollbar = true
 		m := resize(ui.New(e, command.NewKeymaps()), scrollbarWidth, scrollbarHeight)
 		_ = viewContent(m)
@@ -483,7 +486,14 @@ func TestScrollbar(t *testing.T) {
 			cells := scrollbarCells(t, viewContent(m), scrollbarRows)
 
 			assert.NotEmpty(t, markRows(cells))
-			assert.Subset(t, thumbRows(clean), markRows(cells))
+			thumb := thumbRows(clean)
+			if !assert.NotEmpty(t, thumb) {
+				return
+			}
+			for _, row := range markRows(cells) {
+				assert.GreaterOrEqual(t, row, thumb[0]-1)
+				assert.LessOrEqual(t, row, thumb[len(thumb)-1]+1)
+			}
 		}
 	})
 

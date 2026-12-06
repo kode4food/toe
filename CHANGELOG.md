@@ -2,6 +2,18 @@
 
 Notable changes to toe.
 
+## 0.4.27
+
+### Interface
+
+- Hex dumps have a current row. Move it with `j`, `k`, the arrow keys, or a click. The selected byte survives resizing and session restore
+- Click a row in a hex preview to open the file at that byte. A pinned picker can replace a hex pane
+- Paste into the filter in both floating and pinned pickers
+
+### Language tooling
+
+- Format C3 on save with `c3fmt` and Odin on save with `ols` when the formatter or language server is installed
+
 ## 0.4.26
 
 ### Language tooling

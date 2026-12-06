@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,13 @@ import (
 
 const (
 	scrollbarQuietWait = 400 * time.Millisecond
+	binaryThumbRows    = scrollbarRows + 1
+	binaryThumbStride  = 8
+	binaryThumbLarge   = 4096
+	textThumbFileLines = 100
+	wrappedThumbWords  = 65
+	wrappedThumbTop    = 8
+	hiddenCursorLine   = 6
 
 	channelShift = 8
 	opaque       = 255
@@ -143,27 +151,132 @@ func TestScrollbarImage(t *testing.T) {
 		assert.Equal(t, scrollbarTestCell().Height*scrollbarRows, img.Bounds().Dy())
 	})
 
-	t.Run("thumb matches the cell bar", func(t *testing.T) {
-		for _, key := range []string{"KITTY_WINDOW_ID", "TERM", "TERM_PROGRAM"} {
-			t.Setenv(key, "")
-		}
-		glyphs := resize(
-			ui.New(scrollbarImageEditor(t), command.NewKeymaps()), scrollbarWidth, scrollbarHeight,
-		)
-		rows := 0
-		cells := scrollbarCells(t, viewContent(glyphs), scrollbarRows)
-		for _, c := range cells {
-			if c.style.bg == scrollbarThumbBg {
-				rows++
-			}
-		}
-		assert.NotZero(t, rows)
-
+	t.Run("thumb ends at the visible line", func(t *testing.T) {
 		t.Setenv("KITTY_WINDOW_ID", "1")
-		_, raws := scrollbarImageModelFor(t, scrollbarImageEditor(t), scrollbarTestCell())
-		img := decodeScrollbarImage(t, raws)
+		e := scrollbarImageEditor(t)
+		img := decodeScrollbarImage(t, scrollbarImageTransmit(t, e))
+		want := img.Bounds().Dy() * scrollbarRows / (textThumbFileLines + scrollbarRows)
+		assert.InDelta(t, want, scrollbarThumbEnd(img), 1)
+	})
 
-		assert.Equal(t, rows*scrollbarTestCell().Height, scrollbarThumbEnd(img))
+	t.Run("wrapped thumb excludes hidden cursor", func(t *testing.T) {
+		t.Setenv("KITTY_WINDOW_ID", "1")
+		paragraph := strings.Repeat("paragraph ", wrappedThumbWords)
+		e := editorWithText(t, paragraph+"\n"+numberedLines(textThumbFileLines))
+		e.Options().SoftWrap.Enable = new(true)
+		e.Options().Scrollbar = true
+		v := e.FocusedView()
+		doc := e.FocusedDocument()
+		putCursorOnLine(t, e, hiddenCursorLine)
+		v.BeginFreeScroll(doc.Revision(), doc.SelectionFor(v.ID()))
+		action.ScrollViewToLine(e, v, 0)
+
+		m, raws := scrollbarImageModelFor(t, e, scrollbarTestCell())
+		assert.NotContains(t, stripANSI(viewContent(m)), "line 0")
+		img := decodeScrollbarImage(t, raws)
+		cursor := scrollbarMarkedRows(img, color.RGBA{
+			R: 180,
+			G: 190,
+			B: 254,
+			A: opaque,
+		})
+		if !assert.NotEmpty(t, cursor) {
+			return
+		}
+		assert.Greater(t, cursor[0], scrollbarTestCell().Height/2)
+	})
+
+	t.Run("thumb starts within a wrapped line", func(t *testing.T) {
+		t.Setenv("KITTY_WINDOW_ID", "1")
+		paragraph := strings.Repeat("paragraph ", wrappedThumbWords)
+		e := editorWithText(t, "first line\n"+paragraph+"\nlast line\n")
+		e.Options().SoftWrap.Enable = new(true)
+		e.Options().Scrollbar = true
+		v := e.FocusedView()
+		doc := e.FocusedDocument()
+		v.BeginFreeScroll(doc.Revision(), doc.SelectionFor(v.ID()))
+		anchor, err := doc.Text().LineToChar(1)
+		assert.NoError(t, err)
+		v.SetOffset(view.Position{
+			Anchor:         anchor,
+			VerticalOffset: wrappedThumbTop,
+		})
+
+		m, raws := scrollbarImageModelFor(t, e, scrollbarTestCell())
+		assert.NotContains(t, stripANSI(viewContent(m)), "last line")
+		img := decodeScrollbarImage(t, raws)
+		thumb := scrollbarThumbPixels(img)
+		if !assert.NotEmpty(t, thumb) {
+			return
+		}
+		lineHeight := img.Bounds().Dy() / (doc.Text().LenLines() + scrollbarRows - 1)
+		assert.Greater(t, thumb[0], 0)
+		center := thumb[0] + len(thumb)/2
+		assert.Greater(t, center, lineHeight)
+		assert.Less(t, center, 2*lineHeight)
+		assert.Len(t, thumb, scrollbarTestCell().Height)
+	})
+
+	t.Run("thumb includes visible EOF padding", func(t *testing.T) {
+		t.Setenv("KITTY_WINDOW_ID", "1")
+		e := scrollbarImageEditor(t)
+		v := e.FocusedView()
+		doc := e.FocusedDocument()
+		v.BeginFreeScroll(doc.Revision(), doc.SelectionFor(v.ID()))
+		action.ScrollViewToLine(e, v, textThumbFileLines)
+
+		img := decodeScrollbarImage(t, scrollbarImageTransmit(t, e))
+		thumb := scrollbarThumbPixels(img)
+		if !assert.NotEmpty(t, thumb) {
+			return
+		}
+		assert.Equal(t, img.Bounds().Dy()-1, thumb[len(thumb)-1])
+		want := img.Bounds().Dy() * scrollbarRows / (textThumbFileLines + scrollbarRows)
+		assert.InDelta(t, want, len(thumb), 1)
+	})
+
+	t.Run("binary thumb covers visible bytes", func(t *testing.T) {
+		t.Setenv("KITTY_WINDOW_ID", "1")
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), binaryThumbRows*binaryThumbStride)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+
+		img := decodeScrollbarImage(t, scrollbarImageTransmit(t, e))
+		want := img.Bounds().Dy() * scrollbarRows / binaryThumbRows
+		assert.InDelta(t, want, scrollbarThumbEnd(img), 1)
+	})
+
+	t.Run("tiny binary thumb stays visible", func(t *testing.T) {
+		t.Setenv("KITTY_WINDOW_ID", "1")
+		root := t.TempDir()
+		path := writeBinaryFile(t, filepath.Join(root, "tool"), binaryThumbLarge)
+		e := view.NewEditor(root)
+		_, _, err := ui.OpenPath(e, path, ui.PickerAcceptReplace)
+		assert.NoError(t, err)
+
+		img := decodeScrollbarImage(t, scrollbarImageTransmit(t, e))
+		assert.Equal(t, scrollbarTestCell().Height, scrollbarThumbEnd(img))
+	})
+
+	t.Run("subpixel scrolling reuses the image", func(t *testing.T) {
+		t.Setenv("KITTY_WINDOW_ID", "1")
+		e := editorWithText(t, numberedLines(scrollbarBenchThumbLines))
+		e.Options().Scrollbar = true
+		v := e.FocusedView()
+		doc := e.FocusedDocument()
+		v.BeginFreeScroll(doc.Revision(), doc.SelectionFor(v.ID()))
+		action.ScrollViewToLine(e, v, scrollbarBenchThumbTop)
+		m, raws := scrollbarImageModelFor(t, e, scrollbarTestCell())
+		img := decodeScrollbarImage(t, raws)
+		assert.Len(t, scrollbarThumbPixels(img), scrollbarTestCell().Height)
+
+		action.ScrollViewToLine(e, v, scrollbarBenchThumbNext)
+		_ = viewContent(m)
+		m2, cmd := m.Update(tea.FocusMsg{})
+		_, raws = collectModelRawMsgs(m2.(ui.Model), cmd)
+		assert.Empty(t, raws)
 	})
 
 	t.Run("window resize redraws pixels", func(t *testing.T) {
@@ -253,7 +366,7 @@ func scrollbarTestCell() uv.CellSizeEvent {
 
 func scrollbarImageEditor(t *testing.T) *view.Editor {
 	t.Helper()
-	e := editorWithText(t, numberedLines(100))
+	e := editorWithText(t, numberedLines(textThumbFileLines))
 	e.Options().Scrollbar = true
 	return e
 }
@@ -357,6 +470,15 @@ func scrollbarThumbEnd(img image.Image) int {
 		}
 	}
 	return 0
+}
+
+func scrollbarThumbPixels(img image.Image) []int {
+	return scrollbarMarkedRows(img, color.RGBA{
+		R: 61,
+		G: 62,
+		B: 81,
+		A: opaque,
+	})
 }
 
 func assertNoScrollbar(t *testing.T, content string) {

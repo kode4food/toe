@@ -11,11 +11,12 @@ import (
 
 type (
 	scrollbar struct {
-		styles  *styles
-		marks   []scrollMarkKind
-		at      geom.Point
-		geom    scrollbarGeom
-		topLine int
+		styles     *styles
+		marks      []scrollMarkKind
+		at         geom.Point
+		geom       scrollbarGeom
+		topLine    int
+		thumbSlots core.Span
 	}
 
 	scrollbarGeom struct {
@@ -36,6 +37,7 @@ const (
 	scrollMarkInfo
 	scrollMarkWarning
 	scrollMarkError
+	scrollMarkOutsideCursor
 	scrollMarkCursor
 
 	scrollbarFullGlyph  = "\u2588" // '█' - full block
@@ -57,6 +59,7 @@ func (s *scrollbar) reset(g scrollbarGeom, at geom.Point, styles *styles, topLin
 	s.at = at
 	s.geom = g
 	s.topLine = topLine
+	s.thumbSlots = core.Span{}
 }
 
 func (s *scrollbar) addMark(line int, kind scrollMarkKind) {
@@ -99,8 +102,17 @@ func (s *scrollbar) draw(buf *tui.Buffer) {
 	if g.rows <= 0 {
 		return
 	}
-	thumbTop := g.thumbTop(s.topLine)
-	thumbEnd := g.thumbEnd(s.topLine)
+	var thumbTop int
+	var thumbEnd int
+	if s.thumbSlots.IsEmpty() {
+		thumbTop = g.thumbTop(s.topLine)
+		thumbEnd = g.thumbEnd(s.topLine)
+	} else {
+		thumb := s.thumbSpan()
+		halfCell := scrollbarSlotsPerCell / 2
+		thumbTop = min((thumb.From+halfCell)/scrollbarSlotsPerCell, g.rows-1)
+		thumbEnd = max((thumb.To+halfCell)/scrollbarSlotsPerCell, thumbTop+1)
+	}
 	for row := range g.rows {
 		glyph, kind := s.cell(row)
 		st := s.styles.scrollTrack[kind]
@@ -112,6 +124,19 @@ func (s *scrollbar) draw(buf *tui.Buffer) {
 			Style:  st,
 		})
 	}
+}
+
+func (s *scrollbar) thumbSpan() core.Span {
+	span := s.thumbSlots
+	if span.IsEmpty() {
+		return s.geom.thumbSpan(s.topLine)
+	}
+	if span.Len() < scrollbarSlotsPerCell {
+		from := (span.From + span.To - scrollbarSlotsPerCell) / 2
+		span.From = min(max(from, 0), s.geom.slots()-scrollbarSlotsPerCell)
+		span.To = span.From + scrollbarSlotsPerCell
+	}
+	return span
 }
 
 func (s *scrollbar) cell(row int) (string, scrollMarkKind) {
@@ -163,6 +188,23 @@ func (s scrollbarGeom) topLineAt(row int) int {
 	end := min(wanted+s.thumbLen(), s.rows)
 	last := ((end-1)*s.scrollLines() + s.rows - 1) / s.rows
 	return min(max(last-s.rows+1, 0), s.maxTop)
+}
+
+func (s scrollbarGeom) centerViewportAt(row int, thumb core.Span) int {
+	if row <= 0 {
+		return 0
+	}
+	if row >= s.rows-1 {
+		return s.maxTop
+	}
+	lines := s.scrollLines()
+	page := s.rows
+	if !thumb.IsEmpty() {
+		slots := s.slots()
+		page = (thumb.Len()*lines + slots - 1) / slots
+	}
+	center := (2*row + 1) * lines / (2 * s.rows)
+	return min(max(center-page/2, 0), s.maxTop)
 }
 
 // grown to the cell bar's length without favoring either end

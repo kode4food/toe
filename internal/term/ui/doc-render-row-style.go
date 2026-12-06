@@ -20,11 +20,11 @@ type selectionAtRes struct {
 }
 
 func (r *rowRender) selectionAt(pos int) selectionAtRes {
-	for _, sp := range r.selSpans {
+	for i, sp := range r.selSpans {
 		if pos == sp.cursor {
 			return selectionAtRes{
 				cursor:  true,
-				primary: sp.primary,
+				primary: i == r.primaryIdx,
 			}
 		}
 		if pos >= sp.from && pos < sp.to {

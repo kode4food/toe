@@ -28,9 +28,11 @@ type (
 
 		cursor     int
 		cursorLine int
+		primaryIdx int
 		lineNum    int
 		lineStart  int
 		lineEnd    int
+		drawnEnd   int
 		indentCol  int
 		colOff     int
 
@@ -49,7 +51,7 @@ type (
 
 	selectionSpan struct {
 		from, to, cursor int
-		primary          bool
+		line             int
 	}
 
 	documentGlyph uint8
@@ -238,6 +240,7 @@ func (r *rowRender) rows() []renderedRow {
 		if (!row.isEmpty() || len(rows) == 0) && len(rows) < maxRows {
 			flushRow(0)
 		}
+		r.drawnEnd = pos
 		return rows
 	}
 	r.cellScratch = row.cells[:0]

@@ -190,7 +190,6 @@ type ensureScrollbarArgs struct {
 	doc     *docRenderCache
 	geom    scrollbarGeom
 	at      geom.Point
-	cursors map[int]struct{}
 	id      view.Id
 	topLine int
 }
@@ -203,9 +202,6 @@ func (r *renderCache) ensureScrollbar(args ensureScrollbarArgs) *renderedScrollb
 	}
 	bar.bar.reset(args.geom, args.at, args.styles, args.topLine)
 	copy(bar.bar.marks, bar.staticMarks(args.doc))
-	for line := range args.cursors {
-		bar.bar.addMark(line, scrollMarkCursor)
-	}
 	return &bar.bar
 }
 

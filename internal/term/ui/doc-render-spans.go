@@ -33,25 +33,21 @@ func (r *renderPass) prepareContentRender(target *contentRenderTarget) *contentR
 	allRanges := sel.Ranges()
 	primaryIdx := sel.PrimaryIndex()
 	selSpans := make([]selectionSpan, 0, len(allRanges))
-	for i, rng := range allRanges {
-		selSpans = append(selSpans, selectionSpan{
-			from:    rng.From(),
-			to:      rng.To(),
-			cursor:  rng.Cursor(text),
-			primary: i == primaryIdx,
-		})
-	}
-
 	cursorLines := make(map[int]struct{}, len(allRanges))
-	for _, sp := range selSpans {
-		if l, err := text.CharToLine(sp.cursor); err == nil {
-			cursorLines[l] = struct{}{}
+	for _, rng := range allRanges {
+		at := rng.Cursor(text)
+		line, err := text.CharToLine(at)
+		if err != nil {
+			line = -1
+		} else {
+			cursorLines[line] = struct{}{}
 		}
-	}
-
-	cursorLine := 0
-	if l, err := text.CharToLine(cursor); err == nil {
-		cursorLine = l
+		selSpans = append(selSpans, selectionSpan{
+			from:   rng.From(),
+			to:     rng.To(),
+			cursor: at,
+			line:   line,
+		})
 	}
 
 	anchorLine := 0
@@ -225,7 +221,8 @@ func (r *renderPass) prepareContentRender(target *contentRenderTarget) *contentR
 		diagnostics:   diagnostics,
 		selSpans:      selSpans,
 		cursor:        cursor,
-		cursorLine:    cursorLine,
+		cursorLine:    max(selSpans[primaryIdx].line, 0),
+		primaryIdx:    primaryIdx,
 		softWrap:      softWrap,
 		cursorIsBlock: cursorIsBlock,
 		mode:          mode,
@@ -247,7 +244,6 @@ func (r *renderPass) prepareContentRender(target *contentRenderTarget) *contentR
 				X: target.area.X + target.area.Width,
 				Y: target.area.Y,
 			},
-			cursors: cursorLines,
 			id:      v.ID(),
 			topLine: anchorLine,
 		})

@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/kode4food/toe/internal/core"
@@ -98,6 +100,12 @@ func (p *PickerComponent) HandleEvent(cx *Context, msg tea.Msg) (EventResult, te
 		return ignored(), nil
 	case tea.KeyPressMsg:
 		return p.handleKey(cx, msg)
+	case tea.PasteMsg:
+		p.markDirty()
+		text := strings.FieldsFunc(msg.Content, func(r rune) bool {
+			return r == '\r' || r == '\n'
+		})
+		return consumed(), p.state.setQuery(p.state.list.query + strings.Join(text, " "))
 	case tea.MouseClickMsg:
 		return p.handleMouseClick(cx, msg)
 	case tea.MouseMotionMsg:

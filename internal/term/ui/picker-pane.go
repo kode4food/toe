@@ -217,6 +217,10 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 		if cx.Editor.FocusedPane() != p || prefix || jump || e.keys.pending() {
 			return ignored(), nil
 		}
+	case tea.PasteMsg:
+		if cx.Editor.FocusedPane() != p {
+			return ignored(), nil
+		}
 	case tea.MouseClickMsg:
 		if !cx.Editor.Options().Mouse {
 			return ignored(), nil

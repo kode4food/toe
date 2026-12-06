@@ -9,6 +9,7 @@ Notable changes to toe.
 - `Alt` bindings on letters and shifted symbols work, such as `Alt+d`, `Alt+C`, `Alt+:`, and `Alt+(`, along with `Alt+p` and `Alt+n` in the signature help popup
 - An unfocused pinned picker dims all of its rows, like other inactive panes
 - Scrollbars look and behave consistently everywhere
+- Completion and code action popups work like other editors: `Tab`, `Return`, or a click accepts, and paging stops at the ends
 
 ## 0.4.27
 

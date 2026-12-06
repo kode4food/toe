@@ -172,10 +172,10 @@ func (c *completionComponent) handleAction(name string) EventResult {
 		c.moveBy(1)
 		return consumed()
 	case CompletionPageUpAction:
-		c.moveBy(-completionPageRows)
+		c.moveTo(c.list.cursor - completionPageRows)
 		return consumed()
 	case CompletionPageDownAction:
-		c.moveBy(completionPageRows)
+		c.moveTo(c.list.cursor + completionPageRows)
 		return consumed()
 	case CompletionFirstAction:
 		c.moveTo(0)
@@ -309,6 +309,8 @@ func (c *completionComponent) handleMouseClick(msg tea.MouseClickMsg) EventResul
 	}
 	if idx, ok := list.indexAt(c.listBounds, at); ok {
 		c.moveTo(idx)
+		c.accept()
+		return consumedWith(popLayer)
 	}
 	return consumed()
 }

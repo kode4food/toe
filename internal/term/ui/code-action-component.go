@@ -23,6 +23,7 @@ type codeActionMenu struct {
 
 const (
 	codeActionMaxRows  = 10
+	codeActionPageRows = codeActionMaxRows - 1
 	codeActionMinWidth = 16
 )
 
@@ -66,7 +67,13 @@ func (m *codeActionMenu) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea
 		case tea.KeyDown:
 			m.moveBy(1)
 			return consumed(), nil
-		case tea.KeyEnter:
+		case tea.KeyPgUp:
+			m.moveTo(m.list.cursor - codeActionPageRows)
+			return consumed(), nil
+		case tea.KeyPgDown:
+			m.moveTo(m.list.cursor + codeActionPageRows)
+			return consumed(), nil
+		case tea.KeyEnter, tea.KeyTab:
 			return consumedWith(m.apply), nil
 		}
 		// any other key dismisses the menu and passes through
@@ -168,6 +175,12 @@ func (m *codeActionMenu) moveBy(n int) {
 	m.markDirty()
 	m.list.resize(len(m.actions), visibleRows(m.listBounds, codeActionMaxRows))
 	m.list.moveBy(n)
+}
+
+func (m *codeActionMenu) moveTo(idx int) {
+	m.markDirty()
+	m.list.resize(len(m.actions), visibleRows(m.listBounds, codeActionMaxRows))
+	m.list.moveTo(idx)
 }
 
 func (m *codeActionMenu) apply(cx *Context, comp *Compositor) tea.Cmd {

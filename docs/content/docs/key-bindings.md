@@ -287,8 +287,7 @@ While the completion popup is open:
 
 | Key | Action |
 |-----|--------|
-| `Tab` | Accept completion |
-| `Return` | Insert a newline and close the popup |
+| `Tab` / `Return` | Accept completion |
 | `Escape` | Cancel completion |
 | `↑` / `Ctrl+p` | Previous completion |
 | `↓` / `Ctrl+n` | Next completion |
@@ -296,6 +295,21 @@ While the completion popup is open:
 | `PageDown` | Next completion page |
 | `Home` | First completion |
 | `End` | Last completion |
+| Click | Accept the clicked completion |
+
+### Code Action Menu
+
+While the code action menu is open:
+
+| Key | Action |
+|-----|--------|
+| `Tab` / `Return` | Apply the selected action |
+| `↑` / `↓` | Previous / next action |
+| `PageUp` / `PageDown` | Previous / next page of actions |
+| `Escape` | Close the menu |
+| Click | Apply the clicked action |
+
+Any other key closes the menu and goes to the editor.
 
 ### Signature Help Popup
 

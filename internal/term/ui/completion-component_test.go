@@ -293,7 +293,7 @@ func TestCompletionComponent(t *testing.T) {
 		assert.Equal(t, "Println", ctl.item.Label)
 	})
 
-	t.Run("enter inserts a newline instead", func(t *testing.T) {
+	t.Run("accepts completion on enter", func(t *testing.T) {
 		e := editorWithText(t, "")
 		e.SetMode(view.ModeInsert)
 		ctl := &completionController{
@@ -317,8 +317,8 @@ func TestCompletionComponent(t *testing.T) {
 		doc := e.FocusedDocument()
 		assert.NotNil(t, doc)
 
-		assert.Equal(t, "\n", doc.Text().String())
-		assert.Empty(t, ctl.item.Label)
+		assert.Equal(t, "Printf", doc.Text().String())
+		assert.Equal(t, "Printf", ctl.item.Label)
 		assert.NotContains(t, stripANSI(viewContent(m)), "Println")
 	})
 
@@ -906,6 +906,48 @@ func TestCompletionComponent(t *testing.T) {
 		assert.Equal(t, "item_a", ctl.item.Label)
 	})
 
+	t.Run("pages stop at the ends", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			keys []rune
+			want string
+		}{
+			{name: "down", keys: []rune{tea.KeyPgDown, tea.KeyPgDown}, want: "item_l"},
+			{name: "up", keys: []rune{tea.KeyPgUp}, want: "item_a"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				e := editorWithText(t, "")
+				e.SetMode(view.ModeInsert)
+				items := make([]*view.CompletionItem, 0, 12)
+				for i := range 12 {
+					label := "item_" + string(rune('a'+i))
+					items = append(items, &view.CompletionItem{
+						Label:  label,
+						Insert: label,
+					})
+				}
+				ctl := &completionController{
+					editor: e,
+					items:  items,
+				}
+				e.SetLanguageServerController(ctl)
+				km := command.NewKeymaps()
+				m := ui.New(e, km)
+				_, err := builtin.Register(m, km)
+				assert.NoError(t, err)
+				m = resize(m, 80, 24)
+
+				m = sendModifiedAndFeed(m, 'x', tea.ModCtrl)
+				for _, k := range tc.keys {
+					m = sendSpecial(m, k)
+				}
+				_ = sendSpecial(m, tea.KeyTab)
+
+				assert.Equal(t, tc.want, ctl.item.Label)
+			})
+		}
+	})
+
 	t.Run("escape cancels completion", func(t *testing.T) {
 		e := editorWithText(t, "")
 		e.SetMode(view.ModeInsert)
@@ -1069,7 +1111,7 @@ func TestCompletionComponent(t *testing.T) {
 		assert.Equal(t, 3, doc.SelectionFor(v.ID()).Primary().Cursor(doc.Text()))
 	})
 
-	t.Run("inside click selects without accepting", func(t *testing.T) {
+	t.Run("inside click accepts", func(t *testing.T) {
 		e := editorWithText(t, "")
 		e.SetMode(view.ModeInsert)
 		e.Options().Mouse = true
@@ -1097,13 +1139,10 @@ func TestCompletionComponent(t *testing.T) {
 		m = m2.(ui.Model)
 		doc := e.FocusedDocument()
 		assert.NotNil(t, doc)
-		assert.Equal(t, "", doc.Text().String())
-		assert.Empty(t, ctl.item.Label)
-
-		_ = sendSpecial(m, tea.KeyTab)
 
 		assert.Equal(t, "Beta", doc.Text().String())
 		assert.Equal(t, "Beta", ctl.item.Label)
+		assert.NotContains(t, stripANSI(viewContent(m)), "Alpha")
 	})
 
 	t.Run("wheel list scrolls without selecting", func(t *testing.T) {

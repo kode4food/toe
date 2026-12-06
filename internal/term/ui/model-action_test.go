@@ -699,35 +699,43 @@ func TestRenameSymbolAction(t *testing.T) {
 }
 
 func TestCodeActionPickerAction(t *testing.T) {
-	t.Run("opens and applies action", func(t *testing.T) {
-		dir := t.TempDir()
-		path := filepath.Join(dir, "main.go")
-		assert.NoError(t, os.WriteFile(path, []byte("old\n"), 0o600))
-		e := view.NewEditor(dir)
-		_, err := e.OpenFile(path)
-		assert.NoError(t, err)
-		ctl := &locationController{
-			actions: []view.CodeAction{
-				{ID: "session:0", Title: "Fix old", Kind: "quickfix", Server: "session"},
-			},
-		}
-		e.SetLanguageServerController(ctl)
-		km := command.NewKeymaps()
-		m := ui.New(e, km)
-		bindNormalTestAction(
-			km, "code_action", m.CodeActionPickerAction, []command.KeyEvent{char('a')},
-		)
-		m = resize(m, 80, 24)
+	for _, tc := range []struct {
+		name string
+		key  rune
+	}{
+		{name: "applies on enter", key: tea.KeyEnter},
+		{name: "applies on tab", key: tea.KeyTab},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "main.go")
+			assert.NoError(t, os.WriteFile(path, []byte("old\n"), 0o600))
+			e := view.NewEditor(dir)
+			_, err := e.OpenFile(path)
+			assert.NoError(t, err)
+			ctl := &locationController{
+				actions: []view.CodeAction{
+					{ID: "session:0", Title: "Fix old", Kind: "quickfix", Server: "session"},
+				},
+			}
+			e.SetLanguageServerController(ctl)
+			km := command.NewKeymaps()
+			m := ui.New(e, km)
+			bindNormalTestAction(
+				km, "code_action", m.CodeActionPickerAction, []command.KeyEvent{char('a')},
+			)
+			m = resize(m, 80, 24)
 
-		m = sendKey(m, 'a')
-		out := stripANSI(viewContent(m))
+			m = sendKey(m, 'a')
+			out := stripANSI(viewContent(m))
 
-		assert.Contains(t, out, "Fix old")
+			assert.Contains(t, out, "Fix old")
 
-		_ = sendSpecial(m, tea.KeyEnter)
+			_ = sendSpecial(m, tc.key)
 
-		assert.Equal(t, "session:0", ctl.applied)
-	})
+			assert.Equal(t, "session:0", ctl.applied)
+		})
+	}
 
 	t.Run("no language server sets status", func(t *testing.T) {
 		dir := t.TempDir()
@@ -805,6 +813,34 @@ func TestCodeActionPickerAction(t *testing.T) {
 		_ = sendSpecial(m, tea.KeyEnter)
 
 		assert.Equal(t, "session:1", ctl.applied)
+	})
+
+	t.Run("pages stop at the ends", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			keys []rune
+			want string
+		}{
+			{name: "down", keys: []rune{tea.KeyPgDown, tea.KeyPgDown}, want: "session:11"},
+			{name: "up", keys: []rune{tea.KeyPgUp}, want: "session:0"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				m, ctl := codeActionModel(t, codeActions(
+					codeActionsArgs{
+						count:     12,
+						preferred: -1,
+					},
+				))
+
+				m = sendKey(m, 'a')
+				for _, k := range tc.keys {
+					m = sendSpecial(m, k)
+				}
+				_ = sendSpecial(m, tea.KeyEnter)
+
+				assert.Equal(t, tc.want, ctl.applied)
+			})
+		}
 	})
 
 	t.Run("typing dismisses menu", func(t *testing.T) {

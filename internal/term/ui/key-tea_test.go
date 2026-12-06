@@ -132,6 +132,41 @@ func TestFromTeaKey(t *testing.T) {
 		}, got)
 	})
 
+	t.Run("alt+letter from code when no text", func(t *testing.T) {
+		got := ui.FromTeaKey(tea.KeyPressMsg{
+			Code: 'd',
+			Mod:  tea.ModAlt,
+		})
+		assert.Equal(t, command.KeyEvent{
+			Code: command.KeyCode{Char: 'd'},
+			Mods: command.ModAlt,
+		}, got)
+	})
+
+	t.Run("alt+shifted symbol uses shifted", func(t *testing.T) {
+		got := ui.FromTeaKey(tea.KeyPressMsg{
+			Code:        ';',
+			ShiftedCode: ':',
+			Mod:         tea.ModAlt | tea.ModShift,
+		})
+		assert.Equal(t, command.KeyEvent{
+			Code: command.KeyCode{Char: ':'},
+			Mods: command.ModAlt,
+		}, got)
+	})
+
+	t.Run("alt+shifted letter keeps shift", func(t *testing.T) {
+		got := ui.FromTeaKey(tea.KeyPressMsg{
+			Code:        'c',
+			ShiftedCode: 'C',
+			Mod:         tea.ModAlt | tea.ModShift,
+		})
+		assert.Equal(t, command.KeyEvent{
+			Code: command.KeyCode{Char: 'C'},
+			Mods: command.ModAlt | command.ModShift,
+		}, got)
+	})
+
 	t.Run("alt modifier on special key", func(t *testing.T) {
 		got := ui.FromTeaKey(tea.KeyPressMsg{
 			Code: tea.KeyEnter,

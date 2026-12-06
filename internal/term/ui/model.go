@@ -181,6 +181,7 @@ func (m Model) View() tea.View {
 	if m.compositor.size.IsEmpty() {
 		v := tea.NewView("")
 		v.AltScreen = true
+		v.KeyboardEnhancements.ReportAlternateKeys = true
 		return v
 	}
 	v := tea.NewView("")
@@ -188,6 +189,7 @@ func (m Model) View() tea.View {
 		v.Frame = f
 	}
 	v.AltScreen = true
+	v.KeyboardEnhancements.ReportAlternateKeys = true
 	v.WindowTitle = cx.windowTitle
 	if cx.Editor.Options().Mouse {
 		v.MouseMode = tea.MouseModeCellMotion

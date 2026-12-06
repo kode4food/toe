@@ -11,6 +11,7 @@ import (
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -59,17 +60,17 @@ func (s *signatureHelpComponent) HandleEvent(cx *Context, msg tea.Msg) (EventRes
 	if !ok {
 		return ignored(), nil
 	}
+	k := FromTeaKey(key)
 	switch {
 	case key.Code == tea.KeyEscape:
 		return consumedWith(s.dismiss), nil
-	case key.Mod&tea.ModAlt != 0 && key.Text == "p":
+	case k.Mods == command.ModAlt && k.Code.Char == 'p':
 		s.moveBy(-1)
 		return consumed(), nil
-	case key.Mod&tea.ModAlt != 0 && key.Text == "n":
+	case k.Mods == command.ModAlt && k.Code.Char == 'n':
 		s.moveBy(1)
 		return consumed(), nil
 	default:
-		k := FromTeaKey(key)
 		if cx.Editor.Mode() == view.ModeInsert && k.IsTypable() {
 			return ignoredWith(s.refresh), nil
 		}

@@ -72,9 +72,9 @@ func Ctrl(r rune) command.KeyBinding {
 	return single(command.KeyCode{Char: r}, command.ModCtrl)
 }
 
-// Alt is the binding for Alt held with a rune
+// Alt is the binding for Alt held with a rune, adding Shift for an uppercase
 func Alt(r rune) command.KeyBinding {
-	return single(command.KeyCode{Char: r}, command.ModAlt)
+	return AltKey(Char(r))
 }
 
 // Shift is the binding for Shift held with the keys of another binding

@@ -94,6 +94,13 @@ func TestKeyModifiers(t *testing.T) {
 		}}}, kit.AltKey(kit.Bksp))
 	})
 
+	t.Run("alt uppercase adds shift", func(t *testing.T) {
+		assert.Equal(t, command.KeyBinding{{{
+			Code: command.KeyCode{Char: 'C'},
+			Mods: command.ModAlt | command.ModShift,
+		}}}, kit.Alt('C'))
+	})
+
 	t.Run("modifiers stack, source untouched", func(t *testing.T) {
 		base := kit.Tab
 		both := kit.AltKey(kit.Shift(base))

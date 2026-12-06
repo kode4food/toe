@@ -60,16 +60,33 @@ func FromTeaKey(k tea.KeyPressMsg) command.KeyEvent {
 			Mods: mods,
 		}
 	}
-	if mods.Has(command.ModCtrl) && isASCIIGraphic(k.Code) {
-		return command.KeyEvent{
-			Code: command.KeyCode{Char: k.Code},
-			Mods: mods,
+	// Ctrl and Alt chords carry no text, so the key comes from its code, shifted when reported
+	if mods.Has(command.ModCtrl) || mods.Has(command.ModAlt) {
+		if ch := k.ShiftedCode; ch != 0 && mods.Has(command.ModShift) {
+			return command.KeyEvent{
+				Code: command.KeyCode{Char: ch},
+				Mods: shiftedMods(ch, mods),
+			}
+		}
+		if isASCIIGraphic(k.Code) {
+			return command.KeyEvent{
+				Code: command.KeyCode{Char: k.Code},
+				Mods: mods,
+			}
 		}
 	}
 	return command.KeyEvent{
 		Code: command.KeyCode{Special: command.SpecialUnknown},
 		Mods: mods,
 	}
+}
+
+// shiftedMods drops Shift once the shifted symbol carries it; an uppercase letter keeps it, as A-C
+func shiftedMods(ch rune, mods command.KeyModifiers) command.KeyModifiers {
+	if unicode.IsUpper(ch) {
+		return mods
+	}
+	return mods &^ command.ModShift
 }
 
 func isASCIIGraphic(r rune) bool {

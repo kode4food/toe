@@ -297,6 +297,16 @@ While the completion popup is open:
 | `Home` | First completion |
 | `End` | Last completion |
 
+### Signature Help Popup
+
+While the signature help popup is open:
+
+| Key | Action |
+|-----|--------|
+| `Alt+p` | Previous overload |
+| `Alt+n` | Next overload |
+| `Escape` | Close the popup |
+
 ## Mouse
 
 In a document pane, with `mouse` enabled:

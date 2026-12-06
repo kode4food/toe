@@ -60,7 +60,7 @@ type (
 		diffBaseCache map[diffBaseKey]previewCacheEntry
 		diffLines     diffLineCache
 		bar           renderedScrollbar
-		rows          []viewRowEntry
+		rowMap        []viewRowEntry
 	}
 
 	selectedTarget struct {

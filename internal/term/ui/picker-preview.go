@@ -62,7 +62,7 @@ type (
 		background tui.Color
 		bar        *renderedScrollbar
 		barPlace   scrollbarPlacement
-		rows       []viewRowEntry
+		rowMap     []viewRowEntry
 	}
 )
 
@@ -264,11 +264,11 @@ func (p *previewDocEntry) renderText(
 		styles:    ctx.styles,
 		bar:       &ctx.picker.preview.bar,
 		barPlace:  ctx.scrollbarPlacement(),
-		rows:      ctx.picker.preview.rows[:0],
+		rowMap:    ctx.picker.preview.rowMap[:0],
 	}
 	renderPreviewDocInto(buf, r)
 	ctx.picker.preview.hScroll = r.hScroll
-	ctx.picker.preview.rows = r.rows
+	ctx.picker.preview.rowMap = r.rowMap
 }
 
 func (p *previewDirEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.Point) {

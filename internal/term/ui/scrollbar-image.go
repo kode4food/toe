@@ -40,12 +40,19 @@ type (
 	scrollbarImager interface {
 		scrollbarImageCmd(*Context) tea.Cmd
 	}
+
+	scrollbarOverlay interface {
+		scrollbarImager
+		markDirty()
+	}
 )
 
 const (
 	scrollbarImageSalt            = 0x5C401B
 	previewScrollbarSurface       = 0xB17E5C
 	pickerListScrollbarSurface    = 0xB17E5D
+	completionScrollbarSurface    = 0xB17E5E
+	codeActionScrollbarSurface    = 0xB17E5F
 	scrollbarRevChunk             = 256
 	scrollbarMarkThicknessDivisor = 8
 	rgbaPixelBytes                = 4
@@ -54,11 +61,19 @@ const (
 
 func (m Model) scrollbarImageCmd() tea.Cmd {
 	cx := m.context
-	cache := m.component.cache
-	if cache == nil || !cx.images.graphics || !cx.Editor.Options().Scrollbar {
+	if !cx.images.graphics {
 		return nil
 	}
 	var cmds []tea.Cmd
+	for _, layer := range m.compositor.layers {
+		if o, ok := layer.(scrollbarOverlay); ok {
+			cmds = append(cmds, o.scrollbarImageCmd(cx))
+		}
+	}
+	cache := m.component.cache
+	if cache == nil || !cx.Editor.Options().Scrollbar {
+		return tea.Batch(cmds...)
+	}
 	cx.Editor.Tree().RangeVisible(func(p view.Pane) bool {
 		var cmd tea.Cmd
 		if si, ok := p.(scrollbarImager); ok {

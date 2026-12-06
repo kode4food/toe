@@ -18,6 +18,7 @@ type codeActionMenu struct {
 	actions    []view.CodeAction
 	list       listScroll
 	listBounds geom.Area
+	bar        listScrollbar
 }
 
 const (
@@ -25,7 +26,10 @@ const (
 	codeActionMinWidth = 16
 )
 
-var _ BufferOverlayComponent = (*codeActionMenu)(nil)
+var (
+	_ BufferOverlayComponent = (*codeActionMenu)(nil)
+	_ scrollbarOverlay       = (*codeActionMenu)(nil)
+)
 
 func newCodeActionMenu(
 	ec *EditorComponent, docID view.DocumentId, viewID view.Id, actions []view.CodeAction,
@@ -103,7 +107,6 @@ func (m *codeActionMenu) PaintBuffer(cx *Context, pl geom.Area) *tui.Buffer {
 }
 
 func (m *codeActionMenu) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
-	w := pl.Width
 	styles := promptCompletionStyles(cx)
 	pop := popup{
 		borderStyle:  styles.item.Fg(pickerFrameStyle(cx).FgColor()),
@@ -129,12 +132,17 @@ func (m *codeActionMenu) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
 		buf.SetString(area.Add(geom.Point{Y: i}), text, style)
 	}
 	if overflow {
-		m.renderScroll(
-			buf, geom.Point{
-				X: w - 1,
+		m.bar.draw(&listScrollbarFrame{
+			place:      m.barPlacement(cx),
+			buf:        buf,
+			theme:      cx.Theme(),
+			background: base.BgColor(),
+			at: geom.Point{
+				X: area.X + listW,
 				Y: area.Y,
-			}, area.Height, base,
-		)
+			},
+			list: m.list,
+		})
 	}
 }
 
@@ -221,15 +229,17 @@ func (m *codeActionMenu) handleMouseWheel(cx *Context, msg tea.MouseWheelMsg) Ev
 	return consumed()
 }
 
-func (m *codeActionMenu) renderScroll(buf *tui.Buffer, at geom.Point, rows int, style tui.Style) {
-	if rows <= 0 || len(m.actions) <= rows {
-		return
+func (m *codeActionMenu) scrollbarImageCmd(cx *Context) tea.Cmd {
+	if len(m.actions) <= m.list.rows {
+		return nil
 	}
-	scrollH := min((rows*rows+len(m.actions)-1)/len(m.actions), rows)
-	scrollY := (rows - scrollH) * m.list.scroll / (len(m.actions) - rows)
-	for i := range scrollH {
-		buf.SetString(
-			at.Add(geom.Point{Y: scrollY + i}), scrollbarThumb, style,
-		)
+	return m.bar.rendered.displayCmd(cx.images, m.barPlacement(cx).id)
+}
+
+func (m *codeActionMenu) barPlacement(cx *Context) scrollbarPlacement {
+	return scrollbarPlacement{
+		images: cx.images,
+		redraw: cx.Editor.Tree(),
+		id:     scrollbarImageID(codeActionScrollbarSurface),
 	}
 }

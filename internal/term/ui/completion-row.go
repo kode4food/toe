@@ -136,24 +136,6 @@ func (c *completionComponent) rowParts(
 	})
 }
 
-func (c *completionComponent) renderScroll(
-	buf *tui.Buffer, at geom.Point, rows int, style tui.Style,
-) {
-	if rows <= 0 || len(c.items) <= rows {
-		return
-	}
-	scrollH := min((rows*rows+len(c.items)-1)/len(c.items), rows)
-	scrollY := 0
-	if len(c.items) > rows {
-		scrollY = (rows - scrollH) * c.list.scroll / (len(c.items) - rows)
-	}
-	for i := range scrollH {
-		buf.SetString(
-			at.Add(geom.Point{Y: scrollY + i}), scrollbarThumb, style,
-		)
-	}
-}
-
 type completionRowPartsArgs struct {
 	item     *view.CompletionItem
 	selected bool

@@ -30,6 +30,7 @@ type (
 
 		anchor completionAnchor
 		list   listScroll
+		bar    listScrollbar
 
 		listBounds geom.Area
 
@@ -96,6 +97,8 @@ const (
 	completionPageRows  = completionMaxRows - 1
 	completionScrollGap = 1
 )
+
+var _ scrollbarOverlay = (*completionComponent)(nil)
 
 // DefaultCompletionOptions returns the automatic completion defaults
 func DefaultCompletionOptions() CompletionOptions {
@@ -188,7 +191,6 @@ func (c *completionComponent) handleAction(name string) EventResult {
 func (c *completionComponent) paint(buf *tui.Buffer, pl geom.Area) {
 	cx := c.context
 	query, _ := c.query()
-	w := pl.Width
 	styles := promptCompletionStyles(cx)
 	pop := popup{
 		borderStyle:  styles.item.Fg(pickerFrameStyle(cx).FgColor()),
@@ -236,12 +238,33 @@ func (c *completionComponent) paint(buf *tui.Buffer, pl geom.Area) {
 		})
 	}
 	if overflow {
-		c.renderScroll(
-			buf, geom.Point{
-				X: w - 1,
+		c.bar.draw(&listScrollbarFrame{
+			place:      c.barPlacement(),
+			buf:        buf,
+			theme:      cx.Theme(),
+			background: base.BgColor(),
+			at: geom.Point{
+				X: area.X + listW,
 				Y: area.Y,
-			}, area.Height, base,
-		)
+			},
+			list: c.list,
+		})
+	}
+}
+
+func (c *completionComponent) scrollbarImageCmd(cx *Context) tea.Cmd {
+	if len(c.items) <= c.list.rows {
+		return nil
+	}
+	return c.bar.rendered.displayCmd(cx.images, c.barPlacement().id)
+}
+
+func (c *completionComponent) barPlacement() scrollbarPlacement {
+	cx := c.context
+	return scrollbarPlacement{
+		images: cx.images,
+		redraw: cx.Editor.Tree(),
+		id:     scrollbarImageID(completionScrollbarSurface),
 	}
 }
 

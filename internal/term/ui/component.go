@@ -83,8 +83,6 @@ type (
 	}
 )
 
-const scrollbarThumb = "\u258c" // '▌' - left half block
-
 func (o *overlayBuf) maybePaint(
 	cx *Context, size geom.Size, paint func(buf *tui.Buffer),
 ) *tui.Buffer {

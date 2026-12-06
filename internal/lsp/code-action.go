@@ -68,6 +68,10 @@ func (c *Client) CodeActions(
 	if err != nil {
 		return nil, true, err
 	}
+	result, err = protocol.Clone(result)
+	if err != nil {
+		return nil, true, err
+	}
 	return enabledCodeActions(result), true, nil
 }
 

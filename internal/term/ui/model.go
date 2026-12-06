@@ -252,6 +252,9 @@ func (m Model) hasImageSurface() bool {
 	if m.previewHasImage() {
 		return true
 	}
+	if cx.images.graphics && m.hasScrollbarOverlay() {
+		return true
+	}
 	found := false
 	cx.Editor.Tree().Range(func(p view.Pane) bool {
 		_, found = p.(*ImagePane)
@@ -280,6 +283,20 @@ func (m Model) markImageDirty() {
 	if p, ok := m.compositor.activePreviewImager(cx); ok {
 		p.markDirty()
 	}
+	for _, layer := range m.compositor.layers {
+		if o, ok := layer.(scrollbarOverlay); ok {
+			o.markDirty()
+		}
+	}
+}
+
+func (m Model) hasScrollbarOverlay() bool {
+	for _, layer := range m.compositor.layers {
+		if _, ok := layer.(scrollbarOverlay); ok {
+			return true
+		}
+	}
+	return false
 }
 
 func workspaceTitle(dir string) string {

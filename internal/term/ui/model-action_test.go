@@ -785,7 +785,7 @@ func TestCodeActionPickerAction(t *testing.T) {
 		out := stripANSI(viewContent(m))
 
 		assert.Contains(t, out, "Action 9")
-		assert.Contains(t, out, "▌")
+		assert.True(t, hasListScrollbar(out))
 
 		_ = sendSpecial(m, tea.KeyEnter)
 

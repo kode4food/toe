@@ -134,6 +134,9 @@ func (p *BinaryPane) updateScrollbar(slots int) {
 }
 
 func (s *scrollbar) setBinaryThumb(w binaryWindow) {
+	if w.size <= 0 {
+		return
+	}
 	slots := s.geom.slots()
 	from := min(w.slot(w.offset, slots), slots-1)
 	s.thumbSlots = core.Span{

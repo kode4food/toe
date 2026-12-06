@@ -9,7 +9,6 @@ import (
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/term/theme"
 	"github.com/kode4food/toe/internal/tui"
-	"github.com/kode4food/toe/internal/view"
 )
 
 type (
@@ -47,12 +46,9 @@ type (
 	pickerDragTarget uint8
 
 	pickerListView struct {
-		bounds     geom.Area
-		barBounds  geom.Area
-		bar        renderedScrollbar
-		styles     *styles
-		theme      *theme.Theme
-		background tui.Color
+		bounds    geom.Area
+		barBounds geom.Area
+		bar       listScrollbar
 	}
 
 	offsetScroller interface {
@@ -264,29 +260,30 @@ func (p *PickerComponent) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
 }
 
 func (p *PickerComponent) drawListScrollbar(r *pickerRender, at geom.Point) {
-	ps := p.state
-	if p.list.theme != r.theme || p.list.background != r.background {
-		p.list.theme = r.theme
-		p.list.background = r.background
-		p.list.styles = buildStylesWithBackground(r.theme, view.ModeNormal, r.background)
-	}
-	p.list.bar.reset(p.listBarGeom(), at, p.list.styles, ps.list.scroll)
-	p.list.bar.addMark(ps.list.cursor, scrollMarkCursor)
-	p.list.bar.draw(p.listBarPlacement(r.context), r.buffer)
+	p.list.bar.draw(&listScrollbarFrame{
+		place:      p.listBarPlacement(r.context),
+		buf:        r.buffer,
+		theme:      r.theme,
+		background: r.background,
+		at:         at,
+		list:       p.scrollState(),
+	})
 }
 
 func (p *PickerComponent) listScrollbarImageCmd(cx *Context) tea.Cmd {
 	if p.list.barBounds.IsEmpty() || !cx.Editor.Options().Scrollbar {
 		return nil
 	}
-	return p.list.bar.displayCmd(cx.images, p.listBarPlacement(cx).id)
+	return p.list.bar.rendered.displayCmd(cx.images, p.listBarPlacement(cx).id)
 }
 
-func (p *PickerComponent) listBarGeom() scrollbarGeom {
+func (p *PickerComponent) scrollState() listScroll {
 	ps := p.state
-	return scrollbarGeom{
+	return listScroll{
+		scroll: ps.list.scroll,
+		cursor: ps.list.cursor,
+		count:  len(ps.list.matched),
 		rows:   ps.list.rows,
-		maxTop: max(len(ps.list.matched)-ps.list.rows, 0),
 	}
 }
 
@@ -303,7 +300,7 @@ func (p *PickerComponent) listBarPlacement(cx *Context) scrollbarPlacement {
 }
 
 func (p *PickerComponent) scrollListToRow(y int) {
-	g := p.listBarGeom()
+	g := p.scrollState().barGeom()
 	row := y - p.list.barBounds.Y
 	p.state.list.scroll = g.centerViewportAt(row, core.Span{})
 }

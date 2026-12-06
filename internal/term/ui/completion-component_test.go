@@ -2,6 +2,7 @@ package ui_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -807,10 +808,43 @@ func TestCompletionComponent(t *testing.T) {
 		m = sendModifiedAndFeed(m, 'x', tea.ModCtrl)
 		out := stripANSI(viewContent(m))
 
-		assert.Contains(t, out, "▌")
 		assert.NotContains(t, out, "▲")
 		assert.NotContains(t, out, "▼")
-		assert.True(t, hasRightEdgeThumb(out))
+		assert.True(t, hasListScrollbar(out))
+	})
+
+	t.Run("transmits an image scrollbar", func(t *testing.T) {
+		t.Setenv("KITTY_WINDOW_ID", "1")
+		e := editorWithText(t, "")
+		e.SetMode(view.ModeInsert)
+		items := make([]*view.CompletionItem, 0, 12)
+		for i := range 12 {
+			items = append(items, &view.CompletionItem{
+				Label:  "long_completion_" + string(rune('a'+i)),
+				Insert: string(rune('a' + i)),
+				Kind:   "method",
+			})
+		}
+		e.SetLanguageServerController(&completionController{
+			editor: e,
+			items:  items,
+		})
+		km := command.NewKeymaps()
+		m := ui.New(e, km)
+		_, err := builtin.Register(m, km)
+		assert.NoError(t, err)
+		m = resize(m, 80, 24)
+		m2, _ := m.Update(scrollbarTestCell())
+		m = m2.(ui.Model)
+
+		m = sendModifiedAndFeed(m, 'x', tea.ModCtrl)
+		_ = viewContent(m)
+		m2, cmd := m.Update(tea.FocusMsg{})
+		_, raws := collectModelRawMsgs(m2.(ui.Model), cmd)
+
+		assert.True(t, slices.ContainsFunc(raws, func(raw string) bool {
+			return strings.Contains(raw, kittyPNGFormatField)
+		}))
 	})
 
 	t.Run("page down moves selection", func(t *testing.T) {
@@ -1546,10 +1580,10 @@ func updateFg(fg string, parts []string) string {
 	return fg
 }
 
-func hasRightEdgeThumb(out string) bool {
-	for line := range strings.SplitSeq(out, "\n") {
-		trimmed := strings.TrimRight(line, " ")
-		if strings.HasSuffix(trimmed, "▌") {
+// the list's bar marks its cursor in the column just inside the right border
+func hasListScrollbar(out string) bool {
+	for _, mark := range scrollbarThinGlyphs {
+		if strings.Contains(out, string(mark)+"│") {
 			return true
 		}
 	}

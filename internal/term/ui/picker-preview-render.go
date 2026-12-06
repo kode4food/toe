@@ -87,7 +87,7 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 		area:        args.area,
 		stopAtEnd:   true,
 		trackRows:   true,
-		rowMap:      args.rows,
+		rowMap:      args.rowMap,
 		lineCount:   nLines,
 		anchorLine:  anchorLine,
 		vOff:        vOff,
@@ -151,7 +151,7 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 		bar.addMark(args.hlFrom, scrollMarkCursor)
 	}
 	bufRow := renderContentRows(st)
-	args.rows = st.rowMap
+	args.rowMap = st.rowMap
 	if bar != nil {
 		st.scrollbar = bar
 		st.updateScrollbar()

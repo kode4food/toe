@@ -2,6 +2,13 @@
 
 Notable changes to toe.
 
+## 0.4.28
+
+### Interface
+
+- `Alt` bindings on letters and shifted symbols work, such as `Alt+d`, `Alt+C`, `Alt+:`, and `Alt+(`, along with `Alt+p` and `Alt+n` in the signature help popup
+- An unfocused pinned picker dims all of its rows, like other inactive panes
+
 ## 0.4.27
 
 ### Interface

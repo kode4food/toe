@@ -275,10 +275,6 @@ func (p *BinaryPane) pageBytes() int64 {
 	return int64(p.contentRows()) * int64(p.bytesPerRow())
 }
 
-func (p *BinaryPane) scrollbarSlot(offset int64, slots int) int {
-	return int(float64(min(offset, p.size)) / float64(p.size) * float64(slots))
-}
-
 func (p *BinaryPane) scrollbarImageCmd(cx *Context) tea.Cmd {
 	if p.bar.bounds.IsEmpty() {
 		return nil

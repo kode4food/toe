@@ -25,8 +25,8 @@ const (
 	scrollbarBenchLines      = 100
 	scrollbarBenchThumbLines = 300
 	scrollbarBenchBurstMoves = 4
-	scrollbarBenchThumbTop   = 23
-	scrollbarBenchThumbNext  = 24
+	scrollbarBenchThumbTop   = 89
+	scrollbarBenchThumbNext  = 90
 	kittyPNGFormatField      = "f=100"
 )
 

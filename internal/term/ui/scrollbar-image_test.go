@@ -214,7 +214,7 @@ func TestScrollbarImage(t *testing.T) {
 		center := thumb[0] + len(thumb)/2
 		assert.Greater(t, center, lineHeight)
 		assert.Less(t, center, 2*lineHeight)
-		assert.Len(t, thumb, scrollbarTestCell().Height)
+		assert.InDelta(t, scrollbarTestCell().Height/2, len(thumb), 1)
 	})
 
 	t.Run("thumb includes visible EOF padding", func(t *testing.T) {
@@ -257,7 +257,7 @@ func TestScrollbarImage(t *testing.T) {
 		assert.NoError(t, err)
 
 		img := decodeScrollbarImage(t, scrollbarImageTransmit(t, e))
-		assert.Equal(t, scrollbarTestCell().Height, scrollbarThumbEnd(img))
+		assert.InDelta(t, scrollbarTestCell().Height/2, scrollbarThumbEnd(img), 1)
 	})
 
 	t.Run("subpixel scrolling reuses the image", func(t *testing.T) {
@@ -270,7 +270,7 @@ func TestScrollbarImage(t *testing.T) {
 		action.ScrollViewToLine(e, v, scrollbarBenchThumbTop)
 		m, raws := scrollbarImageModelFor(t, e, scrollbarTestCell())
 		img := decodeScrollbarImage(t, raws)
-		assert.Len(t, scrollbarThumbPixels(img), scrollbarTestCell().Height)
+		assert.InDelta(t, scrollbarTestCell().Height/2, len(scrollbarThumbPixels(img)), 1)
 
 		action.ScrollViewToLine(e, v, scrollbarBenchThumbNext)
 		_ = viewContent(m)

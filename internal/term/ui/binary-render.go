@@ -15,12 +15,20 @@ import (
 	"github.com/kode4food/toe/internal/view"
 )
 
-type binaryRowStyles struct {
-	location tui.Style
-	hex      tui.Style
-	chars    tui.Style
-	border   tui.Style
-}
+type (
+	binaryRowStyles struct {
+		location tui.Style
+		hex      tui.Style
+		chars    tui.Style
+		border   tui.Style
+	}
+
+	binaryWindow struct {
+		offset int64
+		end    int64
+		size   int64
+	}
+)
 
 const (
 	binaryGroupBytes     = 8
@@ -116,13 +124,26 @@ func (p *BinaryPane) updateScrollbar(slots int) {
 	if p.cursor < offset || p.cursor >= end {
 		kind = scrollMarkOutsideCursor
 	}
-	bar.marks[min(p.scrollbarSlot(p.cursor, slots), slots-1)] = kind
-	from := min(p.scrollbarSlot(offset, slots), slots-1)
-	to := p.scrollbarSlot(end, slots)
-	bar.thumbSlots = core.Span{
-		From: from,
-		To:   max(to, from+1),
+	w := binaryWindow{
+		offset: offset,
+		end:    end,
+		size:   p.size,
 	}
+	bar.marks[min(w.slot(p.cursor, slots), slots-1)] = kind
+	bar.setBinaryThumb(w)
+}
+
+func (s *scrollbar) setBinaryThumb(w binaryWindow) {
+	slots := s.geom.slots()
+	from := min(w.slot(w.offset, slots), slots-1)
+	s.thumbSlots = core.Span{
+		From: from,
+		To:   max(w.slot(w.end, slots), from+1),
+	}
+}
+
+func (w binaryWindow) slot(at int64, slots int) int {
+	return int(float64(min(at, w.size)) / float64(w.size) * float64(slots))
 }
 
 func (r *renderPass) renderBinaryStatus(buf *tui.Buffer, pane *BinaryPane, y0 int, focused bool) {

@@ -86,6 +86,8 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 		buf:         buf,
 		area:        args.area,
 		stopAtEnd:   true,
+		trackRows:   true,
+		rowMap:      args.rows,
 		lineCount:   nLines,
 		anchorLine:  anchorLine,
 		vOff:        vOff,
@@ -135,7 +137,7 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 		bar.reset(
 			scrollbarGeom{
 				rows:   args.area.Height,
-				maxTop: args.vScroll.end.Line,
+				maxTop: nLines - args.area.Height,
 			},
 			geom.Point{
 				X: args.area.X + args.area.Width - barW,
@@ -149,7 +151,10 @@ func renderPreviewDocInto(buf *tui.Buffer, args *previewDocRender) {
 		bar.addMark(args.hlFrom, scrollMarkCursor)
 	}
 	bufRow := renderContentRows(st)
+	args.rows = st.rowMap
 	if bar != nil {
+		st.scrollbar = bar
+		st.updateScrollbar()
 		bar.draw(args.barPlace, buf)
 	}
 	applyRulers(applyRulersArgs{

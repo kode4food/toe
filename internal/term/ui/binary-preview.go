@@ -69,6 +69,13 @@ func (p *previewBinaryEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geo
 			at.Add(geom.Point{X: contentWidth}),
 			ctx.styles, scroll,
 		)
+		if p.size > 0 {
+			bar.setBinaryThumb(binaryWindow{
+				offset: offset,
+				end:    offset + int64(len(data)),
+				size:   p.size,
+			})
+		}
 		bar.draw(ctx.scrollbarPlacement(), buf)
 	}
 }

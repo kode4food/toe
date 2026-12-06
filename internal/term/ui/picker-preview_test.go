@@ -115,6 +115,21 @@ func TestPickerPreviewScrollbar(t *testing.T) {
 		assert.Equal(t, previewThumbBg, cell.style.bg)
 	})
 
+	t.Run("thumb fills a short file", func(t *testing.T) {
+		e, path := previewEditor(t)
+		assert.NoError(t, os.WriteFile(path, []byte(numberedLines(3)), 0o644))
+		e.Options().Scrollbar = true
+		content := viewContent(previewPicker(e, &pathPickerSource{path: path}))
+
+		top := previewBarAt(t, content)
+		bottom := previewBarPoint(t, content)
+		rows := strings.Split(content, "\n")
+		for y := top.Y; y <= bottom.Y; y++ {
+			cells := rowCells(rows[y])
+			assert.Equal(t, previewThumbBg, cells[top.X].style.bg)
+		}
+	})
+
 	t.Run("clicking the bar scrolls the preview", func(t *testing.T) {
 		m := previewModel(t, true)
 		assert.Contains(t, stripANSI(viewContent(m)), "line 0")

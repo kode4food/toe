@@ -305,12 +305,7 @@ func (p *PickerComponent) listBarPlacement(cx *Context) scrollbarPlacement {
 func (p *PickerComponent) scrollListToRow(y int) {
 	g := p.listBarGeom()
 	row := y - p.list.barBounds.Y
-	top := g.topLineAt(row)
-	// the bar's last row means the end, which its rounding stops short of
-	if row >= g.rows-1 {
-		top = g.maxTop
-	}
-	p.state.list.scroll = top
+	p.state.list.scroll = g.centerViewportAt(row, core.Span{})
 }
 
 func (p *PickerComponent) acceptPreviewClick(cx *Context, click geom.Point) (EventResult, tea.Cmd) {
@@ -539,7 +534,9 @@ func (p *PickerComponent) scrollPreviewToRow(y int) {
 		rows:   p.preview.bounds.Height,
 		maxTop: preview.vScroll.end.Line,
 	}
-	top := core.VisualPos{Line: g.topLineAt(y - p.preview.bounds.Y)}
+	top := core.VisualPos{
+		Line: g.centerViewportAt(y-p.preview.bounds.Y, preview.bar.thumbSlots),
+	}
 	// the bar's last row means the end, which its rounding stops short of
 	if y-p.preview.bounds.Y >= g.rows-1 {
 		top = preview.vScroll.end

@@ -48,7 +48,8 @@ const (
 
 	scrollbarThumbTint = 0.40
 	// the image draws a pixel row per slot, the glyph bar quantizes them
-	scrollbarSlotsPerCell = 48
+	scrollbarSlotsPerCell  = 48
+	scrollbarMinThumbSlots = scrollbarSlotsPerCell / 2
 )
 
 func (s *scrollbar) reset(g scrollbarGeom, at geom.Point, styles *styles, topLine int) {
@@ -129,12 +130,12 @@ func (s *scrollbar) draw(buf *tui.Buffer) {
 func (s *scrollbar) thumbSpan() core.Span {
 	span := s.thumbSlots
 	if span.IsEmpty() {
-		return s.geom.thumbSpan(s.topLine)
+		span = s.geom.thumbSpan(s.topLine)
 	}
-	if span.Len() < scrollbarSlotsPerCell {
-		from := (span.From + span.To - scrollbarSlotsPerCell) / 2
-		span.From = min(max(from, 0), s.geom.slots()-scrollbarSlotsPerCell)
-		span.To = span.From + scrollbarSlotsPerCell
+	if span.Len() < scrollbarMinThumbSlots {
+		from := (span.From + span.To - scrollbarMinThumbSlots) / 2
+		span.From = min(max(from, 0), s.geom.slots()-scrollbarMinThumbSlots)
+		span.To = span.From + scrollbarMinThumbSlots
 	}
 	return span
 }
@@ -177,19 +178,6 @@ func (s scrollbarGeom) thumbEnd(topLine int) int {
 	return min(max(end, s.thumbLen()), s.rows)
 }
 
-func (s scrollbarGeom) topLineAt(row int) int {
-	if s.maxTop <= 0 {
-		return 0
-	}
-	wanted := row - s.thumbLen()/2
-	if wanted <= 0 {
-		return 0
-	}
-	end := min(wanted+s.thumbLen(), s.rows)
-	last := ((end-1)*s.scrollLines() + s.rows - 1) / s.rows
-	return min(max(last-s.rows+1, 0), s.maxTop)
-}
-
 func (s scrollbarGeom) centerViewportAt(row int, thumb core.Span) int {
 	if row <= 0 {
 		return 0
@@ -207,23 +195,10 @@ func (s scrollbarGeom) centerViewportAt(row int, thumb core.Span) int {
 	return min(max(center-page/2, 0), s.maxTop)
 }
 
-// grown to the cell bar's length without favoring either end
 func (s scrollbarGeom) thumbSpan(topLine int) core.Span {
-	length := s.thumbLen() * scrollbarSlotsPerCell
-	if s.maxTop <= 0 {
-		return core.Span{
-			From: 0,
-			To:   length,
-		}
-	}
-	from := s.slotAt(topLine)
-	if grow := length - (s.slotEnd(topLine+s.rows-1) - from); grow > 0 {
-		from -= grow / 2
-	}
-	from = min(max(from, 0), s.slots()-length)
 	return core.Span{
-		From: from,
-		To:   from + length,
+		From: s.slotAt(topLine),
+		To:   s.slotEnd(topLine + s.rows - 1),
 	}
 }
 

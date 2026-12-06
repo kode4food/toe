@@ -198,8 +198,8 @@ func (c *completionComponent) paint(buf *tui.Buffer, pl geom.Area) {
 	c.listBounds = area.Translate(pl.Point)
 	base := styles.item
 	sel := styles.selected
-	match := pickerMatchStyle(cx)
-	selMatch := pickerSelMatchStyle(cx)
+	match := pickerMatchStyle(cx.Theme())
+	selMatch := pickerSelMatchStyle(cx.Theme())
 	info := completionInfoStyle(cx, false)
 	selInfo := completionInfoStyle(cx, true)
 	c.list.resize(len(c.items), area.Height)

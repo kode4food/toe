@@ -46,8 +46,7 @@ func pickerContentStyle(cx *Context) tui.Style {
 	return tui.Style{}.Bg(popup.BgColor())
 }
 
-func pickerCountStyle(cx *Context) tui.Style {
-	th := cx.Theme()
+func pickerCountStyle(th *theme.Theme) tui.Style {
 	bg := tui.Style{}.Bg(th.Get("ui.popup").BgColor())
 	return bg.Fg(th.Get("ui.text.inactive").FgColor())
 }
@@ -58,27 +57,27 @@ func pickerHeaderStyle(cx *Context) tui.Style {
 	return bg.Fg(th.Get("ui.text.focus").FgColor()).Mod(tui.ModifierBold)
 }
 
-func pickerItemStyle(cx *Context) tui.Style {
-	return cx.Theme().Get("ui.menu")
+func pickerItemStyle(th *theme.Theme) tui.Style {
+	return th.Get("ui.menu")
 }
 
-func pickerSelStyle(cx *Context) tui.Style {
-	return cx.Theme().Get("ui.menu.selected")
+func pickerSelStyle(th *theme.Theme) tui.Style {
+	return th.Get("ui.menu.selected")
 }
 
-func pickerSectionStyle(cx *Context) tui.Style {
-	s := cx.Theme().Get("ui.text.directory")
-	return pickerItemStyle(cx).Fg(s.FgColor()).Mod(tui.ModifierBold)
+func pickerSectionStyle(th *theme.Theme) tui.Style {
+	s := th.Get("ui.text.directory")
+	return pickerItemStyle(th).Fg(s.FgColor()).Mod(tui.ModifierBold)
 }
 
-func pickerMatchStyle(cx *Context) tui.Style {
-	s := cx.Theme().Get("ui.picker.match")
-	return pickerItemStyle(cx).Fg(s.FgColor()).Mod(tui.ModifierBold)
+func pickerMatchStyle(th *theme.Theme) tui.Style {
+	s := th.Get("ui.picker.match")
+	return pickerItemStyle(th).Fg(s.FgColor()).Mod(tui.ModifierBold)
 }
 
-func pickerSelMatchStyle(cx *Context) tui.Style {
-	s := cx.Theme().Get("ui.picker.match")
-	return pickerSelStyle(cx).Fg(s.FgColor()).Mod(tui.ModifierBold)
+func pickerSelMatchStyle(th *theme.Theme) tui.Style {
+	s := th.Get("ui.picker.match")
+	return pickerSelStyle(th).Fg(s.FgColor()).Mod(tui.ModifierBold)
 }
 
 func completionIconStyle(cx *Context, kind string, selected bool) tui.Style {
@@ -106,9 +105,9 @@ func completionInfoStyle(cx *Context, selected bool) tui.Style {
 }
 
 func completionBaseStyle(cx *Context, selected bool) tui.Style {
-	base := pickerItemStyle(cx)
+	base := pickerItemStyle(cx.Theme())
 	if selected {
-		base = pickerSelStyle(cx)
+		base = pickerSelStyle(cx.Theme())
 	}
 	return base
 }

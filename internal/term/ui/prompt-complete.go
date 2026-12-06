@@ -127,10 +127,10 @@ func (p *PromptComponent) paintCompletions(buf *tui.Buffer, bounds geom.Area) {
 		item := p.completion.items[i]
 		at := bounds.Add(geom.Point{Y: row})
 		style := styles.item
-		match := pickerMatchStyle(cx).Bg(p.bg)
+		match := pickerMatchStyle(cx.Theme()).Bg(p.bg)
 		if p.completion.list.cursor == i {
 			style = styles.selected
-			match = pickerSelMatchStyle(cx)
+			match = pickerSelMatchStyle(cx.Theme())
 		}
 		buf.FillRange(at, bounds.Width, style)
 		writeMatchedItem(writeMatchedItemArgs{
@@ -201,8 +201,8 @@ type promptCompletionStylesRes struct {
 
 func promptCompletionStyles(cx *Context) promptCompletionStylesRes {
 	return promptCompletionStylesRes{
-		item:     pickerItemStyle(cx),
-		selected: pickerSelStyle(cx),
+		item:     pickerItemStyle(cx.Theme()),
+		selected: pickerSelStyle(cx.Theme()),
 	}
 }
 

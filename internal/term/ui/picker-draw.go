@@ -193,8 +193,26 @@ func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Ar
 func newPickerRender(p *PickerComponent, cx *Context, buf *tui.Buffer) *pickerRender {
 	ps := p.state
 	cols := ps.source.Columns()
-	th := cx.Theme()
-	r := &pickerRender{
+
+	var (
+		th           *theme.Theme
+		background   tui.Color
+		border       tui.Style
+		onBackground func(tui.Style) tui.Style
+	)
+	if p.pane != nil {
+		th = cx.ThemeFor(cx.Editor.Tree().Focus() == p.pane.ID())
+		background = th.Get("ui.background").BgColor()
+		border = th.Get("ui.border").Bg(background)
+		onBackground = func(s tui.Style) tui.Style { return s.Bg(background) }
+	} else {
+		th = cx.Theme()
+		background = th.Get("ui.popup").BgColor()
+		border = pickerFrameStyle(cx)
+		onBackground = func(s tui.Style) tui.Style { return s }
+	}
+
+	return &pickerRender{
 		component:   p,
 		context:     cx,
 		buffer:      buf,
@@ -203,28 +221,17 @@ func newPickerRender(p *PickerComponent, cx *Context, buf *tui.Buffer) *pickerRe
 		matchColumn: ps.source.MatchColumn(),
 		header:      pickerHasHeader(cols) && len(ps.list.matched) > 0,
 		frame: pickerBoxFrame{
-			borderStyle:  pickerFrameStyle(cx),
+			borderStyle:  border,
 			contentStyle: pickerContentStyle(cx),
 			title:        ps.source.Title(),
 			pinGlyph:     p.pinGlyph(cx.Editor.Options().NerdFonts),
 		},
-		itemStyle:   pickerItemStyle(cx),
-		matchStyle:  pickerMatchStyle(cx),
-		selectStyle: pickerSelStyle(cx),
-		selectMatch: pickerSelMatchStyle(cx),
-		section:     pickerSectionStyle(cx),
-		count:       pickerCountStyle(cx),
-		background:  th.Get("ui.popup").BgColor(),
+		itemStyle:   onBackground(pickerItemStyle(th)),
+		matchStyle:  onBackground(pickerMatchStyle(th)),
+		selectStyle: pickerSelStyle(th),
+		selectMatch: pickerSelMatchStyle(th),
+		section:     onBackground(pickerSectionStyle(th)),
+		count:       onBackground(pickerCountStyle(th)),
+		background:  background,
 	}
-	if p.pane != nil {
-		focused := cx.Editor.Tree().Focus() == p.pane.ID()
-		r.theme = cx.ThemeFor(focused)
-		r.background = r.theme.Get("ui.background").BgColor()
-		r.frame.borderStyle = r.theme.Get("ui.border").Bg(r.background)
-		r.itemStyle = r.itemStyle.Bg(r.background)
-		r.matchStyle = r.matchStyle.Bg(r.background)
-		r.section = r.section.Bg(r.background)
-		r.count = r.count.Bg(r.background)
-	}
-	return r
 }

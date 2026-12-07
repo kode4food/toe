@@ -32,7 +32,10 @@ func (p *pickerRender) writePromptRow(area geom.Area) geom.Point {
 	ps := p.component.state
 	buf := p.buffer
 	th := p.theme
-	count := fmt.Sprintf("%d/%d", ps.matchedCount(), ps.itemCount())
+	count := ""
+	if _, ok := ps.source.(NavigablePickerSource); !ok {
+		count = fmt.Sprintf("%d/%d", ps.matchedCount(), ps.itemCount())
+	}
 	cl := runewidth.StringWidth(count)
 
 	queryArea := max(area.Width-2*overlayPadX-1-cl, 0)

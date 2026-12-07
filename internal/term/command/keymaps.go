@@ -220,7 +220,7 @@ func (k *Keymaps) bindCommand(args bindCommandArgs) {
 }
 
 func (k *keyTrieNode) set(ev KeyEvent, child *keyTrieNode) {
-	if _, exists := k.children[ev]; !exists {
+	if _, ok := k.children[ev]; !ok {
 		k.order = append(k.order, ev)
 	}
 	k.children[ev] = child

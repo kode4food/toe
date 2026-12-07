@@ -158,8 +158,7 @@ func (r *imageRegistry) display(a displayArgs) tea.Cmd {
 	if r.placed[a.id] == state {
 		return nil
 	}
-	_, requested := r.placed[a.id]
-	if requested && !r.sent[a.id] {
+	if _, ok := r.placed[a.id]; ok && !r.sent[a.id] {
 		return nil
 	}
 	r.preparePlaceholders(state.cells)
@@ -205,8 +204,8 @@ func (r *imageRegistry) display(a displayArgs) tea.Cmd {
 
 func (r *imageRegistry) land(id uint32, state imageState) bool {
 	r.sent[id] = true
-	prev, shown := r.ready[id]
-	placing := !shown || prev.cells != state.cells
+	prev, ok := r.ready[id]
+	placing := !ok || prev.cells != state.cells
 	superseded := r.placed[id] != state
 	if superseded && placing {
 		r.stale[id] = append(r.stale[id], state.cells)
@@ -214,7 +213,7 @@ func (r *imageRegistry) land(id uint32, state imageState) bool {
 	if superseded {
 		return false
 	}
-	if shown && placing {
+	if ok && placing {
 		r.stale[id] = append(r.stale[id], prev.cells)
 	}
 	r.ready[id] = state

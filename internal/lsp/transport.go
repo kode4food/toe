@@ -116,7 +116,7 @@ func commandEnv(env map[string]string) []string {
 	out := make([]string, 0, len(os.Environ())+len(env))
 	for _, e := range os.Environ() {
 		k, _, _ := strings.Cut(e, "=")
-		if _, override := env[k]; !override {
+		if _, ok := env[k]; !ok {
 			out = append(out, e)
 		}
 	}

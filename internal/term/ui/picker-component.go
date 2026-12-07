@@ -175,17 +175,15 @@ func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
 }
 
 func (c *Context) refreshSavedPicker(p *Picker) tea.Cmd {
-	_, snapshot := p.source.(SnapshotPickerSource)
-	if snapshot && len(p.list.branches) > 0 {
-		p.load.refreshGen++
-		return p.refreshItemsCmd(nil)
-	}
-	if snapshot {
+	if _, ok := p.source.(SnapshotPickerSource); ok {
+		if len(p.list.branches) > 0 {
+			p.load.refreshGen++
+			return p.refreshItemsCmd(nil)
+		}
 		p.refreshItems(false)
 		return nil
 	}
-	_, fileBacked := p.source.(FileBackedPickerSource)
-	if !fileBacked || c.Editor.Options().FileWatch {
+	if _, ok := p.source.(FileBackedPickerSource); !ok || c.Editor.Options().FileWatch {
 		return nil
 	}
 	return p.reload()

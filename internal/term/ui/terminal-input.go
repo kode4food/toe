@@ -142,8 +142,7 @@ func (t *TerminalPane) handleKey(_ *Context, msg tea.KeyPressMsg) (EventResult, 
 }
 
 func (t *TerminalPane) handleMouse(cx *Context, msg tea.Msg) (EventResult, bool) {
-	wheel, isWheel := msg.(tea.MouseWheelMsg)
-	if isWheel && !t.MouseEnabled() {
+	if wheel, ok := msg.(tea.MouseWheelMsg); ok && !t.MouseEnabled() {
 		n := cx.Editor.Options().ScrollLines
 		switch wheel.Button {
 		case tea.MouseWheelUp:

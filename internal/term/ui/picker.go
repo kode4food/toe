@@ -63,14 +63,6 @@ type (
 		rowMap        []viewRowEntry
 	}
 
-	selectedTarget struct {
-		PickerTarget
-		group    int
-		ordinal  int
-		keepFile bool
-		section  bool
-	}
-
 	loadState struct {
 		feedCmd     tea.Cmd
 		cancel      StopFunc
@@ -88,10 +80,6 @@ type (
 	SnapshotPickerSource interface {
 		PickerSource
 		Items() ([]*PickerItem, bool)
-	}
-
-	pickerSnapshotRooter interface {
-		SnapshotRoot() string
 	}
 
 	// PickerFunc constructs a Picker from the editor
@@ -241,6 +229,18 @@ type (
 		Proportions []int
 		Scope       string
 		Order       func(a, b *PickerItem) int
+	}
+
+	pickerSnapshotRooter interface {
+		SnapshotRoot() string
+	}
+
+	selectedTarget struct {
+		PickerTarget
+		group    int
+		ordinal  int
+		keepFile bool
+		section  bool
 	}
 
 	pickerMatch struct {
@@ -442,12 +442,12 @@ func (p *Picker) loadItems() tea.Cmd {
 	if p.load.cancel == nil {
 		p.load.cancel = func() {}
 	}
-	_, static := p.source.(StaticPickerSource)
+	_, ok := p.source.(StaticPickerSource)
 	p.list.sections = nil
 	p.list.hasBranches = false
 	p.list.items = p.takeSections(items)
 	p.pruneBranches()
-	if static {
+	if ok {
 		p.refilter()
 	} else {
 		p.resetMatchesFromItems()
@@ -793,8 +793,7 @@ func (p *Picker) resetMatchesFromItems() {
 }
 
 func (p *Picker) dynamicTriggerCmd() tea.Cmd {
-	_, isDynamic := p.source.(DynamicPickerSource)
-	if !isDynamic {
+	if _, ok := p.source.(DynamicPickerSource); !ok {
 		return nil
 	}
 	if p.load.dynamicStop != nil {
@@ -980,8 +979,8 @@ func itemsAtPath(path string) func(*PickerItem) bool {
 }
 
 func previewEnabled(source PickerSource) bool {
-	_, skip := source.(PickerPreviewSkipper)
-	return !skip
+	_, ok := source.(PickerPreviewSkipper)
+	return !ok
 }
 
 func wantsFileWatchTree(source PickerSource) bool {

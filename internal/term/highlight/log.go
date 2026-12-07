@@ -42,8 +42,8 @@ func logLineSpans(line string, pos int) []Span {
 	if !ok || rest == "" {
 		return nil
 	}
-	scope, known := logScopes[tag]
-	if !known {
+	scope, ok := logScopes[tag]
+	if !ok {
 		return nil
 	}
 	tagEnd := pos + utf8.RuneCountInString(tag)

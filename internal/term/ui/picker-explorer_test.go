@@ -28,6 +28,18 @@ func TestFileExplorer(t *testing.T) {
 		assert.Contains(t, out, "\U000f024b ../")
 	})
 
+	t.Run("omits the match count", func(t *testing.T) {
+		dir := t.TempDir()
+		assert.NoError(t, os.WriteFile(filepath.Join(dir, "alpha.txt"), []byte("x"), 0o644))
+		m := explorerModel(t, dir)
+		cur := m.View().Cursor
+		if !assert.NotNil(t, cur) {
+			return
+		}
+		row := strings.Split(stripANSI(viewContent(m)), "\n")[cur.Y]
+		assert.NotRegexp(t, `\d+/\d+`, row)
+	})
+
 	t.Run("home skips the directory header", func(t *testing.T) {
 		dir := t.TempDir()
 		assert.NoError(t, os.WriteFile(filepath.Join(dir, "alpha.txt"), []byte("x"), 0o644))

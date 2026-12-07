@@ -261,7 +261,8 @@ func parseGitStatus(args parseGitStatusArgs) ([]view.FileChange, error) {
 		if len(entry) < 4 || entry[2] != ' ' {
 			return nil, fmt.Errorf("%w: %q", ErrGitBadStatus, entry)
 		}
-		x, y := entry[0], entry[1]
+		x := entry[0]
+		y := entry[1]
 		st := splitChangeKind(statusCode{
 			staged:   x,
 			unstaged: y,

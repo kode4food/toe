@@ -97,7 +97,8 @@ func (r Range) TextObjectPairSurround(doc Rope, kind TextObjectKind, ch rune, co
 	if err != nil || len(positions) < 2 {
 		return r
 	}
-	anchor, head := positions[0], positions[1]
+	anchor := positions[0]
+	head := positions[1]
 	if kind == TextObjectInside {
 		// Move one grapheme inward from each delimiter
 		anchor = NextGraphemeBoundary(doc, anchor)

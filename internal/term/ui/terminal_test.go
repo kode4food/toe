@@ -764,8 +764,8 @@ func TestTerminalPane(t *testing.T) {
 		want, _ := filepath.EvalSymlinks(path)
 		got, _ := filepath.EvalSymlinks(doc.Path())
 		assert.Equal(t, want, got)
-		_, stillTerm := e.Tree().Get(e.Tree().Focus()).(*ui.TerminalPane)
-		assert.False(t, stillTerm)
+		_, ok = e.Tree().Get(e.Tree().Focus()).(*ui.TerminalPane)
+		assert.False(t, ok)
 	})
 
 	t.Run("OSC 52 syncs nested clipboard writes", func(t *testing.T) {

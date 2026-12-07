@@ -333,8 +333,7 @@ func (s *Session) ensureDiffBase(doc *view.Document) {
 	}
 	id := doc.ID()
 	s.mu.Lock()
-	_, hasDiffer := s.differs[id]
-	if hasDiffer || s.loading[id] {
+	if _, ok := s.differs[id]; ok || s.loading[id] {
 		s.mu.Unlock()
 		return
 	}

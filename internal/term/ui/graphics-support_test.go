@@ -34,8 +34,8 @@ func TestOpenPathImage(t *testing.T) {
 		e, ok, err := openImage(t)
 		assert.NoError(t, err)
 		assert.True(t, ok)
-		_, isImage := e.Tree().Get(e.Tree().Focus()).(*ui.ImagePane)
-		assert.True(t, isImage)
+		_, ok = e.Tree().Get(e.Tree().Focus()).(*ui.ImagePane)
+		assert.True(t, ok)
 	})
 
 	t.Run("supported terminal opens pane", func(t *testing.T) {
@@ -43,8 +43,8 @@ func TestOpenPathImage(t *testing.T) {
 		e, ok, err := openImage(t)
 		assert.NoError(t, err)
 		assert.True(t, ok)
-		_, isImage := e.Tree().Get(e.Tree().Focus()).(*ui.ImagePane)
-		assert.True(t, isImage)
+		_, ok = e.Tree().Get(e.Tree().Focus()).(*ui.ImagePane)
+		assert.True(t, ok)
 	})
 
 	t.Run("executable opens binary pane", func(t *testing.T) {
@@ -57,8 +57,8 @@ func TestOpenPathImage(t *testing.T) {
 		assert.NoError(t, err)
 		assert.True(t, ok)
 		assert.Nil(t, v)
-		_, binary := e.FocusedPane().(*ui.BinaryPane)
-		assert.True(t, binary)
+		_, ok = e.FocusedPane().(*ui.BinaryPane)
+		assert.True(t, ok)
 	})
 
 	t.Run("malformed image remains invalid", func(t *testing.T) {

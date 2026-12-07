@@ -255,12 +255,12 @@ func (m Model) hasImageSurface() bool {
 	if cx.images.graphics && m.hasScrollbarOverlay() {
 		return true
 	}
-	found := false
+	ok := false
 	cx.Editor.Tree().Range(func(p view.Pane) bool {
-		_, found = p.(*ImagePane)
-		return !found
+		_, ok = p.(*ImagePane)
+		return !ok
 	})
-	return found
+	return ok
 }
 
 func (m Model) previewHasImage() bool {

@@ -19,7 +19,8 @@ func TestRopeSliceString(t *testing.T) {
 
 	ranges := [][2]int{{0, 0}, {0, n}, {0, 7}, {3, 9}, {n - 10, n}, {n / 2, n/2 + 5}}
 	for _, rg := range ranges {
-		from, to := rg[0], rg[1]
+		from := rg[0]
+		to := rg[1]
 		want, err := r.Slice(core.Span{
 			From: from,
 			To:   to,

@@ -88,11 +88,11 @@ func (p *Picker) appendBranchMatches(
 
 func (p *Picker) foldBranch(item *PickerItem, folded bool) {
 	target := item.Location.Target
-	branch, loaded := p.list.branches[target]
-	if folded && (!loaded || p.list.query != "") {
+	branch, ok := p.list.branches[target]
+	if folded && (!ok || p.list.query != "") {
 		return
 	}
-	if !loaded {
+	if !ok {
 		branch = loadPickerBranch(item)
 		p.list.branchItems += len(branch.items)
 	}

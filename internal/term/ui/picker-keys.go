@@ -11,7 +11,7 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 	k := FromTeaKey(msg)
 	plain := k.Mods == command.ModNone
 	ps := p.state
-	_, navigable := ps.source.(NavigablePickerSource)
+	_, ok := ps.source.(NavigablePickerSource)
 	p.markDirty()
 	switch {
 	case k.Code.Char == 't' && k.Mods == command.ModCtrl:
@@ -19,7 +19,7 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 	case (k.Code.Special == command.Escape && plain) ||
 		(k.Code.Char == 'c' && k.Mods == command.ModCtrl):
 		return p.dismiss(consumed())
-	case k.Code.Special == command.Enter && k.Mods == command.ModCtrl && navigable:
+	case k.Code.Special == command.Enter && k.Mods == command.ModCtrl && ok:
 		if r, cmd, ok := p.navigateItem(cx, ps, ps.selection()); ok {
 			return r, cmd
 		}

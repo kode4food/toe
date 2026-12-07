@@ -7,7 +7,7 @@ func (t *Tree) PinPane(p Pane) bool {
 	if t.pinned != 0 || t.IsEmpty() || t.area.Width < 2*minPaneWidth+1 {
 		return false
 	}
-	t.attachPinnedPane(p, defaultPinnedPaneRatio)
+	t.attachPinnedPane(p, t.pinRatio)
 	t.setFocus(t.pinned)
 	t.recalculate()
 	return true
@@ -32,6 +32,9 @@ func (t *Tree) LatestDisplaceablePane() (Id, bool) {
 }
 
 func (t *Tree) attachPinnedPane(p Pane, ratio float64) {
+	if ratio <= 0 || ratio >= 1 {
+		ratio = defaultPinnedPaneRatio
+	}
 	content := t.root
 	root := t.allocID()
 	pinned := t.allocID()
@@ -74,6 +77,7 @@ func (t *Tree) removePinnedPane() {
 			t.setFocus(next)
 		}
 	}
+	t.pinRatio = t.nodes[t.root].container.ratios[0]
 	content := t.contentRoot()
 	delete(t.nodes, t.pinned)
 	delete(t.nodes, t.root)

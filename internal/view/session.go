@@ -36,7 +36,7 @@ type (
 	}
 
 	sessPinnedPane struct {
-		Node  sessNode `json:"pane"`
+		Node  sessNode `json:"pane,omitzero"`
 		Ratio float64  `json:"ratio"`
 	}
 
@@ -318,6 +318,8 @@ func (e *Editor) prepareSession(base string, opts map[string]string) *sessEditor
 			Node:  node,
 			Ratio: t.nodes[t.root].container.ratios[0],
 		}
+	} else if t.pinRatio > 0 {
+		s.Pinned = &sessPinnedPane{Ratio: t.pinRatio}
 	}
 	if len(s.Documents) == 0 && !layoutHasReopenablePane(&s.Layout) {
 		return nil

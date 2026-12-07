@@ -2,7 +2,7 @@
 
 Notable changes to toe.
 
-## 0.4.28
+## 0.5.0
 
 ### Interface
 

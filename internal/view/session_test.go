@@ -1249,6 +1249,37 @@ func TestSessionDocumentOffsets(t *testing.T) {
 	assert.Equal(t, want, next.FocusedView().Offset())
 }
 
+func TestSessionPinnedRatio(t *testing.T) {
+	dir := t.TempDir()
+	a := filepath.Join(dir, "a.txt")
+	assert.NoError(t, os.WriteFile(a, []byte("aaa\n"), 0o644))
+	sessionPath := filepath.Join(dir, loader.WorkspaceDirName, view.SessionFile)
+	size := geom.Size{
+		Width:  100,
+		Height: 24,
+	}
+
+	e := view.NewEditor(dir)
+	e.ResizeTree(size)
+	_, err := e.OpenFile(a)
+	assert.NoError(t, err)
+	p := &fakePane{editor: e}
+	assert.True(t, e.Tree().PinPane(p))
+	assert.True(t, e.Tree().GrowFocusedWidth(20))
+	want := p.Area().Width
+	e.Tree().Remove(p.ID())
+	assert.NoError(t, e.SaveSession(sessionPath, nil))
+
+	next := view.NewEditor(dir)
+	next.ResizeTree(size)
+	_, restored, err := next.RestoreSession(sessionPath)
+	assert.NoError(t, err)
+	assert.True(t, restored)
+	q := &fakePane{editor: next}
+	assert.True(t, next.Tree().PinPane(q))
+	assert.Equal(t, want, q.Area().Width)
+}
+
 func (p *fakePane) ID() view.Id {
 	return p.id
 }

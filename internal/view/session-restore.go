@@ -9,7 +9,11 @@ type sessionRestore struct {
 }
 
 func (e *Editor) restoreSessionPinned(t *Tree, pinned *sessPinnedPane, base string) {
-	if pinned == nil || pinned.Node.Kind == "" {
+	if pinned == nil {
+		return
+	}
+	t.pinRatio = pinned.Ratio
+	if pinned.Node.Kind == "" {
 		return
 	}
 	node := &pinned.Node
@@ -26,11 +30,7 @@ func (e *Editor) restoreSessionPinned(t *Tree, pinned *sessPinnedPane, base stri
 	if err != nil || pane == nil {
 		return
 	}
-	ratio := pinned.Ratio
-	if ratio <= 0 || ratio >= 1 {
-		ratio = defaultPinnedPaneRatio
-	}
-	t.attachPinnedPane(pane, ratio)
+	t.attachPinnedPane(pane, pinned.Ratio)
 	t.nodes[t.pinned].focusSeq = node.FocusSeq
 	if node.FocusSeq > t.nodes[t.focus].focusSeq {
 		t.focus = t.pinned

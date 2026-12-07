@@ -1055,3 +1055,22 @@ func TestResizeFocused(t *testing.T) {
 		assert.False(t, ok)
 	})
 }
+
+func TestPinPane(t *testing.T) {
+	t.Run("remembers resized width", func(t *testing.T) {
+		e := view.NewEditor(t.TempDir())
+		e.ResizeTree(geom.Size{
+			Width:  100,
+			Height: 24,
+		})
+		tree := e.Tree()
+		p := &fakePane{editor: e}
+		assert.True(t, tree.PinPane(p))
+		assert.True(t, tree.GrowFocusedWidth(20))
+		want := p.Area().Width
+
+		tree.Remove(p.ID())
+		assert.True(t, tree.PinPane(p))
+		assert.Equal(t, want, p.Area().Width)
+	})
+}

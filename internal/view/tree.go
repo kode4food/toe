@@ -12,6 +12,7 @@ type (
 	Tree struct {
 		root      Id
 		pinned    Id
+		pinRatio  float64
 		focus     Id
 		maximized Id
 		area      geom.Area

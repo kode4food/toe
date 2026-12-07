@@ -16,13 +16,13 @@ func (m Model) WithStartupCmd(cmd tea.Cmd) Model {
 	return m
 }
 
-// WithStartupMessage sets a status bar message for the first frame
+// WithStartupMessage shows a warning toast on the first frame
 func (m Model) WithStartupMessage(msg string) Model {
 	if msg == "" {
 		m.component.clearCommandMessage()
 		return m
 	}
-	m.component.setStatusMessage(msg)
+	m.component.pushToast(msg, toastWarning)
 	return m
 }
 

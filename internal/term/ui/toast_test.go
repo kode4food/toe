@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/highlight"
+	"github.com/kode4food/toe/internal/term/theme"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/view"
@@ -175,6 +177,22 @@ func TestToasts(t *testing.T) {
 			foregrounds(rawToastRow(m, "assert.AnError")),
 		)
 		assert.NotEmpty(t, content)
+	})
+
+	t.Run("startup message is a warning", func(t *testing.T) {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		t.Setenv("COLORTERM", "truecolor")
+		e := view.NewEditor(t.TempDir())
+		e.Options().Theme = "mocha"
+		th, err := theme.Load("mocha")
+		assert.NoError(t, err)
+		r, g, b, _ := th.Get("ui.log.warning").FgColor().RGBA()
+		warning := fmt.Sprintf("%d;%d;%d", r>>8, g>>8, b>>8)
+
+		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)
+		m = settled(m.WithStartupMessage("trust me"))
+
+		assert.Contains(t, foregrounds(rawToastRow(m, "trust me")), warning)
 	})
 
 	t.Run("starts off screen when animating", func(t *testing.T) {

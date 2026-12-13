@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/toml"
 )
 
@@ -37,14 +38,14 @@ func ThemeNames() []string {
 
 // LoadThemeTOML reads an embedded theme, resolving its inherits chain
 func LoadThemeTOML(name string) (map[string]any, error) {
-	return loadThemeTOML(name, map[string]bool{})
+	return loadThemeTOML(name, set.Set[string]{})
 }
 
-func loadThemeTOML(name string, seen map[string]bool) (map[string]any, error) {
-	if seen[name] {
+func loadThemeTOML(name string, seen set.Set[string]) (map[string]any, error) {
+	if seen.Contains(name) {
 		return nil, fmt.Errorf("%w: %s", ErrThemeCycle, name)
 	}
-	seen[name] = true
+	seen.Add(name)
 	data, err := themeFS.ReadFile("assets/themes/" + name + ".toml")
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrThemeNotFound, name)
@@ -56,7 +57,7 @@ func loadThemeTOML(name string, seen map[string]bool) (map[string]any, error) {
 	return resolveInherits(theme, seen)
 }
 
-func resolveInherits(theme map[string]any, seen map[string]bool) (map[string]any, error) {
+func resolveInherits(theme map[string]any, seen set.Set[string]) (map[string]any, error) {
 	parent, ok := theme["inherits"].(string)
 	if !ok {
 		return theme, nil

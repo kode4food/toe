@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -14,7 +15,7 @@ type (
 		Source    string          `json:"source"`
 		Query     string          `json:"query,omitempty"`
 		Selected  PickerTarget    `json:"selected"`
-		Branches  map[string]bool `json:"branches,omitempty"`
+		Branches  set.Set[string] `json:"branches,omitempty"`
 		Locations []view.Location `json:"locations,omitempty"`
 		Symbols   []view.Symbol   `json:"symbols,omitempty"`
 		root      string
@@ -146,11 +147,14 @@ func (p *pickerPane) session() *pickerSession {
 	if rooted, ok := state.source.(pickerSnapshotRooter); ok {
 		s.root = rooted.SnapshotRoot()
 	}
-	if len(state.list.branches) > 0 {
-		s.Branches = make(map[string]bool, len(state.list.branches))
-		for key, branch := range state.list.branches {
-			s.Branches[key.Path] = branch.expanded
+	for key, branch := range state.list.branches {
+		if !branch.expanded {
+			continue
 		}
+		if s.Branches == nil {
+			s.Branches = set.Set[string]{}
+		}
+		s.Branches.Add(key.Path)
 	}
 	switch source := state.source.(type) {
 	case *lspLocationSource:
@@ -165,14 +169,13 @@ func (p *pickerPane) session() *pickerSession {
 	return s
 }
 
-func (p *Picker) restoreSessionBranches(items []*PickerItem, saved map[string]bool) {
-	if len(saved) == 0 {
+func (p *Picker) restoreSessionBranches(items []*PickerItem, saved set.Set[string]) {
+	if saved.IsEmpty() {
 		return
 	}
 	for _, item := range items {
 		target := item.Location.Target
-		expanded, ok := saved[target.Path]
-		if item.LoadChildren == nil || !ok {
+		if item.LoadChildren == nil || !saved.Contains(target.Path) {
 			continue
 		}
 		branch := loadPickerBranch(item)
@@ -182,7 +185,7 @@ func (p *Picker) restoreSessionBranches(items []*PickerItem, saved map[string]bo
 		if p.list.branches == nil {
 			p.list.branches = map[PickerTarget]pickerBranch{}
 		}
-		branch.expanded = expanded
+		branch.expanded = true
 		p.list.branches[target] = branch
 		p.list.branchItems += len(branch.items)
 		p.restoreSessionBranches(branch.items, saved)

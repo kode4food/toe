@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view/language"
 	"github.com/kode4food/toe/internal/view/register"
 )
@@ -360,15 +361,15 @@ func (e *Editor) Views() []struct {
 
 // VisibleDocuments returns the deduplicated documents currently shown in a pane
 func (e *Editor) VisibleDocuments() []*Document {
-	seen := map[DocumentId]bool{}
+	seen := set.Set[DocumentId]{}
 	var out []*Document
 	e.panes.tree.Range(func(p Pane) bool {
 		v, ok := p.(*View)
-		if !ok || seen[v.docID] {
+		if !ok || seen.Contains(v.docID) {
 			return true
 		}
 		if doc, ok := e.documents.byID[v.docID]; ok {
-			seen[v.docID] = true
+			seen.Add(v.docID)
 			out = append(out, doc)
 		}
 		return true

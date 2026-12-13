@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/kode4food/toe/internal/set"
 )
 
 // WorkspaceFiles names a global settings file and the workspace file merged over it, alongside the
@@ -190,20 +192,20 @@ type updateWorkspaceSetArgs struct {
 
 func updateWorkspaceSet(args updateWorkspaceSetArgs) error {
 	path := args.path
-	set := map[string]bool{}
+	entries := set.Set[string]{}
 	if data, err := os.ReadFile(path); err == nil {
 		for line := range strings.SplitSeq(string(data), "\n") {
 			if line != "" {
-				set[line] = true
+				entries.Add(line)
 			}
 		}
 	}
 	if args.add {
-		set[args.workspace] = true
+		entries.Add(args.workspace)
 	} else {
-		delete(set, args.workspace)
+		entries.Remove(args.workspace)
 	}
-	lines := slices.Sorted(maps.Keys(set))
+	lines := slices.Sorted(maps.Keys(entries))
 	text := ""
 	if len(lines) > 0 {
 		text = strings.Join(lines, "\n") + "\n"

@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/rjeczalik/notify"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -258,7 +259,7 @@ func (w *fileWatcher) nextPath() (string, bool) {
 }
 
 func (w *fileWatcher) coalesce(first string) []string {
-	paths := map[string]struct{}{first: {}}
+	paths := set.Of(first)
 	quiet := time.NewTimer(fileWatchQuiet)
 	defer quiet.Stop()
 	limit := time.NewTimer(fileWatchMaxDelay)
@@ -267,7 +268,7 @@ func (w *fileWatcher) coalesce(first string) []string {
 		select {
 		case ev := <-w.events:
 			if w.wants(ev.path) && ev.registration.active.Load() {
-				paths[ev.path] = struct{}{}
+				paths.Add(ev.path)
 				quiet.Reset(fileWatchQuiet)
 			}
 			continue

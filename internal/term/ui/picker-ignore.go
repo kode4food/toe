@@ -10,6 +10,7 @@ import (
 	ignore "github.com/sabhiram/go-gitignore"
 
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 )
 
 type (
@@ -46,24 +47,24 @@ type (
 	}
 )
 
-var excludedPickerTypes = map[string]struct{}{
-	".zip":  {},
-	".gz":   {},
-	".bz2":  {},
-	".zst":  {},
-	".lzo":  {},
-	".sz":   {},
-	".tgz":  {},
-	".tbz2": {},
-	".lz":   {},
-	".lz4":  {},
-	".lzma": {},
-	".z":    {},
-	".xz":   {},
-	".7z":   {},
-	".rar":  {},
-	".cab":  {},
-}
+var excludedPickerTypes = set.Of(
+	".zip",
+	".gz",
+	".bz2",
+	".zst",
+	".lzo",
+	".sz",
+	".tgz",
+	".tbz2",
+	".lz",
+	".lz4",
+	".lzma",
+	".z",
+	".xz",
+	".7z",
+	".rar",
+	".cab",
+)
 
 // SkipPickerPathArgs holds the entry a picker file-walk is considering and the ignore state to test
 // it against
@@ -258,6 +259,5 @@ func readGitExcludesFile(path string) string {
 
 func isExcludedPickerType(name string) bool {
 	ext := strings.ToLower(filepath.Ext(name))
-	_, ok := excludedPickerTypes[ext]
-	return ok
+	return excludedPickerTypes.Contains(ext)
 }

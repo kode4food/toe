@@ -14,6 +14,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/builtin"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
@@ -1268,10 +1269,10 @@ func backgrounds(line string) []string {
 
 func colorsIn(re *regexp.Regexp, line string) []string {
 	var out []string
-	seen := map[string]bool{}
+	seen := set.Set[string]{}
 	for _, m := range re.FindAllStringSubmatch(line, -1) {
-		if !seen[m[1]] {
-			seen[m[1]] = true
+		if !seen.Contains(m[1]) {
+			seen.Add(m[1])
 			out = append(out, m[1])
 		}
 	}

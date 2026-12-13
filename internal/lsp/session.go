@@ -8,6 +8,7 @@ import (
 	"go.lsp.dev/protocol"
 
 	"github.com/kode4food/toe/internal/debounce"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 	"github.com/kode4food/toe/internal/view/language"
 )
@@ -87,8 +88,8 @@ func NewSession(ctx context.Context, e *view.Editor) *Session {
 		},
 		docs: docState{
 			serverNames: map[view.DocumentId][]string{},
-			opened:      map[view.DocumentId]bool{},
-			pendingOpen: map[view.DocumentId]bool{},
+			opened:      set.Set[view.DocumentId]{},
+			pendingOpen: set.Set[view.DocumentId]{},
 			diagIDs:     map[view.DocumentId]map[string]string{},
 		},
 		candidates: candidateState{

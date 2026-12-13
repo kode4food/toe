@@ -2,6 +2,7 @@ package action
 
 import (
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -27,15 +28,15 @@ func InsertChar(e *view.Editor, ch rune) {
 	changes := make([]core.Change, 0, len(ranges))
 	staged := make([]core.Range, len(ranges))
 	paired := make([]bool, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 
 	for i, r := range ranges {
 		pos := r.Cursor(text)
 		staged[i] = r
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		if pairEnabled {
 			if change, newR, ok := core.HookInsert(text, r, ch, pairs); ok {
 				changes = append(changes, change)
@@ -92,13 +93,13 @@ func InsertText(e *view.Editor, value string) {
 	sel := doc.SelectionFor(v.ID())
 	ranges := sel.Ranges()
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		pos := r.Cursor(text)
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		changes = append(changes, core.TextChange(core.Span{
 			From: pos,
 			To:   pos,

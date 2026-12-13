@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/rjeczalik/notify"
 	"go.lsp.dev/protocol"
 	"go.lsp.dev/uri"
@@ -20,7 +21,7 @@ type (
 	fsWatcher struct {
 		events chan notify.EventInfo
 		done   chan struct{}
-		roots  map[string]struct{}
+		roots  set.Set[string]
 	}
 
 	fileWatchEvent struct {

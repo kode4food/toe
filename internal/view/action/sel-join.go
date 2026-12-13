@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -54,7 +55,7 @@ func joinSelectionsImpl(e *view.Editor, withSpace bool) {
 	})
 
 	var spans []commentSpan
-	dedup := map[joinDedupKey]bool{}
+	dedup := set.Set[joinDedupKey]{}
 
 	for _, r := range sel.Ranges() {
 		lr, err := r.LineSpan(text)
@@ -88,10 +89,10 @@ func joinSelectionsImpl(e *view.Editor, withSpace bool) {
 				lineEnd: span.from,
 				skip:    span.to,
 			}
-			if dedup[key] {
+			if dedup.Contains(key) {
 				continue
 			}
-			dedup[key] = true
+			dedup.Add(key)
 			spans = append(spans, span)
 		}
 	}

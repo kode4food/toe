@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -157,7 +158,7 @@ func addNewlineImpl(e *view.Editor, above bool) {
 	nl := strings.Repeat(string(doc.LineEnding()), count)
 	text := doc.Text()
 	sel := doc.SelectionFor(v.ID())
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	changes := make([]core.Change, 0, len(sel.Ranges()))
 	for _, r := range sel.Ranges() {
 		lr, err := r.LineSpan(text)
@@ -174,10 +175,10 @@ func addNewlineImpl(e *view.Editor, above bool) {
 		if err != nil {
 			continue
 		}
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		changes = append(changes, core.TextChange(core.Span{
 			From: pos,
 			To:   pos,

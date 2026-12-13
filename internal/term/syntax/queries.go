@@ -3,6 +3,8 @@ package syntax
 import (
 	"embed"
 	"strings"
+
+	"github.com/kode4food/toe/internal/set"
 )
 
 //go:embed queries
@@ -26,14 +28,14 @@ func embeddedInjectionQuery(lang string) ([]byte, bool) {
 	return resolveQueryDir(resolveQueryDirArgs{
 		dir:  "queries/injections",
 		lang: lang,
-	}, map[string]bool{})
+	}, set.Set[string]{})
 }
 
 func embeddedTextobjectQuery(lang string) ([]byte, bool) {
 	return resolveQueryDir(resolveQueryDirArgs{
 		dir:  "queries/textobjects",
 		lang: lang,
-	}, map[string]bool{})
+	}, set.Set[string]{})
 }
 
 type resolveQueryDirArgs struct {
@@ -41,12 +43,12 @@ type resolveQueryDirArgs struct {
 	lang string
 }
 
-func resolveQueryDir(ref resolveQueryDirArgs, seen map[string]bool) ([]byte, bool) {
+func resolveQueryDir(ref resolveQueryDirArgs, seen set.Set[string]) ([]byte, bool) {
 	lang := ref.lang
-	if seen[lang] {
+	if seen.Contains(lang) {
 		return nil, false
 	}
-	seen[lang] = true
+	seen.Add(lang)
 	data, err := queryFS.ReadFile(ref.dir + "/" + lang + ".scm")
 	if err != nil {
 		return nil, false

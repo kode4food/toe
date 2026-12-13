@@ -2,7 +2,9 @@ package lsp
 
 import (
 	"errors"
+	"slices"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 	"github.com/kode4food/toe/internal/view/language"
 )
@@ -148,20 +150,17 @@ func (s *Session) clearDocumentHighlightsForServers(names []string) {
 	if len(names) == 0 {
 		return
 	}
-	selected := make(map[string]bool, len(names))
+	selected := make(set.Set[string], len(names))
 	for _, name := range names {
-		selected[name] = true
+		selected.Add(name)
 	}
 	for _, doc := range s.editor.AllDocuments() {
 		lang := s.languageForDocument(doc)
 		if lang == nil {
 			continue
 		}
-		for _, name := range serverNames(lang.LanguageServers) {
-			if selected[name] {
-				doc.ClearAllDocumentHighlights()
-				break
-			}
+		if slices.ContainsFunc(serverNames(lang.LanguageServers), selected.Contains) {
+			doc.ClearAllDocumentHighlights()
 		}
 	}
 }

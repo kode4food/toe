@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -29,14 +30,14 @@ func InsertNewline(e *view.Editor) {
 	changes := make([]core.Change, 0, len(ranges))
 	targets := make([]int, len(ranges))
 	targetOffs := make([]int, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for i, r := range ranges {
 		pos := r.Cursor(text)
-		if seen[pos] {
+		if seen.Contains(pos) {
 			targets[i] = pos
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		line, err := text.CharToLine(pos)
 		if err != nil {
 			targets[i] = pos

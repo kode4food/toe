@@ -14,6 +14,7 @@ import (
 	"go.lsp.dev/uri"
 
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 	"github.com/kode4food/toe/internal/view/language"
 )
@@ -361,12 +362,12 @@ func loadLanguages(cwd string) language.Languages {
 
 func serverNames(names []string) []string {
 	out := make([]string, 0, len(names))
-	seen := map[string]bool{}
+	seen := set.Set[string]{}
 	for _, name := range names {
-		if name == "" || seen[name] {
+		if name == "" || seen.Contains(name) {
 			continue
 		}
-		seen[name] = true
+		seen.Add(name)
 		out = append(out, name)
 	}
 	return out
@@ -377,13 +378,13 @@ func selectLanguageServers(lang *language.Language, requested []string) ([]strin
 	if len(requested) == 0 {
 		return names, nil
 	}
-	valid := make(map[string]bool, len(names))
+	valid := make(set.Set[string], len(names))
 	for _, name := range names {
-		valid[name] = true
+		valid.Add(name)
 	}
 	out := make([]string, 0, len(requested))
 	for _, name := range requested {
-		if !valid[name] {
+		if !valid.Contains(name) {
 			return nil, fmt.Errorf("%w: %s", view.ErrUnknownLanguageServer, name)
 		}
 		out = append(out, name)

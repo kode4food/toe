@@ -6,6 +6,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -33,14 +34,14 @@ func (r *renderPass) prepareContentRender(target *contentRenderTarget) *contentR
 	allRanges := sel.Ranges()
 	primaryIdx := sel.PrimaryIndex()
 	selSpans := make([]selectionSpan, 0, len(allRanges))
-	cursorLines := make(map[int]struct{}, len(allRanges))
+	cursorLines := make(set.Set[int], len(allRanges))
 	for _, rng := range allRanges {
 		at := rng.Cursor(text)
 		line, err := text.CharToLine(at)
 		if err != nil {
 			line = -1
 		} else {
-			cursorLines[line] = struct{}{}
+			cursorLines.Add(line)
 		}
 		selSpans = append(selSpans, selectionSpan{
 			from:   rng.From(),

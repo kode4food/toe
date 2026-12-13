@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -45,7 +46,7 @@ func incrementImpl(e *view.Editor, sign int) {
 		increaseBy = sign
 	}
 	changes := make([]core.Change, 0, len(sel.Ranges()))
-	seenKey := map[selectionBoundsKey]bool{}
+	seenKey := set.Set[selectionBoundsKey]{}
 	for _, r := range sel.Ranges() {
 		from, to := r.From(), r.To()
 		if from == to {
@@ -56,10 +57,10 @@ func incrementImpl(e *view.Editor, sign int) {
 			from: from,
 			to:   to,
 		}
-		if seenKey[key] {
+		if seenKey.Contains(key) {
 			continue
 		}
-		seenKey[key] = true
+		seenKey.Add(key)
 		slice, err := text.Slice(core.Span{
 			From: from,
 			To:   to,

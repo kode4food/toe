@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -23,7 +24,7 @@ type (
 	pickerWalker struct {
 		root     string
 		rootReal string
-		seen     map[string]bool
+		seen     set.Set[string]
 		done     <-chan struct{}
 		visit    pickerVisitor
 	}
@@ -135,10 +136,10 @@ func (f *filePickerSource) Accept(item *ui.PickerItem, action ui.PickerAcceptAct
 func (w *pickerWalker) walkDir(dir string) bool {
 	realDir, err := filepath.EvalSymlinks(dir)
 	if err == nil {
-		if w.seen[realDir] {
+		if w.seen.Contains(realDir) {
 			return true
 		}
-		w.seen[realDir] = true
+		w.seen.Add(realDir)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -288,7 +289,7 @@ func walkPickerFiles(root string, done <-chan struct{}, visit pickerVisitor) {
 	w := &pickerWalker{
 		root:     root,
 		rootReal: rootReal,
-		seen:     map[string]bool{},
+		seen:     set.Set[string]{},
 		done:     done,
 		visit:    visit,
 	}

@@ -2,6 +2,7 @@ package action
 
 import (
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -27,16 +28,16 @@ func DeleteCharBackward(e *view.Editor) {
 	indentWidth := doc.IndentStyle().IndentWidth(tabWidth)
 
 	entries := make([]insertEntry, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	pairs, pairEnabled := autoPairsForDocument(e, doc)
 
 	for _, r := range ranges {
 		pos := r.Cursor(text)
-		if pos == 0 || seen[pos] {
+		if pos == 0 || seen.Contains(pos) {
 			entries = append(entries, insertEntry{})
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		// Dedent: if everything from line start to cursor is whitespace, delete one indent unit
 		del, ok := dedentDelete(dedentDeleteArgs{
 			text:        text,

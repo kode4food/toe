@@ -9,6 +9,7 @@ import (
 	"github.com/rjeczalik/notify"
 
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/set"
 )
 
 func (s *Session) ensureFileWatcher() {
@@ -21,7 +22,7 @@ func (s *Session) ensureFileWatcher() {
 		state := &fsWatcher{
 			events: make(chan notify.EventInfo, 256),
 			done:   make(chan struct{}),
-			roots:  map[string]struct{}{},
+			roots:  set.Set[string]{},
 		}
 		s.watch.watcher = state
 		go s.runFileWatcher(state)
@@ -45,7 +46,7 @@ func (s *Session) closeFileWatcher() {
 }
 
 func (s *Session) fileWatchRoots() []string {
-	seen := map[string]struct{}{}
+	seen := set.Set[string]{}
 	var out []string
 	add := func(path string) {
 		if path == "" {
@@ -56,10 +57,10 @@ func (s *Session) fileWatchRoots() []string {
 			return
 		}
 		abs = filepath.Clean(abs)
-		if _, ok := seen[abs]; ok {
+		if seen.Contains(abs) {
 			return
 		}
-		seen[abs] = struct{}{}
+		seen.Add(abs)
 		out = append(out, abs)
 	}
 	add(s.cwd)
@@ -138,18 +139,18 @@ func (s *Session) addFileWatchRoot(root string) {
 		s.watch.Unlock()
 		return
 	}
-	if _, ok := state.roots[root]; ok {
+	if state.roots.Contains(root) {
 		s.watch.Unlock()
 		return
 	}
-	state.roots[root] = struct{}{}
+	state.roots.Add(root)
 	s.watch.Unlock()
 	err := notify.Watch(filepath.Join(root, "..."), state.events, notify.All)
 	if err == nil {
 		return
 	}
 	s.watch.Lock()
-	delete(state.roots, root)
+	state.roots.Remove(root)
 	s.watch.Unlock()
 	s.editor.SetStatusMsg(i18n.Text(
 		i18n.StatusFileWatchUnavailable, i18n.Vars{"error": err},

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -178,13 +179,13 @@ func ReadFile(e *view.Editor, path string) error {
 	sel := doc.SelectionFor(v.ID())
 	ranges := sel.Ranges()
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		pos := r.From()
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		changes = append(changes, core.TextChange(core.Span{
 			From: pos,
 			To:   pos,
@@ -237,13 +238,13 @@ func shellOutputAt(
 	sel := doc.SelectionFor(v.ID())
 	ranges := sel.Ranges()
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		p := pos(r)
-		if seen[p] {
+		if seen.Contains(p) {
 			continue
 		}
-		seen[p] = true
+		seen.Add(p)
 		changes = append(changes, core.TextChange(core.Span{
 			From: p,
 			To:   p,

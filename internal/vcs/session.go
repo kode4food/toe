@@ -13,6 +13,7 @@ import (
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/debounce"
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -26,7 +27,7 @@ type (
 		differs   map[view.DocumentId]*Differ
 		heads     map[view.DocumentId]string
 		headIDs   map[view.DocumentId]string
-		loading   map[view.DocumentId]bool
+		loading   set.Set[view.DocumentId]
 		updates   chan struct{}
 		reloads   *debounce.Keyed[view.DocumentId]
 		refreshes *debounce.Debouncer
@@ -88,7 +89,7 @@ func Attach(e *view.Editor) *Session {
 		differs:   map[view.DocumentId]*Differ{},
 		heads:     map[view.DocumentId]string{},
 		headIDs:   map[view.DocumentId]string{},
-		loading:   map[view.DocumentId]bool{},
+		loading:   set.Set[view.DocumentId]{},
 		updates:   make(chan struct{}, 1),
 		reloads:   debounce.NewKeyed[view.DocumentId](reloadDelay),
 		refreshes: debounce.New(reloadDelay),
@@ -201,10 +202,10 @@ func (s *Session) ChangedFiles() ([]view.FileChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	unstaged := make(map[string]struct{}, len(changes))
+	unstaged := make(set.Set[string], len(changes))
 	for _, fc := range changes {
 		if !fc.Staged {
-			unstaged[loader.CanonicalPath(fc.Path)] = struct{}{}
+			unstaged.Add(loader.CanonicalPath(fc.Path))
 		}
 	}
 	cwd := loader.CanonicalPath(s.editor.Cwd())
@@ -214,7 +215,7 @@ func (s *Session) ChangedFiles() ([]view.FileChange, error) {
 			continue
 		}
 		canon := loader.CanonicalPath(path)
-		if _, ok := unstaged[canon]; ok {
+		if unstaged.Contains(canon) {
 			continue
 		}
 		rel, err := filepath.Rel(cwd, canon)
@@ -333,17 +334,17 @@ func (s *Session) ensureDiffBase(doc *view.Document) {
 	}
 	id := doc.ID()
 	s.mu.Lock()
-	if _, ok := s.differs[id]; ok || s.loading[id] {
+	if _, ok := s.differs[id]; ok || s.loading.Contains(id) {
 		s.mu.Unlock()
 		return
 	}
-	s.loading[id] = true
+	s.loading.Add(id)
 	s.mu.Unlock()
 	text := doc.Text()
 	go func() {
 		s.loadDiffBase(doc, path, text)
 		s.mu.Lock()
-		delete(s.loading, id)
+		s.loading.Remove(id)
 		s.mu.Unlock()
 	}()
 }

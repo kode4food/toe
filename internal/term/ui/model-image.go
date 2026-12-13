@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi/kitty"
 
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -19,7 +20,7 @@ type (
 	imageRegistry struct {
 		placed       map[uint32]imageState
 		ready        map[uint32]imageState
-		sent         map[uint32]bool
+		sent         set.Set[uint32]
 		stale        map[uint32][]geom.Size
 		used         map[uint32]int
 		placeholders map[geom.Size][]string
@@ -67,7 +68,7 @@ func newImageRegistry() *imageRegistry {
 	return &imageRegistry{
 		placed:       map[uint32]imageState{},
 		ready:        map[uint32]imageState{},
-		sent:         map[uint32]bool{},
+		sent:         set.Set[uint32]{},
 		stale:        map[uint32][]geom.Size{},
 		used:         map[uint32]int{},
 		placeholders: map[geom.Size][]string{},
@@ -158,13 +159,13 @@ func (r *imageRegistry) display(a displayArgs) tea.Cmd {
 	if r.placed[a.id] == state {
 		return nil
 	}
-	if _, ok := r.placed[a.id]; ok && !r.sent[a.id] {
+	if _, ok := r.placed[a.id]; ok && !r.sent.Contains(a.id) {
 		return nil
 	}
 	r.preparePlaceholders(state.cells)
 	prev := r.placed[a.id]
 	r.placed[a.id] = state
-	if r.sent[a.id] && prev.cells != state.cells && prev.rev == state.rev {
+	if r.sent.Contains(a.id) && prev.cells != state.cells && prev.rev == state.rev {
 		put := r.dropStale(a.id, state.cells) + putSeq(a.id, state.cells)
 		return func() tea.Msg {
 			return imageTransmitMsg{
@@ -176,7 +177,7 @@ func (r *imageRegistry) display(a displayArgs) tea.Cmd {
 	}
 	evict := r.evict(a.id)
 	remote := r.remote
-	first := !r.sent[a.id]
+	first := !r.sent.Contains(a.id)
 	return func() tea.Msg {
 		if first {
 			time.Sleep(imageTransmitDelay)
@@ -203,7 +204,7 @@ func (r *imageRegistry) display(a displayArgs) tea.Cmd {
 }
 
 func (r *imageRegistry) land(id uint32, state imageState) bool {
-	r.sent[id] = true
+	r.sent.Add(id)
 	prev, ok := r.ready[id]
 	placing := !ok || prev.cells != state.cells
 	superseded := r.placed[id] != state

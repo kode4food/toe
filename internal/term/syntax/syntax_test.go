@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/highlight"
 	"github.com/kode4food/toe/internal/term/syntax"
 	"github.com/kode4food/toe/internal/view/language"
@@ -37,13 +38,13 @@ func TestHasHighlightQuery(t *testing.T) {
 func TestSupportedLanguageEntries(t *testing.T) {
 	langs, ok := language.LoadBundledLanguages()
 	assert.True(t, ok)
-	names := map[string]bool{}
+	names := set.Set[string]{}
 	for _, lang := range langs.Languages {
-		names[lang.Name] = true
+		names.Add(lang.Name)
 	}
 	for _, lang := range syntax.SupportedLanguages() {
 		t.Run(lang, func(t *testing.T) {
-			assert.True(t, names[lang])
+			assert.True(t, names.Contains(lang))
 			assert.True(t, syntax.HasHighlightQuery(lang))
 		})
 	}
@@ -178,12 +179,12 @@ func TestTokenizeGoScopes(t *testing.T) {
 		Lang: "go",
 	})
 
-	scopes := make(map[string]bool)
+	scopes := make(set.Set[string])
 	for _, sp := range spans {
-		scopes[sp.Scope] = true
+		scopes.Add(sp.Scope)
 	}
 	// "package" and "func" are keywords, so expect a keyword scope
-	assert.True(t, scopes["keyword"] || scopes["keyword.function"],
+	assert.True(t, scopes.Contains("keyword") || scopes.Contains("keyword.function"),
 		"expected keyword scope in go source")
 }
 

@@ -2,6 +2,7 @@ package action
 
 import (
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -23,13 +24,13 @@ func DeleteCharForward(e *view.Editor) {
 	ranges := sel.Ranges()
 
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		pos := r.Cursor(text)
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		next := core.NthNextGraphemeBoundary(text, core.GraphemeStep{
 			From:  pos,
 			Count: 1,
@@ -69,13 +70,13 @@ func DeleteWordBackward(e *view.Editor) {
 	ranges := sel.Ranges()
 
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		pos := r.Cursor(text)
-		if pos == 0 || seen[pos] {
+		if pos == 0 || seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		wordStart := core.MovePrevWordStart(text, core.PointRange(pos), 1).From()
 		changes = append(changes, core.DeleteChange(core.Span{
 			From: wordStart,
@@ -108,13 +109,13 @@ func DeleteWordForward(e *view.Editor) {
 	ranges := sel.Ranges()
 
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		pos := r.Cursor(text)
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		wordEnd := core.MoveNextWordEnd(text, core.PointRange(pos), 1).To()
 		if wordEnd <= pos {
 			continue

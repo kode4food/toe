@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/vcs"
@@ -326,11 +327,11 @@ func TestScrollbar(t *testing.T) {
 
 		cells := scrollbarCells(t, viewContent(m), scrollbarRows)
 
-		glyphs := map[string]bool{}
+		glyphs := set.Set[string]{}
 		for _, row := range markRows(cells) {
-			glyphs[string(cells[row].glyph)] = true
+			glyphs.Add(string(cells[row].glyph))
 		}
-		assert.True(t, glyphs[scrollbarFullGlyph])
+		assert.True(t, glyphs.Contains(scrollbarFullGlyph))
 	})
 
 	t.Run("a hunk reads as one continuous span", func(t *testing.T) {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 )
 
 type (
@@ -141,7 +142,7 @@ func (e *Editor) RestoreSession(path string) (map[string]string, bool, error) {
 		return nil, false, err
 	}
 	reopenable := layoutHasReopenablePane(&s.Layout)
-	shown := map[int]bool{}
+	shown := set.Set[int]{}
 	layoutShownDocuments(&s.Layout, shown)
 	base := sessionBase(path)
 
@@ -163,7 +164,7 @@ func (e *Editor) RestoreSession(path string) (map[string]string, bool, error) {
 			}
 			_, err = os.Stat(absPath)
 			if err != nil &&
-				(!errors.Is(err, os.ErrNotExist) || !shown[i+1]) {
+				(!errors.Is(err, os.ErrNotExist) || !shown.Contains(i+1)) {
 				continue
 			}
 		}
@@ -431,10 +432,10 @@ func layoutHasReopenablePane(n *sessNode) bool {
 	return false
 }
 
-func layoutShownDocuments(n *sessNode, shown map[int]bool) {
+func layoutShownDocuments(n *sessNode, shown set.Set[int]) {
 	switch n.Kind {
 	case SessionKindView:
-		shown[n.Document] = true
+		shown.Add(n.Document)
 	case SessionKindSplit:
 		for i := range n.Children {
 			layoutShownDocuments(&n.Children[i], shown)

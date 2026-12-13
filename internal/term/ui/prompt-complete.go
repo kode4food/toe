@@ -9,6 +9,7 @@ import (
 	"github.com/mattn/go-runewidth"
 
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/tui"
 )
@@ -227,14 +228,14 @@ func completeCommandLine(cx *Context, input string) []promptCompletion {
 
 func completeCommandNames(cx *Context, input string) []promptCompletion {
 	out := make([]promptCompletion, 0)
-	seen := map[string]bool{}
+	seen := set.Set[string]{}
 	input = strings.ToLower(input)
 	for _, cmd := range cx.Keymaps.CommandsIn(cx.Editor.Mode()) {
 		for _, name := range cmd.Aliases {
-			if seen[name] {
+			if seen.Contains(name) {
 				continue
 			}
-			seen[name] = true
+			seen.Add(name)
 			res, ok := fuzzyMatch(fuzzyMatchArgs{
 				pattern: input,
 				text:    name,

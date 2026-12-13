@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/tui"
 )
 
@@ -32,9 +33,9 @@ func (p palette) parseUnderline(style tui.Style, value any) (tui.Style, error) {
 	if !ok {
 		return style, fmt.Errorf("%w: underline must be table", ErrInvalidTheme)
 	}
-	seen := map[string]bool{}
+	seen := set.Set[string]{}
 	for name, value := range m {
-		seen[name] = true
+		seen.Add(name)
 		switch name {
 		case "color":
 			c, err := p.parseColor(value)
@@ -52,7 +53,7 @@ func (p palette) parseUnderline(style tui.Style, value any) (tui.Style, error) {
 			return style, fmt.Errorf("%w: invalid underline attribute: %s", ErrInvalidTheme, name)
 		}
 	}
-	if seen["color"] && !seen["style"] {
+	if seen.Contains("color") && !seen.Contains("style") {
 		style = style.UlStyle(tui.UnderlineLine)
 	}
 	return style, nil

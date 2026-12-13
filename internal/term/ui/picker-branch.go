@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 )
 
 func (p *Picker) pruneBranches() {
@@ -144,7 +145,7 @@ func loadPickerBranch(item *PickerItem) pickerBranch {
 }
 
 func branchRefreshLoads(
-	branches map[PickerTarget]pickerBranch, paths map[string]struct{},
+	branches map[PickerTarget]pickerBranch, paths set.Set[string],
 ) map[PickerTarget]pickerRowLoader {
 	loads := map[PickerTarget]pickerRowLoader{}
 	for target, b := range branches {
@@ -155,7 +156,7 @@ func branchRefreshLoads(
 	return loads
 }
 
-func mapSnapshotPaths(root string, paths map[string]struct{}) {
+func mapSnapshotPaths(root string, paths set.Set[string]) {
 	if len(paths) == 0 || root == "" {
 		return
 	}
@@ -166,7 +167,7 @@ func mapSnapshotPaths(root string, paths map[string]struct{}) {
 	for path := range paths {
 		rel, err := filepath.Rel(resolved, path)
 		if err == nil && filepath.IsLocal(rel) {
-			paths[filepath.Join(root, rel)] = struct{}{}
+			paths.Add(filepath.Join(root, rel))
 		}
 	}
 }
@@ -181,7 +182,7 @@ func loadPickerRows(loads map[PickerTarget]pickerRowLoader) map[PickerTarget][]*
 	return rows
 }
 
-func pickerRowsChanged(dir string, items []*PickerItem, paths map[string]struct{}) bool {
+func pickerRowsChanged(dir string, items []*PickerItem, paths set.Set[string]) bool {
 	if paths == nil || dir == "" {
 		return true
 	}

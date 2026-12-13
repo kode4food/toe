@@ -3,14 +3,15 @@ package lsp
 import (
 	"sync"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
 type docState struct {
 	sync.RWMutex
 	serverNames map[view.DocumentId][]string
-	opened      map[view.DocumentId]bool
-	pendingOpen map[view.DocumentId]bool
+	opened      set.Set[view.DocumentId]
+	pendingOpen set.Set[view.DocumentId]
 	diagIDs     map[view.DocumentId]map[string]string
 }
 
@@ -51,10 +52,10 @@ func (d *docState) setServerNames(id view.DocumentId, names []string) {
 func (d *docState) claimOpen(id view.DocumentId) bool {
 	d.Lock()
 	defer d.Unlock()
-	if d.opened[id] {
+	if d.opened.Contains(id) {
 		return false
 	}
-	d.opened[id] = true
+	d.opened.Add(id)
 	return true
 }
 
@@ -62,23 +63,23 @@ func (d *docState) markPendingOpen(docs []*view.Document) {
 	d.Lock()
 	defer d.Unlock()
 	for _, doc := range docs {
-		d.pendingOpen[doc.ID()] = true
+		d.pendingOpen.Add(doc.ID())
 	}
 }
 
 func (d *docState) consumePendingOpen(id view.DocumentId) bool {
 	d.Lock()
 	defer d.Unlock()
-	want := d.pendingOpen[id]
-	delete(d.pendingOpen, id)
+	want := d.pendingOpen.Contains(id)
+	d.pendingOpen.Remove(id)
 	return want
 }
 
 func (d *docState) cancelPendingOpen(id view.DocumentId) bool {
 	d.Lock()
 	defer d.Unlock()
-	opened := d.opened[id]
-	delete(d.pendingOpen, id)
+	opened := d.opened.Contains(id)
+	d.pendingOpen.Remove(id)
 	return opened
 }
 
@@ -86,7 +87,7 @@ func (d *docState) forget(id view.DocumentId) {
 	d.Lock()
 	defer d.Unlock()
 	delete(d.serverNames, id)
-	delete(d.opened, id)
+	d.opened.Remove(id)
 	delete(d.diagIDs, id)
 }
 
@@ -94,7 +95,7 @@ func (d *docState) reset() {
 	d.Lock()
 	defer d.Unlock()
 	d.serverNames = map[view.DocumentId][]string{}
-	d.opened = map[view.DocumentId]bool{}
-	d.pendingOpen = map[view.DocumentId]bool{}
+	d.opened = set.Set[view.DocumentId]{}
+	d.pendingOpen = set.Set[view.DocumentId]{}
 	d.diagIDs = map[view.DocumentId]map[string]string{}
 }

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 )
 
 // Save saves the focused document to disk. Unless force is set, it refuses an unsafe overwrite
@@ -355,12 +356,12 @@ func (e *Editor) fileOperationController() (FileOperationController, bool) {
 // nextScratchName names a scratch buffer after the lowest number not already taken, so closing one
 // frees its name for the next
 func (e *Editor) nextScratchName() string {
-	taken := map[string]bool{}
+	taken := set.Set[string]{}
 	for _, d := range e.documents.byID {
-		taken[d.DisplayName()] = true
+		taken.Add(d.DisplayName())
 	}
 	name := ScratchBufferName
-	for n := 2; taken[name]; n++ {
+	for n := 2; taken.Contains(name); n++ {
 		name = fmt.Sprintf(scratchBufferFmt, n)
 	}
 	return name

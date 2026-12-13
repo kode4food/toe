@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/kode4food/toe/internal/set"
 )
 
 func (p *Picker) setQuery(q string) tea.Cmd {
@@ -198,7 +199,7 @@ func (p *Picker) countInGroup(group int) {
 }
 
 func (p *Picker) isFolded(section *PickerItem) bool {
-	return section.Collapsible && p.list.query == "" && p.list.collapsed[section.Group]
+	return section.Collapsible && p.list.query == "" && p.list.collapsed.Contains(section.Group)
 }
 
 func (p *Picker) cursorSection() *PickerItem {
@@ -254,10 +255,14 @@ func (p *Picker) foldSection(section *PickerItem, folded bool) {
 	if !section.Collapsible || p.list.query != "" {
 		return
 	}
-	if p.list.collapsed == nil {
-		p.list.collapsed = map[int]bool{}
+	if !folded {
+		p.list.collapsed.Remove(section.Group)
+	} else {
+		if p.list.collapsed == nil {
+			p.list.collapsed = set.Set[int]{}
+		}
+		p.list.collapsed.Add(section.Group)
 	}
-	p.list.collapsed[section.Group] = folded
 	p.rebuildMatches()
 	p.selectSection(section.Group)
 	p.clampScroll()

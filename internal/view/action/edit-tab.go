@@ -5,6 +5,7 @@ import (
 	"unicode"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -62,13 +63,13 @@ func InsertTab(e *view.Editor) {
 	text := doc.Text()
 	sel := doc.SelectionFor(v.ID())
 	changes := make([]core.Change, 0, len(sel.Ranges()))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range sel.Ranges() {
 		pos := r.Cursor(text)
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		changes = append(changes, core.TextChange(core.Span{
 			From: pos,
 			To:   pos,

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/builtin/files"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
@@ -143,11 +144,11 @@ func TestDiagnosticPicker(t *testing.T) {
 		m := openDiagnosticPicker(t, e, files.NewDiagnosticPicker, 'd')
 		out := stripANSI(viewContent(m))
 
-		rows := map[int]bool{}
+		rows := set.Set[int]{}
 		for _, want := range []string{"expected type", "found other", "in call"} {
 			row := rowContaining(out, want)
 			assert.GreaterOrEqual(t, row, 0, want)
-			rows[row] = true
+			rows.Add(row)
 		}
 		assert.Len(t, rows, 1)
 	})

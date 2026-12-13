@@ -7,6 +7,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/highlight"
 	"github.com/kode4food/toe/internal/term/syntax"
@@ -238,24 +239,24 @@ func (d *docRenderCache) ensureGutter(
 func (r *renderCache) evictClosed(e *view.Editor) {
 	docs := e.AllDocuments()
 	if len(r.docCaches) > len(docs) {
-		live := make(map[view.DocumentId]struct{}, len(docs))
+		live := make(set.Set[view.DocumentId], len(docs))
 		for _, d := range docs {
-			live[d.ID()] = struct{}{}
+			live.Add(d.ID())
 		}
 		for id := range r.docCaches {
-			if _, ok := live[id]; !ok {
+			if !live.Contains(id) {
 				delete(r.docCaches, id)
 			}
 		}
 	}
 	views := e.AllViews()
 	if len(r.viewRowMaps) > len(views) {
-		live := make(map[view.Id]struct{}, len(views))
+		live := make(set.Set[view.Id], len(views))
 		for _, v := range views {
-			live[v.ID()] = struct{}{}
+			live.Add(v.ID())
 		}
 		for id := range r.viewRowMaps {
-			if _, ok := live[id]; !ok {
+			if !live.Contains(id) {
 				delete(r.viewRowMaps, id)
 				delete(r.viewAnnotations, id)
 				delete(r.viewScrollbars, id)

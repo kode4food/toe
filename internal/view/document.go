@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view/config"
 	"github.com/kode4food/toe/internal/view/language"
 )
@@ -49,7 +50,7 @@ type (
 	viewState struct {
 		selections       map[Id]core.Selection
 		lastSelection    core.Selection
-		searchHighlights map[Id]bool
+		searchHighlights set.Set[Id]
 		restoreCursor    bool
 	}
 
@@ -348,28 +349,28 @@ func (d *Document) SetSelectionFor(vid Id, sel core.Selection) {
 		d.markViewDirty(vid)
 	}
 	d.views.selections[vid] = sel
-	delete(d.views.searchHighlights, vid)
+	d.views.searchHighlights.Remove(vid)
 }
 
 // ShowSearchHighlights marks a view's search matches as visible. Search actions call this after
 // moving the selection to their match
 func (d *Document) ShowSearchHighlights(vid Id) {
 	if d.views.searchHighlights == nil {
-		d.views.searchHighlights = make(map[Id]bool)
+		d.views.searchHighlights = make(set.Set[Id])
 	}
-	d.views.searchHighlights[vid] = true
+	d.views.searchHighlights.Add(vid)
 }
 
 // SearchHighlightsActive reports whether search matches should be highlighted for a view
 func (d *Document) SearchHighlightsActive(vid Id) bool {
-	return d.views.searchHighlights[vid]
+	return d.views.searchHighlights.Contains(vid)
 }
 
 // RemoveView cleans up selection and LSP state for a closed view
 func (d *Document) RemoveView(vid Id) {
 	d.rememberSelection(vid)
 	delete(d.views.selections, vid)
-	delete(d.views.searchHighlights, vid)
+	d.views.searchHighlights.Remove(vid)
 	d.overlays.Lock()
 	delete(d.overlays.highlights, vid)
 	delete(d.overlays.hints, vid)

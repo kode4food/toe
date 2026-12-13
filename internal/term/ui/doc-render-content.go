@@ -4,6 +4,7 @@ import (
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -15,7 +16,7 @@ type (
 
 		afterRow func(geom.Point, viewRowEntry, bool)
 
-		cursorLines map[int]struct{}
+		cursorLines set.Set[int]
 		anchorLine  int
 		vOff        int
 
@@ -295,7 +296,7 @@ func renderContentRows(st *contentRenderState) int {
 			continue
 		}
 
-		_, isAnyCursorLine := cursorLines[lineNum]
+		isAnyCursorLine := cursorLines.Contains(lineNum)
 		paintCursorLine := cursorLineEnabled && isAnyCursorLine
 		cursorLineBg := cursorLineSecBg
 		if lineNum == cursorLine {

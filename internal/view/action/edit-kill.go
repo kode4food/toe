@@ -2,6 +2,7 @@ package action
 
 import (
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -24,13 +25,13 @@ func KillToLineEnd(e *view.Editor) {
 	ranges := sel.Ranges()
 
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		pos := r.Cursor(text)
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		line, err := text.CharToLine(pos)
 		if err != nil {
 			continue
@@ -85,13 +86,13 @@ func KillToLineStart(e *view.Editor) {
 	ranges := sel.Ranges()
 
 	changes := make([]core.Change, 0, len(ranges))
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for _, r := range ranges {
 		pos := r.Cursor(text)
-		if seen[pos] {
+		if seen.Contains(pos) {
 			continue
 		}
-		seen[pos] = true
+		seen.Add(pos)
 		line, err := text.CharToLine(pos)
 		if err != nil {
 			continue

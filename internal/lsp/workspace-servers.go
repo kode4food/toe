@@ -8,6 +8,7 @@ import (
 
 	"go.lsp.dev/uri"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view/language"
 )
 
@@ -51,10 +52,10 @@ func (s *Session) ensureWorkspaceServers() {
 
 func (s *Session) discoverWorkspaceServers() []*workspaceServer {
 	langs := s.servers.languageConfig()
-	remaining := map[string]bool{}
+	remaining := set.Set[string]{}
 	for _, lang := range langs.Languages {
 		for _, name := range serverNames(lang.LanguageServers) {
-			remaining[name] = true
+			remaining.Add(name)
 		}
 	}
 	if len(remaining) == 0 {
@@ -85,10 +86,10 @@ func (s *Session) discoverWorkspaceServers() []*workspaceServer {
 				return nil
 			}
 			for _, name := range serverNames(lang.LanguageServers) {
-				if !remaining[name] {
+				if !remaining.Contains(name) {
 					continue
 				}
-				delete(remaining, name)
+				remaining.Remove(name)
 				out = append(out, &workspaceServer{
 					name:       name,
 					root:       root,

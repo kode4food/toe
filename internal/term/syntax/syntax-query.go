@@ -5,6 +5,7 @@ import (
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/highlight"
 )
 
@@ -58,7 +59,7 @@ func (sc *Cache) queryFor(lang string) ([]byte, bool) {
 	b, ok := resolveQueryDir(resolveQueryDirArgs{
 		dir:  "queries",
 		lang: lang,
-	}, map[string]bool{})
+	}, set.Set[string]{})
 	if !ok {
 		return nil, false
 	}

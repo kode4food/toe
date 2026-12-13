@@ -17,6 +17,7 @@ import (
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -43,7 +44,7 @@ type (
 		sections        []*PickerItem
 		matched         []pickerMatch
 		matchedSections int
-		collapsed       map[int]bool
+		collapsed       set.Set[int]
 		groupCounts     map[int]int
 		sectionLabels   map[int]string
 		hidden          int
@@ -70,7 +71,7 @@ type (
 		dynamicGen  int
 		dynamicStop StopFunc
 		refreshGen  int
-		pending     map[string]struct{}
+		pending     set.Set[string]
 
 		wantTarget PickerTarget
 		wantSet    bool
@@ -501,10 +502,10 @@ func (p *Picker) scheduleFileRefresh(paths ...string) tea.Cmd {
 		return nil
 	}
 	if p.load.pending == nil {
-		p.load.pending = map[string]struct{}{}
+		p.load.pending = set.Set[string]{}
 	}
 	for _, path := range paths {
-		p.load.pending[path] = struct{}{}
+		p.load.pending.Add(path)
 	}
 	p.load.refreshGen++
 	gen := p.load.refreshGen
@@ -543,7 +544,7 @@ func (p *Picker) flushFileChanges() tea.Cmd {
 	return nil
 }
 
-func (p *Picker) refreshItemsCmd(paths map[string]struct{}) tea.Cmd {
+func (p *Picker) refreshItemsCmd(paths set.Set[string]) tea.Cmd {
 	src, ok := p.source.(SnapshotPickerSource)
 	if !ok {
 		return nil

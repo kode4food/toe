@@ -1,6 +1,10 @@
 package core
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/kode4food/toe/internal/set"
+)
 
 type (
 	// State is the document and selection at a point before a transaction
@@ -112,14 +116,14 @@ func (h *History) Later(kind UndoKind) []Transaction {
 func (h *History) lowestCommonAncestor(pair Span) int {
 	a := pair.From
 	b := pair.To
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	for {
-		seen[a] = true
-		if seen[b] {
+		seen.Add(a)
+		if seen.Contains(b) {
 			return b
 		}
 		b = h.revisions[b].parent
-		if seen[a] && seen[b] {
+		if seen.Contains(a) && seen.Contains(b) {
 			return b
 		}
 		a = h.revisions[a].parent

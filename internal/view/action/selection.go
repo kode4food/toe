@@ -3,6 +3,7 @@ package action
 import (
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -183,7 +184,7 @@ func jumpTo(e *view.Editor, fn jumpResolver) {
 }
 
 func selectionLines(text core.Rope, sel core.Selection) []int {
-	seen := map[int]bool{}
+	seen := set.Set[int]{}
 	var lines []int
 	for _, r := range sel.Ranges() {
 		lr, err := r.LineSpan(text)
@@ -191,8 +192,8 @@ func selectionLines(text core.Rope, sel core.Selection) []int {
 			continue
 		}
 		for l := lr.From; l <= lr.To; l++ {
-			if !seen[l] {
-				seen[l] = true
+			if !seen.Contains(l) {
+				seen.Add(l)
 				lines = append(lines, l)
 			}
 		}

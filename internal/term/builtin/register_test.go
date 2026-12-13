@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/builtin"
 	"github.com/kode4food/toe/internal/term/builtin/test"
 	"github.com/kode4food/toe/internal/term/command"
@@ -74,14 +75,14 @@ func TestDefaults(t *testing.T) {
 
 	t.Run("every command is documented", func(t *testing.T) {
 		km := defaultKeymaps(t)
-		documented := map[string]bool{}
+		documented := set.Set[string]{}
 		for _, name := range names {
-			documented[name] = true
+			documented.Add(name)
 		}
 		for _, cmd := range allCommands(km) {
 			name := commandName(cmd)
 			t.Run(name, func(t *testing.T) {
-				assert.True(t, documented[name])
+				assert.True(t, documented.Contains(name))
 			})
 		}
 	})
@@ -704,7 +705,7 @@ func documentedCommands(t *testing.T) ([]string, map[string]string) {
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "../../.."))
 	data, err := os.ReadFile(filepath.Join(root, "docs/content/docs/commands.md"))
 	assert.NoError(t, err)
-	seen := map[string]bool{}
+	seen := set.Set[string]{}
 	var names []string
 	descs := map[string]string{}
 	for line := range strings.SplitSeq(string(data), "\n") {
@@ -729,7 +730,7 @@ func documentedCommands(t *testing.T) ([]string, map[string]string) {
 	return names, descs
 }
 
-func appendDocumentedCommandNames(out []string, seen map[string]bool, cell string) []string {
+func appendDocumentedCommandNames(out []string, seen set.Set[string], cell string) []string {
 	for {
 		_, rest, ok := strings.Cut(cell, "`")
 		if !ok {
@@ -740,10 +741,10 @@ func appendDocumentedCommandNames(out []string, seen map[string]bool, cell strin
 			return out
 		}
 		cell = after
-		if name == "" || seen[name] {
+		if name == "" || seen.Contains(name) {
 			continue
 		}
-		seen[name] = true
+		seen.Add(name)
 		out = append(out, name)
 	}
 }

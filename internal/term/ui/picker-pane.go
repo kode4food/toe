@@ -18,6 +18,7 @@ type pickerPane struct {
 	id        view.Id
 	area      geom.Area
 	unpin     geom.Area
+	title     geom.Area
 }
 
 var (
@@ -119,6 +120,8 @@ func (p *pickerPane) previewActive() bool {
 }
 
 func (r *renderPass) renderPickerPane(buf *tui.Buffer, p *pickerPane, yOffset int, focused bool) {
+	p.title = geom.Area{}
+	p.unpin = geom.Area{}
 	if p.component == nil || p.area.IsEmpty() {
 		return
 	}
@@ -161,6 +164,8 @@ func (r *renderPass) renderPickerStatus(
 				text:  p.component.state.source.Title(),
 				style: base,
 				prose: true,
+				title: fitPlainTitle,
+				hit:   &p.title,
 			},
 		},
 		right: []statusElem{
@@ -232,6 +237,10 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 		if msg.Button == tea.MouseLeft && p.unpin.Contains(at) {
 			e.cancelPending()
 			return consumedWith(p.component.togglePin), nil
+		}
+		if msg.Button == tea.MouseLeft && p.title.Contains(at) {
+			e.cancelPending()
+			return consumedWith(p.openSwitchMenu), nil
 		}
 		if p.previewContains(at) {
 			e.cancelPending()

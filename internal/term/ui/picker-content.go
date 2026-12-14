@@ -16,7 +16,6 @@ import (
 const (
 	pickerSectionIndent = 2 // a fold glyph and the space after it
 
-	pickerEllipsis       = "\u2026" // '…' - horizontal ellipsis
 	pickerExpandedGlyph  = "\u25be" // '▾' - small down-pointing triangle
 	pickerCollapsedGlyph = "\u25b8" // '▸' - small right-pointing triangle
 	pickerExpandedIcon   = "\ueab4" // '' - nf-cod-chevron_down
@@ -382,6 +381,21 @@ func collapsePathRunes(path []rune, width int) []int {
 	if width < 1 {
 		return nil
 	}
+	keep, w := abbreviatePathRunes(path, width)
+	if w <= width {
+		return keep
+	}
+	drop := 0
+	for drop < len(keep) && w > width-1 {
+		w -= runewidth.RuneWidth(path[keep[drop]])
+		drop++
+	}
+	return append([]int{-1}, keep[drop:]...)
+}
+
+// abbreviatePathRunes shrinks leading directory names to their first letter one at a time,
+// returning the first form that fits width, or the shortest when none does, with its width
+func abbreviatePathRunes(path []rune, width int) ([]int, int) {
 	segs := 1
 	for _, r := range path {
 		if r == filepath.Separator {
@@ -393,15 +407,10 @@ func collapsePathRunes(path []rune, width int) []int {
 	for short := range segs {
 		keep = abbreviatedRunes(keep[:0], path, short)
 		if w = keptWidth(path, keep); w <= width {
-			return keep
+			break
 		}
 	}
-	drop := 0
-	for drop < len(keep) && w > width-1 {
-		w -= runewidth.RuneWidth(path[keep[drop]])
-		drop++
-	}
-	return append([]int{-1}, keep[drop:]...)
+	return keep, w
 }
 
 func abbreviatedRunes(keep []int, path []rune, short int) []int {
@@ -425,7 +434,7 @@ func keptWidth(path []rune, keep []int) int {
 	w := 0
 	for _, k := range keep {
 		if k < 0 {
-			w += runewidth.StringWidth(pickerEllipsis)
+			w += runewidth.StringWidth(ellipsis)
 			continue
 		}
 		w += runewidth.RuneWidth(path[k])
@@ -437,7 +446,7 @@ func keptString(path []rune, keep []int) string {
 	var b strings.Builder
 	for _, k := range keep {
 		if k < 0 {
-			b.WriteString(pickerEllipsis)
+			b.WriteString(ellipsis)
 			continue
 		}
 		b.WriteRune(path[k])

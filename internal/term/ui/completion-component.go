@@ -5,8 +5,6 @@ import (
 
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/i18n"
-	"github.com/kode4food/toe/internal/term/command"
-	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/view"
 	"github.com/kode4food/toe/internal/view/action"
 )
@@ -21,7 +19,7 @@ type (
 	}
 
 	completionComponent struct {
-		dismissibleOverlay
+		listMenu
 		context *Context
 		editor  *EditorComponent
 
@@ -29,10 +27,6 @@ type (
 		items []*view.CompletionItem
 
 		anchor completionAnchor
-		list   listScroll
-		bar    listScrollbar
-
-		listBounds geom.Area
 
 		refreshGen int
 		manual     bool
@@ -94,11 +88,30 @@ const (
 const (
 	completionMinWidth  = 1
 	completionMaxRows   = 10
-	completionPageRows  = completionMaxRows - 1
 	completionScrollGap = 1
 )
 
-var _ scrollbarOverlay = (*completionComponent)(nil)
+var (
+	_ BufferOverlayComponent = (*completionComponent)(nil)
+	_ listMenuRows           = (*completionComponent)(nil)
+)
+
+func newCompletionComponent(
+	ec *EditorComponent, items []*view.CompletionItem, anchor completionAnchor, incomplete bool,
+) *completionComponent {
+	c := &completionComponent{
+		context:    ec.context,
+		editor:     ec,
+		all:        items,
+		items:      items,
+		anchor:     anchor,
+		incomplete: incomplete,
+	}
+	c.listMenu = newListMenu(c, completionMaxRows, c.accept)
+	c.moved = func() { c.manual = true }
+	c.resetCursor()
+	return c
+}
 
 // DefaultCompletionOptions returns the automatic completion defaults
 func DefaultCompletionOptions() CompletionOptions {
@@ -110,24 +123,21 @@ func DefaultCompletionOptions() CompletionOptions {
 }
 
 // HandleEvent drives selection, filtering, and acceptance
-func (c *completionComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.Cmd) {
+func (c *completionComponent) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea.Cmd) {
 	switch msg := msg.(type) {
 	case completionRefreshMsg:
 		return c.handleRefreshMsg(msg)
-	case tea.MouseClickMsg:
-		return c.handleMouseClick(msg), nil
-	case tea.MouseWheelMsg:
-		return c.handleMouseWheel(msg), nil
 	case tea.KeyPressMsg:
-		return c.handleKeyPress(msg)
-	default:
-		return ignored(), nil
+		if res, ok := c.handleKey(cx, msg); ok {
+			return res, nil
+		}
+		if k := FromTeaKey(msg); cx.Editor.Mode() == view.ModeInsert && k.IsTypable() {
+			action.InsertChar(cx.Editor, k.Code.Char)
+			return consumedWith(c.refresh), nil
+		}
+		return ignoredWith(popLayer), nil
 	}
-}
-
-// Cursor leaves the cursor to the layer below
-func (c *completionComponent) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
-	return tea.Cursor{}, false
+	return c.listMenu.HandleEvent(cx, msg)
 }
 
 // Layout places the list near the cursor, inside the frame
@@ -135,136 +145,47 @@ func (c *completionComponent) Layout(_ *Context, screen geom.Size) (geom.Area, b
 	if !c.valid() || len(c.items) == 0 {
 		return geom.Area{}, false
 	}
-	at := c.popupPos(screen.Height)
-	w := c.width()
-	rows := min(len(c.items), completionMaxRows)
-	h := rows + 2
 	return fitPopup(geom.Area{
-		Point:  at,
-		Width:  w,
-		Height: h,
+		Point: c.editor.popupAnchorBelowCaret(popupAnchorArgs{
+			screenHeight: screen.Height,
+			fallbackRows: completionMaxRows,
+		}),
+		Size: c.size(),
 	}, screen), true
 }
 
-// PaintBuffer draws the completion list and its documentation
-func (c *completionComponent) PaintBuffer(cx *Context, pl geom.Area) *tui.Buffer {
-	return c.maybePaint(cx, pl.Size, func(buf *tui.Buffer) {
-		c.paint(buf, pl)
-	})
+func (c *completionComponent) rowCount() int {
+	return len(c.items)
 }
 
-func (c *completionComponent) lookupAction(k command.KeyEvent) (string, bool) {
-	lookup, ok := c.context.Keymaps.Lookup(view.ModeCompletion, []command.KeyEvent{k})
-	return lookup.Name, ok
-}
-
-func (c *completionComponent) handleAction(name string) EventResult {
-	switch name {
-	case CompletionAcceptAction:
-		c.accept()
-		return consumedWith(popLayer)
-	case CompletionCancelAction:
-		return consumedWith(popLayer)
-	case CompletionPreviousAction:
-		c.moveBy(-1)
-		return consumed()
-	case CompletionNextAction:
-		c.moveBy(1)
-		return consumed()
-	case CompletionPageUpAction:
-		c.moveTo(c.list.cursor - completionPageRows)
-		return consumed()
-	case CompletionPageDownAction:
-		c.moveTo(c.list.cursor + completionPageRows)
-		return consumed()
-	case CompletionFirstAction:
-		c.moveTo(0)
-		return consumed()
-	case CompletionLastAction:
-		c.moveTo(len(c.items) - 1)
-		return consumed()
-	default:
-		return ignored()
-	}
-}
-
-func (c *completionComponent) paint(buf *tui.Buffer, pl geom.Area) {
-	cx := c.context
+func (c *completionComponent) paintRows(cx *Context, frame listMenuFrame) {
 	query, _ := c.query()
-	styles := promptCompletionStyles(cx)
-	pop := popup{
-		borderStyle:  styles.item.Fg(pickerFrameStyle(cx).FgColor()),
-		contentStyle: styles.item,
-	}
-	area := pop.drawInto(buf, geom.Area{Size: pl.Size})
-	c.listBounds = area.Translate(pl.Point)
-	base := styles.item
-	sel := styles.selected
-	match := pickerMatchStyle(cx.Theme())
-	selMatch := pickerSelMatchStyle(cx.Theme())
+	th := cx.Theme()
+	match := pickerMatchStyle(th)
+	selMatch := pickerSelMatchStyle(th)
 	info := completionInfoStyle(cx, false)
 	selInfo := completionInfoStyle(cx, true)
-	c.list.resize(len(c.items), area.Height)
-	overflow := len(c.items) > area.Height
-	listW := area.Width
-	if overflow {
-		listW = max(area.Width-completionScrollGap, 0)
-	}
-	for i := 0; i < area.Height && c.list.scroll+i < len(c.items); i++ {
-		idx := c.list.scroll + i
-		item := c.items[idx]
-		style := base
+	for _, row := range frame.rows {
+		item := c.items[row.idx]
 		matchStyle := match
 		infoStyle := info
-		selected := idx == c.list.cursor
-		iconStyle := completionIconStyle(cx, item.Kind, selected)
-		if selected {
-			style = sel
+		if row.selected {
 			matchStyle = selMatch
 			infoStyle = selInfo
 		}
 		c.renderRow(renderCompletionRowArgs{
-			buf:       buf,
-			at:        area.Add(geom.Point{Y: i}),
-			width:     area.Width,
-			listWidth: listW,
+			buf:       frame.buf,
+			at:        row.at,
+			width:     frame.width,
+			listWidth: frame.listWidth,
 			item:      item,
-			selected:  selected,
+			selected:  row.selected,
 			query:     query,
-			base:      style,
+			base:      row.style,
 			match:     matchStyle,
-			icon:      iconStyle,
+			icon:      completionIconStyle(cx, item.Kind, row.selected),
 			info:      infoStyle,
 		})
-	}
-	if overflow {
-		c.bar.draw(&listScrollbarFrame{
-			place:      c.barPlacement(),
-			buf:        buf,
-			theme:      cx.Theme(),
-			background: base.BgColor(),
-			at: geom.Point{
-				X: area.X + listW,
-				Y: area.Y,
-			},
-			list: c.list,
-		})
-	}
-}
-
-func (c *completionComponent) scrollbarImageCmd(cx *Context) tea.Cmd {
-	if len(c.items) <= c.list.rows {
-		return nil
-	}
-	return c.bar.rendered.displayCmd(cx.images, c.barPlacement().id)
-}
-
-func (c *completionComponent) barPlacement() scrollbarPlacement {
-	cx := c.context
-	return scrollbarPlacement{
-		images: cx.images,
-		redraw: cx.Editor.Tree(),
-		id:     scrollbarImageID(completionScrollbarSurface),
 	}
 }
 
@@ -285,75 +206,21 @@ func (c *completionComponent) valid() bool {
 	return pos >= c.anchor.pos
 }
 
-func (c *completionComponent) handleKeyPress(msg tea.KeyPressMsg) (EventResult, tea.Cmd) {
-	cx := c.context
-	k := FromTeaKey(msg)
-	if name, ok := c.lookupAction(k); ok {
-		return c.handleAction(name), nil
-	}
-	if cx.Editor.Mode() == view.ModeInsert && k.IsTypable() {
-		action.InsertChar(cx.Editor, k.Code.Char)
-		return consumedWith(c.refresh), nil
-	}
-	return ignoredWith(popLayer), nil
-}
-
-func (c *completionComponent) handleMouseClick(msg tea.MouseClickMsg) EventResult {
-	at := geom.Point{
-		X: msg.X,
-		Y: msg.Y,
-	}
-	list := listScroll{
-		scroll: c.list.scroll,
-		count:  len(c.items),
-	}
-	if idx, ok := list.indexAt(c.listBounds, at); ok {
-		c.moveTo(idx)
-		c.accept()
-		return consumedWith(popLayer)
-	}
-	return consumed()
-}
-
-func (c *completionComponent) handleMouseWheel(msg tea.MouseWheelMsg) EventResult {
-	if !c.listBounds.Contains(geom.Point{
-		X: msg.X,
-		Y: msg.Y,
-	}) {
-		return ignoredWith(popLayer)
-	}
-	c.markDirty()
-	c.syncList()
-	c.list.wheel(msg.Button, c.context.Editor.Options().ScrollLines)
-	return consumed()
-}
-
-func (c *completionComponent) accept() {
-	cx := c.context
-	if c.list.cursor < 0 || c.list.cursor >= len(c.items) {
-		return
-	}
-	item := c.items[c.list.cursor]
+func (c *completionComponent) accept(cx *Context, idx int) tea.Cmd {
 	doc := cx.Editor.FocusedDocument()
 	if doc == nil {
-		return
+		return nil
 	}
 	v := cx.Editor.FocusedView()
 	if v == nil {
-		return
+		return nil
 	}
 	ls := cx.Editor.LanguageServerController()
 	if ls == nil {
-		return
+		return nil
 	}
-	if err := ls.ApplyCompletion(doc, v.ID(), item); err != nil {
+	if err := ls.ApplyCompletion(doc, v.ID(), c.items[idx]); err != nil {
 		cx.Editor.SetStatusMsg(i18n.ErrorText(err))
 	}
-}
-
-func (c *completionComponent) popupPos(screenH int) geom.Point {
-	return c.editor.popupAnchorBelowCaret(popupAnchorArgs{
-		screenHeight: screenH,
-		fallbackRows: completionMaxRows,
-	})
+	return nil
 }

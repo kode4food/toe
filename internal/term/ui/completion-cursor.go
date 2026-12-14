@@ -1,19 +1,5 @@
 package ui
 
-func (c *completionComponent) moveBy(n int) {
-	c.syncList()
-	c.list.moveBy(n)
-	c.manual = true
-	c.markDirty()
-}
-
-func (c *completionComponent) moveTo(idx int) {
-	c.syncList()
-	c.list.moveTo(idx)
-	c.manual = true
-	c.markDirty()
-}
-
 func (c *completionComponent) resetCursor() {
 	cursor := 0
 	for i, item := range c.items {
@@ -45,8 +31,4 @@ func (c *completionComponent) selectedKey() completionItemKey {
 		return completionItemKey{}
 	}
 	return keyOfCompletionItem(c.items[c.list.cursor])
-}
-
-func (c *completionComponent) syncList() {
-	c.list.resize(len(c.items), visibleRows(c.listBounds, completionMaxRows))
 }

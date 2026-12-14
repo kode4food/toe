@@ -304,12 +304,14 @@ While the code action menu is open:
 | Key | Action |
 |-----|--------|
 | `Tab` / `Return` | Apply the selected action |
-| `↑` / `↓` | Previous / next action |
+| `↑` / `Ctrl+p` | Previous action |
+| `↓` / `Ctrl+n` | Next action |
 | `PageUp` / `PageDown` | Previous / next page of actions |
+| `Home` / `End` | First / last action |
 | `Escape` | Close the menu |
 | Click | Apply the clicked action |
 
-Any other key closes the menu and goes to the editor.
+Any other key closes the menu and goes to the editor. The picker list opened from a pinned picker's title works the same way.
 
 ### Signature Help Popup
 
@@ -495,7 +497,7 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 | `Ctrl+t` | Pin the picker on the left or return it to a popup |
 | `Escape` / `Ctrl+c` | Close the popup or return focus to the last active editor pane when pinned |
 
-Click the pin above the list to pin the picker, or click the unpin icon at the right end of its status bar to return it to a popup. With Nerd Fonts disabled, the controls are `[+]` and `[-]`. The pinned picker shows `PCK` in its status bar and stays visible as you edit. Opening another picker replaces it in the left pane. Use the window keys or click to focus it. The command prompt returns focus to the last active pane. To close the pinned picker, focus it and press `Ctrl+w q`. Saving and restoring a session brings back the pinned picker and its filter.
+Click the pin above the list to pin the picker, or click the unpin icon at the right end of its status bar to return it to a popup. With Nerd Fonts disabled, the controls are `[+]` and `[-]`. The pinned picker shows `PCK` in its status bar and stays visible as you edit. Opening another picker replaces it in the left pane. Click the picker's title in its status bar, or run `:picker-switch`, to choose another picker to switch to. Use the window keys or click to focus it. The command prompt returns focus to the last active pane. To close the pinned picker, focus it and press `Ctrl+w q`. Saving and restoring a session brings back the pinned picker and its filter.
 
 While the pinned picker has focus, the Preview popup appears over the panes on the right. Drag its border to resize it. Its width and height settings are shared with the floating picker. The pinned File Explorer previews files. Scroll over a preview to read it, or click it to activate the selected row. Clicking text places the cursor where you clicked in the opened file. Clicking a row in a hex preview makes the corresponding byte current in the opened file. The preview closes when focus leaves the picker.
 

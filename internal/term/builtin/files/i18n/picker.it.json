@@ -9,5 +9,8 @@
   "option.file-explorer.follow-symlinks.docstring": "Seguire i collegamenti simbolici",
   "option.file-explorer.hidden.docstring": "Mostrare le voci nascoste",
   "option.file-explorer.ignore-files.docstring": "Rispettare i file di esclusione",
-  "option.file-explorer.parents.docstring": "Mostrare le directory superiori"
+  "option.file-explorer.parents.docstring": "Mostrare le directory superiori",
+  "title.openFile": "Apri file",
+  "title.fileExplorer": "Esplora file",
+  "title.buffers": "Buffer"
 }

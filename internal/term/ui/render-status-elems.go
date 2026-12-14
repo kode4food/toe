@@ -71,10 +71,10 @@ func statusElemMode(s *statusElemCtx) statusElem {
 
 func statusElemFileName(s *statusElemCtx) statusElem {
 	return statusElem{
-		text:   s.doc.RelativeName(s.editor.Cwd()),
-		style:  s.baseTUI,
-		prose:  true,
-		isPath: true,
+		text:  s.doc.RelativeName(s.editor.Cwd()),
+		style: s.baseTUI,
+		prose: true,
+		title: fitPathTitle,
 	}
 }
 
@@ -83,15 +83,16 @@ func statusElemFileBaseName(s *statusElemCtx) statusElem {
 		text:  filepath.Base(s.doc.Path()),
 		style: s.baseTUI,
 		prose: true,
+		title: fitPlainTitle,
 	}
 }
 
 func statusElemFileAbsPath(s *statusElemCtx) statusElem {
 	return statusElem{
-		text:   s.doc.Path(),
-		style:  s.baseTUI,
-		prose:  true,
-		isPath: true,
+		text:  s.doc.Path(),
+		style: s.baseTUI,
+		prose: true,
+		title: fitPathTitle,
 	}
 }
 

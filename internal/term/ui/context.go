@@ -36,7 +36,7 @@ type (
 
 	pickerState struct {
 		saved     map[string]*Picker
-		restorers map[string]pickerRestorer
+		restorers map[string]pickerRegistration
 		layout    PickerLayoutOptions
 	}
 

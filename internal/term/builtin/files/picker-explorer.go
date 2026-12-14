@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -65,7 +66,7 @@ func newFileExplorerSource(
 	return &fileExplorerSource{
 		Editor: e,
 		Ident:  explorerPickerID,
-		Label:  "File Explorer",
+		Label:  i18n.Text(explorerTitle),
 		Cols:   []string{"name"},
 		Scope:  filepath.Clean(root),
 		Order:  compareExplorerItems,

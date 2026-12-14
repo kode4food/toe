@@ -103,16 +103,7 @@ func (ec *EditorComponent) handleCompletionMsg(msg completionMsg) (EventResult, 
 		return consumed(), nil
 	}
 	return consumedWith(func(_ *Context, comp *Compositor) tea.Cmd {
-		c := &completionComponent{
-			context:    cx,
-			editor:     ec,
-			all:        msg.items,
-			items:      msg.items,
-			anchor:     msg.anchor,
-			incomplete: msg.incomplete,
-		}
-		c.resetCursor()
-		comp.Push(c)
+		comp.Push(newCompletionComponent(ec, msg.items, msg.anchor, msg.incomplete))
 		return nil
 	}), nil
 }

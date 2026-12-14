@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/loader"
 	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/ui"
@@ -69,7 +70,7 @@ func newFilePickerSource(e *view.Editor, dir string) *filePickerSource {
 	return &filePickerSource{
 		Editor: e,
 		Ident:  filePickerID,
-		Label:  "Open File",
+		Label:  i18n.Text(filePickerTitle),
 		Cols:   []string{""},
 		Scope:  resolvePickerWalkRoot(dir),
 		dir:    dir,

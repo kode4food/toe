@@ -259,6 +259,11 @@ func bindTestAction(args bindTestActionArgs) {
 	})
 }
 
+func registerCompletionKeys(t *testing.T, m ui.Model, km *command.Keymaps) {
+	t.Helper()
+	assert.NoError(t, command.NewRegistry(km).RegisterModule(ui.CompletionModule(m)))
+}
+
 func bindNormalTestAction(
 	km *command.Keymaps, name string, fn command.Action, seqs ...[]command.KeyEvent,
 ) {

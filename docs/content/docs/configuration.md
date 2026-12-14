@@ -251,7 +251,7 @@ Valid statusline elements: `mode`, `file-name`, `file-base-name`, `file-absolute
 
 `macro-recording` and `pane-maximized` report editor-wide state rather than the pane's own. `macro-recording` draws only on the statusline in the bottom-right corner of the frame, so a split shows it once.
 
-When the pane is too narrow, toe drops unpinned status items from the right section and then the left. Suffix an element with `!` (for example `"mode!"` or `"position!"`) to keep it visible.
+When the pane is too narrow, toe first abbreviates the directory names in file paths, then drops unpinned status items from the right section and then the left. A file name or title is cut short behind `…` instead of dropped, as long as at least one character still fits. Suffix an element with `!` (for example `"mode!"` or `"position!"`) to keep it visible.
 
 ```toml
 [editor.statusline]

@@ -5,5 +5,8 @@
   "status.pickerErrors": "Fehler",
   "status.pickerWarnings": "Warnungen",
   "status.pickerInfo": "Informationen",
-  "status.pickerHints": "Hinweise"
+  "status.pickerHints": "Hinweise",
+  "title.diagnostics": "Diagnosen",
+  "title.workspaceDiagnostics": "Arbeitsbereichsdiagnosen",
+  "title.searchWorkspace": "Arbeitsbereich durchsuchen"
 }

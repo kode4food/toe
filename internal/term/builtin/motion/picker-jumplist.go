@@ -17,7 +17,11 @@ type jumplistPickerSource struct {
 	ui.PickerBase
 }
 
-const jumplistPickerID = "jumplist"
+const (
+	jumplistPickerID = "jumplist"
+
+	jumplistTitle i18n.Key = "title.jumpList"
+)
 
 //go:embed i18n/jumplist.*.json
 var jumplistFS embed.FS
@@ -25,7 +29,7 @@ var jumplistFS embed.FS
 // JumplistModule returns the jumplist picker command. It registers apart from CursorModule so
 // its space-leader menu position is independent of the cursor-motion commands
 func JumplistModule(model ui.Model) command.Module {
-	model.RegisterPickerFactory(jumplistPickerID, JumplistPicker)
+	model.RegisterPickerFactory(jumplistPickerID, jumplistTitle, JumplistPicker)
 	return command.Module{
 		Translations: i18n.LoadTranslations(jumplistFS),
 		Commands: []command.Command{
@@ -49,7 +53,7 @@ func JumplistPicker(e *view.Editor) *ui.Picker {
 	return ui.NewPicker(e, &jumplistPickerSource{
 		Editor: e,
 		Ident:  jumplistPickerID,
-		Label:  "Jump List",
+		Label:  i18n.Text(jumplistTitle),
 		Cols:   []string{""},
 		Scope:  fmt.Sprint(viewID),
 	})

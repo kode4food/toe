@@ -42,6 +42,7 @@ const (
 )
 
 const (
+	changedFilesTitle       i18n.Key = "title.changedFiles"
 	statusPickerStagedKey   i18n.Key = "status.pickerStaged"
 	statusPickerUnstagedKey i18n.Key = "status.pickerUnstaged"
 	statusPickerDiscardKey  i18n.Key = "status.pickerDiscard"
@@ -87,7 +88,7 @@ func NewChangedFilePicker(e *view.Editor) *Picker {
 	return NewPicker(e, &changedFilePickerSource{
 		Editor:      e,
 		Ident:       changedFilesPickerID,
-		Label:       "Changed Files",
+		Label:       i18n.Text(changedFilesTitle),
 		Cols:        []string{"", ""},
 		MatchCol:    1,
 		Proportions: []int{0, 1},

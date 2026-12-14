@@ -9,5 +9,8 @@
   "option.file-explorer.follow-symlinks.docstring": "Symlinks folgen",
   "option.file-explorer.hidden.docstring": "Versteckte Einträge anzeigen",
   "option.file-explorer.ignore-files.docstring": "Ignore-Dateien beachten",
-  "option.file-explorer.parents.docstring": "Übergeordnete Verzeichnisse anzeigen"
+  "option.file-explorer.parents.docstring": "Übergeordnete Verzeichnisse anzeigen",
+  "title.openFile": "Datei öffnen",
+  "title.fileExplorer": "Dateiexplorer",
+  "title.buffers": "Buffer"
 }

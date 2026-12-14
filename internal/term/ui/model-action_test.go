@@ -721,6 +721,7 @@ func TestCodeActionPickerAction(t *testing.T) {
 			e.SetLanguageServerController(ctl)
 			km := command.NewKeymaps()
 			m := ui.New(e, km)
+			registerCompletionKeys(t, m, km)
 			bindNormalTestAction(
 				km, "code_action", m.CodeActionPickerAction, []command.KeyEvent{char('a')},
 			)
@@ -1228,6 +1229,7 @@ func codeActionModel(t *testing.T, actions []view.CodeAction) (ui.Model, *locati
 	e.SetLanguageServerController(ctl)
 	km := command.NewKeymaps()
 	m := ui.New(e, km)
+	registerCompletionKeys(t, m, km)
 	bindNormalTestAction(km, "code_action", m.CodeActionPickerAction, []command.KeyEvent{char('a')})
 	return resize(m, 80, 24), ctl
 }

@@ -335,7 +335,7 @@ func (r *renderPass) renderToasts(buf *tui.Buffer) {
 			st = fadedStyle(st, item.expires.Sub(now))
 		}
 		buf.SetString(
-			area.Add(geom.Point{Y: i}), runewidth.Truncate(item.text, area.Width, promptEllipsis),
+			area.Add(geom.Point{Y: i}), runewidth.Truncate(item.text, area.Width, ellipsis),
 			st,
 		)
 	}

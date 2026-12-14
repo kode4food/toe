@@ -51,8 +51,7 @@ const (
 	scrollbarImageSalt            = 0x5C401B
 	previewScrollbarSurface       = 0xB17E5C
 	pickerListScrollbarSurface    = 0xB17E5D
-	completionScrollbarSurface    = 0xB17E5E
-	codeActionScrollbarSurface    = 0xB17E5F
+	menuScrollbarSurface          = 0xB17E5F
 	scrollbarRevChunk             = 256
 	scrollbarMarkThicknessDivisor = 8
 	rgbaPixelBytes                = 4

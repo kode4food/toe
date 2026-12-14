@@ -24,6 +24,7 @@ type section struct {
 const (
 	actCommandPalette = "command_palette"
 	actLastPicker     = "last_picker"
+	actPickerSwitch   = "picker_switch"
 	splitPrefix       = "picker.split."
 	scalesPrefix      = "picker.scales."
 )
@@ -31,7 +32,8 @@ const (
 //go:embed i18n/picker.*.json
 var pickerFS embed.FS
 
-// Module returns the generic, concern-independent pickers: command palette and reopen-last-picker
+// Module returns the generic, concern-independent pickers: command palette, reopen-last-picker, and
+// switching the pinned picker
 func Module(model ui.Model) command.Module {
 	cfg := new(section)
 
@@ -51,6 +53,12 @@ func Module(model ui.Model) command.Module {
 				Run:       kit.Runner(model.LastPickerAction),
 				Modes:     command.PaneModes,
 				Keys:      kit.Leader('\''),
+			},
+			{
+				Name:      actPickerSwitch,
+				DocString: "Switch the pinned picker",
+				Run:       kit.Runner(model.PickerSwitchAction),
+				Modes:     command.PaneModes,
 			},
 		},
 		Section: &command.Section{

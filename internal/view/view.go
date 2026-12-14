@@ -101,17 +101,14 @@ const viewStatusRows = 1
 
 //go:generate go tool stringer -type=Mode -linecomment
 const (
-	ModeNormal   Mode = 1 << iota // NOR
-	ModeInsert                    // INS
-	ModeSelect                    // SEL
-	ModeTerminal                  // TRM
-	ModeImage                     // IMG
-	ModeBinary                    // BIN
-
-	// ModeCompletion is not a pane mode. It is the keymap dispatch bucket used only while the
-	// completion popup owns key handling
-	ModeCompletion // COM
-	ModePicker     // PCK
+	ModeNormal     Mode = 1 << iota // NOR
+	ModeInsert                      // INS
+	ModeSelect                      // SEL
+	ModeTerminal                    // TRM
+	ModeImage                       // IMG
+	ModeBinary                      // BIN
+	ModeCompletion                  // COM
+	ModePicker                      // PCK
 )
 
 const (

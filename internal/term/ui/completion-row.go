@@ -20,15 +20,12 @@ type completionRowParts struct {
 
 const completionPreviewMaxWidth = 40
 
-func (c *completionComponent) width() int {
+func (c *completionComponent) rowsWidth() int {
 	w := completionMinWidth
 	for _, item := range c.items {
 		w = max(w, c.rowWidth(item, true)+2)
 	}
-	if len(c.items) > completionMaxRows {
-		w += completionScrollGap
-	}
-	return w + 2
+	return w
 }
 
 func (c *completionComponent) rowWidth(item *view.CompletionItem, selected bool) int {

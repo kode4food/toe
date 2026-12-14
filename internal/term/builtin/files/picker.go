@@ -42,6 +42,13 @@ const (
 	diagnosticPickerID      = "diagnostics"
 	workspaceDiagnosticsID  = "workspace-diagnostics"
 	globalSearchPickerID    = "global-search"
+
+	explorerTitle             i18n.Key = "title.fileExplorer"
+	bufferPickerTitle         i18n.Key = "title.buffers"
+	filePickerTitle           i18n.Key = "title.openFile"
+	diagnosticPickerTitle     i18n.Key = "title.diagnostics"
+	workspaceDiagnosticsTitle i18n.Key = "title.workspaceDiagnostics"
+	globalSearchTitle         i18n.Key = "title.searchWorkspace"
 )
 
 var (
@@ -60,17 +67,27 @@ func PickerModule(model ui.Model) command.Module {
 		cfg.Editor.FileExplorer = fileExplorerConfig(DefaultFileExplorerOptions())
 	}
 	reset()
-	model.RegisterPickerRestorer(filePickerID, func(e *view.Editor, root string) *ui.Picker {
-		return NewFilePickerInDir(root)(e)
-	})
-	model.RegisterPickerRestorer(explorerPickerID, func(e *view.Editor, root string) *ui.Picker {
-		opts := FileExplorerOptions(cfg.Editor.FileExplorer)
-		return ui.NewPicker(e, newFileExplorerSource(e, root, opts))
-	})
+	model.RegisterPickerRestorer(filePickerID, filePickerTitle,
+		func(e *view.Editor, root string) *ui.Picker {
+			if root == "" {
+				return NewFilePicker(e)
+			}
+			return NewFilePickerInDir(root)(e)
+		},
+	)
+	model.RegisterPickerRestorer(explorerPickerID, explorerTitle,
+		func(e *view.Editor, root string) *ui.Picker {
+			opts := FileExplorerOptions(cfg.Editor.FileExplorer)
+			if root == "" {
+				return NewFileExplorer(e, opts)
+			}
+			return ui.NewPicker(e, newFileExplorerSource(e, root, opts))
+		},
+	)
 	bufferPicker := func(e *view.Editor) *ui.Picker {
 		return NewBufferPicker(e, bufferPickerOptions(cfg.Editor.BufferPicker))
 	}
-	model.RegisterPickerFactory(bufferPickerID, bufferPicker)
+	model.RegisterPickerFactory(bufferPickerID, bufferPickerTitle, bufferPicker)
 
 	return command.Module{
 		Translations: i18n.LoadTranslations(pickerFS),
@@ -149,9 +166,11 @@ func PickerModule(model ui.Model) command.Module {
 // DiagnosticsModule returns diagnostic and workspace search picker commands separately from
 // PickerModule, allowing independent placement in the space-leader menu
 func DiagnosticsModule(model ui.Model) command.Module {
-	model.RegisterPickerFactory(diagnosticPickerID, NewDiagnosticPicker)
-	model.RegisterPickerFactory(workspaceDiagnosticsID, NewWorkspaceDiagnosticPicker)
-	model.RegisterPickerFactory(globalSearchPickerID, NewGlobalSearchPicker)
+	model.RegisterPickerFactory(diagnosticPickerID, diagnosticPickerTitle, NewDiagnosticPicker)
+	model.RegisterPickerFactory(
+		workspaceDiagnosticsID, workspaceDiagnosticsTitle, NewWorkspaceDiagnosticPicker,
+	)
+	model.RegisterPickerFactory(globalSearchPickerID, globalSearchTitle, NewGlobalSearchPicker)
 	return command.Module{
 		Translations: i18n.LoadTranslations(diagnosticsFS),
 		Commands: []command.Command{

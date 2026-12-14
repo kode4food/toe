@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/kode4food/toe/internal/core"
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -38,7 +39,7 @@ func NewGlobalSearchPicker(e *view.Editor) *ui.Picker {
 	return ui.NewPicker(e, &globalSearchSource{
 		Editor: e,
 		Ident:  globalSearchPickerID,
-		Label:  "Search Workspace",
+		Label:  i18n.Text(globalSearchTitle),
 		Cols:   []string{""},
 		Scope:  filepath.Clean(e.Cwd()),
 	})

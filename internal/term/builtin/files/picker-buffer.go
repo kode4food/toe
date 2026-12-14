@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -43,7 +44,7 @@ func NewBufferPicker(e *view.Editor, opts BufferPickerOptions) *ui.Picker {
 	p := ui.NewPicker(e, &bufferPickerSource{
 		Editor:      e,
 		Ident:       bufferPickerID,
-		Label:       "Buffers",
+		Label:       i18n.Text(bufferPickerTitle),
 		Cols:        []string{"", "", ""},
 		MatchCol:    2,
 		Proportions: []int{0, 0, 1},

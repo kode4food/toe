@@ -81,7 +81,7 @@ const (
 	promptRule   = 1 // divider between input and its completions
 )
 
-const promptEllipsis = "\u2026" // '…' - horizontal ellipsis
+const ellipsis = "\u2026" // '…' - horizontal ellipsis
 
 // layout ids keep each prompt's saved size separate from the pickers'
 var promptLayoutIDs = [...]string{
@@ -505,13 +505,13 @@ func (p *PromptComponent) paintLine(buf *tui.Buffer, area geom.Area) {
 		buf.SetString(geom.Point{
 			X: area.X + x,
 			Y: area.Y,
-		}, promptEllipsis, textSt)
+		}, ellipsis, textSt)
 	}
 	if truncEnd {
 		buf.SetString(geom.Point{
 			X: area.X + x + col,
 			Y: area.Y,
-		}, promptEllipsis, textSt)
+		}, ellipsis, textSt)
 	}
 }
 

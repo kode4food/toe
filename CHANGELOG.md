@@ -2,6 +2,14 @@
 
 Notable changes to toe.
 
+## 0.5.1
+
+### Interface
+
+- Click a pinned picker's title in its status bar, or run `:picker-switch`, to switch it to another picker
+- Titles and file names in a narrow status bar shorten behind `…` instead of disappearing
+- The code action menu and the picker list take the completion popup's keys, adding `Ctrl+p`, `Ctrl+n`, `Home`, and `End`
+
 ## 0.5.0
 
 ### Interface

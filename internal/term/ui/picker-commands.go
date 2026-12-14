@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -15,14 +16,18 @@ type commandPaletteSource struct {
 	editor  *EditorComponent
 }
 
-const commandPaletteID = "command-palette"
+const (
+	commandPaletteID = "command-palette"
+
+	commandPaletteTitle i18n.Key = "title.commandPalette"
+)
 
 // CommandPalettePicker opens a picker listing all registered commands
 func (m Model) CommandPalettePicker(e *view.Editor) *Picker {
 	return NewPicker(e, &commandPaletteSource{
 		Editor:      e,
 		Ident:       commandPaletteID,
-		Label:       "Command Palette",
+		Label:       i18n.Text(commandPaletteTitle),
 		Cols:        []string{"name", "bindings", "description"},
 		Proportions: []int{0, 1, 2},
 		keymaps:     m.context.Keymaps,

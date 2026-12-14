@@ -135,7 +135,7 @@ func (r *renderPass) renderTerminalStatus(buf *tui.Buffer, tp *TerminalPane, y0 
 		focused:   focused,
 		left: []statusElem{
 			statusBadge(label, modeSt),
-			{text: title, style: st, prose: true},
+			{text: title, style: st, prose: true, title: fitPlainTitle},
 		},
 	})
 }

@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -22,6 +23,12 @@ type (
 	}
 
 	pickerRestorer func(*view.Editor, string) *Picker
+
+	pickerRegistration struct {
+		id      string
+		title   i18n.Key
+		restore pickerRestorer
+	}
 )
 
 const (
@@ -29,25 +36,36 @@ const (
 	pickerSessionStateKey string           = "state"
 )
 
-// RegisterPickerRestorer registers how to reopen a picker with its saved root
-func (m Model) RegisterPickerRestorer(id string, restore func(*view.Editor, string) *Picker) {
-	m.context.picker.restorers[id] = restore
+// RegisterPickerRestorer registers how to reopen a picker with its saved root. An empty root asks
+// for the picker as its command opens it
+func (m Model) RegisterPickerRestorer(
+	id string, title i18n.Key, restore func(*view.Editor, string) *Picker,
+) {
+	m.context.picker.restorers[id] = pickerRegistration{
+		id:      id,
+		title:   title,
+		restore: restore,
+	}
 }
 
 // RegisterPickerFactory registers how to reopen a picker that needs no saved root
-func (m Model) RegisterPickerFactory(id string, makePicker PickerFunc) {
-	m.RegisterPickerRestorer(id, func(e *view.Editor, _ string) *Picker {
+func (m Model) RegisterPickerFactory(id string, title i18n.Key, makePicker PickerFunc) {
+	m.RegisterPickerRestorer(id, title, func(e *view.Editor, _ string) *Picker {
 		return makePicker(e)
 	})
 }
 
 func (m Model) registerPickerPanes() {
 	cx := m.context
-	cx.picker.restorers = map[string]pickerRestorer{}
-	m.RegisterPickerFactory(commandPaletteID, m.CommandPalettePicker)
-	m.RegisterPickerFactory(changedFilesPickerID, NewChangedFilePicker)
-	m.RegisterPickerFactory(lspWorkspaceSymbolsPickerID, newLSPWorkspaceSymbolPicker)
-	m.RegisterPickerFactory(lspWorkspaceCommandPickerID, LSPWorkspaceCommandPicker)
+	cx.picker.restorers = map[string]pickerRegistration{}
+	m.RegisterPickerFactory(commandPaletteID, commandPaletteTitle, m.CommandPalettePicker)
+	m.RegisterPickerFactory(changedFilesPickerID, changedFilesTitle, NewChangedFilePicker)
+	m.RegisterPickerFactory(
+		lspWorkspaceSymbolsPickerID, lspWorkspaceSymbolsTitle, newLSPWorkspaceSymbolPicker,
+	)
+	m.RegisterPickerFactory(
+		lspWorkspaceCommandPickerID, lspWorkspaceCommandTitle, LSPWorkspaceCommandPicker,
+	)
 	cx.Editor.RegisterPaneRestorer(pickerSessionKind,
 		func(_ *view.Editor, s *view.PaneSession) (view.Pane, error) {
 			raw, ok := s.Value(pickerSessionStateKey)
@@ -126,8 +144,8 @@ func (c *Context) restorePicker(s *pickerSession) *Picker {
 	case lspSymbolsPickerID:
 		return newLSPSymbolPicker(e, docID, s.Symbols)
 	}
-	if restore := c.picker.restorers[s.Source]; restore != nil {
-		return restore(e, s.root)
+	if reg, ok := c.picker.restorers[s.Source]; ok {
+		return reg.restore(e, s.root)
 	}
 	return nil
 }

@@ -87,7 +87,7 @@ func TestMissingFileRender(t *testing.T) {
 
 		out := stripANSI(viewContent(m))
 
-		assert.Contains(t, out, "The file was not found.")
+		assert.Contains(t, out, "The file was not found")
 		assert.Contains(t, out, "gone.txt")
 	})
 
@@ -97,7 +97,7 @@ func TestMissingFileRender(t *testing.T) {
 
 		out := stripANSI(viewContent(m))
 
-		assert.NotContains(t, out, "The file was not found.")
+		assert.NotContains(t, out, "The file was not found")
 		assert.Contains(t, out, "fresh")
 	})
 }

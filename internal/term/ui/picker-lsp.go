@@ -38,6 +38,11 @@ const (
 	lspSymbolsPickerID          = "lsp-symbols"
 	lspWorkspaceSymbolsPickerID = "lsp-workspace-symbols"
 	lspWorkspaceCommandPickerID = "lsp-workspace-command"
+
+	lspLocationsTitle        i18n.Key = "title.locations"
+	lspSymbolsTitle          i18n.Key = "title.documentSymbols"
+	lspWorkspaceSymbolsTitle i18n.Key = "title.workspaceSymbols"
+	lspWorkspaceCommandTitle i18n.Key = "title.lspCommands"
 )
 
 // LSPWorkspaceCommandPicker opens commands exposed by language servers
@@ -50,7 +55,7 @@ func LSPWorkspaceCommandPicker(e *view.Editor) *Picker {
 	return NewPicker(e, &lspWorkspaceCommandSource{
 		Editor:   e,
 		Ident:    lspWorkspaceCommandPickerID,
-		Label:    "Language Server Commands",
+		Label:    i18n.Text(lspWorkspaceCommandTitle),
 		Cols:     []string{"command"},
 		commands: commands,
 	})
@@ -60,7 +65,7 @@ func newLSPLocationPicker(e *view.Editor, request locationRequest) *Picker {
 	return NewPicker(e, &lspLocationSource{
 		Editor:  e,
 		Ident:   lspLocationsPickerID,
-		Label:   "Locations",
+		Label:   i18n.Text(lspLocationsTitle),
 		Cols:    []string{""},
 		request: request,
 	})
@@ -70,7 +75,7 @@ func newLSPSymbolPicker(e *view.Editor, docID view.DocumentId, symbols []view.Sy
 	return NewPicker(e, &lspSymbolSource{
 		Editor:      e,
 		Ident:       lspSymbolsPickerID,
-		Label:       "Document Symbols",
+		Label:       i18n.Text(lspSymbolsTitle),
 		Cols:        []string{"", ""},
 		MatchCol:    1,
 		Proportions: []int{0, 1},
@@ -83,7 +88,7 @@ func newLSPWorkspaceSymbolPicker(e *view.Editor) *Picker {
 	return NewPicker(e, &lspWorkspaceSymbolSource{
 		Editor:      e,
 		Ident:       lspWorkspaceSymbolsPickerID,
-		Label:       "Workspace Symbols",
+		Label:       i18n.Text(lspWorkspaceSymbolsTitle),
 		Cols:        []string{"", ""},
 		MatchCol:    1,
 		Proportions: []int{0, 1},

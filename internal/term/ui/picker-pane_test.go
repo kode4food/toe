@@ -495,6 +495,70 @@ func TestPinnedPicker(t *testing.T) {
 		}
 	})
 
+	t.Run("switches pickers from its title", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		e.Options().NerdFonts = false
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = clickPickerText(t, m, "[+]")
+		assert.NotNil(t, e.Tree().PinnedPane())
+
+		m = clickPickerText(t, m, "File Explorer")
+		assert.Contains(t, stripANSI(viewContent(m)), "Jump List")
+		m = sendSpecial(m, tea.KeyEscape)
+		assert.NotContains(t, stripANSI(viewContent(m)), "Jump List")
+
+		m = clickPickerText(t, m, "File Explorer")
+		m = clickPickerText(t, m, "Buffers")
+		assert.NotNil(t, e.Tree().PinnedPane())
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "Buffers")
+		assert.NotContains(t, out, "File Explorer")
+		assert.NotContains(t, out, "Jump List")
+	})
+
+	t.Run("switches pickers by command", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		runSwitch := func(m ui.Model) ui.Model {
+			for _, ch := range "picker-switch" {
+				m = sendKey(m, ch)
+			}
+			return sendSpecial(m, tea.KeyEnter)
+		}
+
+		m = runSwitch(sendKey(m, ':'))
+		assert.Equal(t, "No pinned picker", testutil.StatusMsg(e))
+
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		m.View()
+		m = runSwitch(sendKey(sendModified(m, '\\', tea.ModCtrl), ':'))
+		assert.Contains(t, stripANSI(viewContent(m)), "Jump List")
+		m = sendSpecial(m, tea.KeyHome)
+		m = sendSpecial(m, tea.KeyEnter)
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "Buffers")
+		assert.NotContains(t, out, "Jump List")
+	})
+
+	t.Run("clips a narrow title", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		e.Options().NerdFonts = false
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = clickPickerText(t, m, "[+]")
+		id, ok := e.Tree().LatestContentPane()
+		assert.True(t, ok)
+		e.FocusPane(id)
+		assert.True(t, e.Tree().GrowFocusedWidth(120))
+		a := e.Tree().PinnedPane().Area()
+		lines := strings.Split(viewContent(m), "\n")
+		status := string([]rune(stripANSI(lines[a.Bottom()]))[:a.Width])
+		assert.Contains(t, status, "PCK")
+		assert.Contains(t, status, " F")
+		assert.Contains(t, status, "\u2026")
+		assert.NotContains(t, status, "File Explorer")
+		assert.Contains(t, status, "[-]")
+	})
+
 	t.Run("restores root, filter, and focus", func(t *testing.T) {
 		dir := t.TempDir()
 		m, e := pickerPaneModel(t, dir)

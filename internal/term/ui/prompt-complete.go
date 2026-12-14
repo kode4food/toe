@@ -149,7 +149,7 @@ func (p *PromptComponent) paintCompletions(buf *tui.Buffer, bounds geom.Area) {
 		x := p.completion.nameWidth + compGap
 		buf.SetString(
 			at.Add(geom.Point{X: x}),
-			runewidth.Truncate(item.Detail, bounds.Width-x, promptEllipsis), style.Fg(detail),
+			runewidth.Truncate(item.Detail, bounds.Width-x, ellipsis), style.Fg(detail),
 		)
 	}
 }

@@ -120,8 +120,11 @@ func (g *gitRepo) ensureBatch() error {
 
 func (g *gitRepo) indexMoved(cur os.FileInfo) bool {
 	old := g.stat
+	if old == cur {
+		return false
+	}
 	if old == nil || cur == nil {
-		return old != cur
+		return true
 	}
 	return !os.SameFile(old, cur) || !old.ModTime().Equal(cur.ModTime()) ||
 		old.Size() != cur.Size()

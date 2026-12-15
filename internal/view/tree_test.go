@@ -177,6 +177,99 @@ func TestTreeMaximized(t *testing.T) {
 
 		assert.False(t, tree.Maximized())
 	})
+
+	t.Run("covers pinned pane", func(t *testing.T) {
+		for _, tc := range []struct {
+			name  string
+			split bool
+		}{
+			{name: "single content pane"},
+			{name: "split content panes", split: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				e, p := pinnedTree(t, tc.split)
+				tree := e.Tree()
+				before := paneAreas(tree)
+				sep := geom.Point{X: p.Area().Right() + 1}
+				_, ok := tree.SeparatorAt(sep)
+				assert.True(t, ok)
+
+				tree.ToggleMaximized()
+
+				assert.True(t, tree.Maximized())
+				assert.Equal(t,
+					geom.Area{
+						Width:  100,
+						Height: 24,
+					},
+					e.FocusedPane().Area(),
+				)
+				assert.False(t, tree.IsVisible(p.ID()))
+				assert.True(t, tree.IsVisible(tree.Focus()))
+				var visible []view.Id
+				tree.RangeVisible(func(v view.Pane) bool {
+					visible = append(visible, v.ID())
+					return true
+				})
+				assert.Equal(t, []view.Id{tree.Focus()}, visible)
+				seps := 0
+				tree.WalkSeparators(func(view.Separator) { seps++ })
+				assert.Zero(t, seps)
+				_, ok = tree.SeparatorAt(sep)
+				assert.False(t, ok)
+
+				tree.ToggleMaximized()
+
+				assert.False(t, tree.Maximized())
+				assert.True(t, tree.IsVisible(p.ID()))
+				assert.Equal(t, before, paneAreas(tree))
+			})
+		}
+	})
+
+	t.Run("refuses focused pinned pane", func(t *testing.T) {
+		e, p := pinnedTree(t, false)
+		tree := e.Tree()
+		tree.SetFocus(p.ID())
+		before := paneAreas(tree)
+
+		tree.ToggleMaximized()
+
+		assert.False(t, tree.Maximized())
+		assert.Equal(t, before, paneAreas(tree))
+	})
+
+	t.Run("repeated cycles keep layout", func(t *testing.T) {
+		e, _ := pinnedTree(t, true)
+		tree := e.Tree()
+		before := paneAreas(tree)
+
+		for range 3 {
+			tree.ToggleMaximized()
+			assert.True(t, tree.Maximized())
+			tree.ToggleMaximized()
+			assert.False(t, tree.Maximized())
+			assert.Equal(t, before, paneAreas(tree))
+		}
+	})
+
+	t.Run("resize while maximized", func(t *testing.T) {
+		e, _ := pinnedTree(t, true)
+		ref, _ := pinnedTree(t, true)
+		size := geom.Size{
+			Width:  120,
+			Height: 30,
+		}
+		tree := e.Tree()
+		tree.ToggleMaximized()
+
+		e.ResizeTree(size)
+
+		assert.Equal(t, geom.Area{Size: size}, e.FocusedPane().Area())
+		tree.ToggleMaximized()
+		ref.ResizeTree(size)
+		assert.Equal(t, paneAreas(ref.Tree()), paneAreas(tree))
+	})
 }
 
 func TestMoveSeparator(t *testing.T) {
@@ -1073,4 +1166,31 @@ func TestPinPane(t *testing.T) {
 		assert.True(t, tree.PinPane(p))
 		assert.Equal(t, want, p.Area().Width)
 	})
+}
+
+func pinnedTree(t *testing.T, split bool) (*view.Editor, *fakePane) {
+	t.Helper()
+	e := view.NewEditor(t.TempDir())
+	e.ResizeTree(geom.Size{
+		Width:  100,
+		Height: 24,
+	})
+	if split {
+		e.VSplitNew()
+	}
+	p := &fakePane{editor: e}
+	assert.True(t, e.Tree().PinPane(p))
+	if id, ok := e.Tree().LatestContentPane(); ok {
+		e.Tree().SetFocus(id)
+	}
+	return e, p
+}
+
+func paneAreas(tree *view.Tree) []geom.Area {
+	var areas []geom.Area
+	tree.Range(func(p view.Pane) bool {
+		areas = append(areas, p.Area())
+		return true
+	})
+	return areas
 }

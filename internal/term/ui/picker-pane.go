@@ -214,6 +214,10 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 	if p == nil {
 		return ignored(), nil
 	}
+	if !cx.Editor.Tree().IsVisible(p.ID()) {
+		p.component.drag.cancel()
+		return ignored(), nil
+	}
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		k := FromTeaKey(msg)

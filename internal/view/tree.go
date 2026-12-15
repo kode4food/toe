@@ -328,7 +328,7 @@ func (t *Tree) Remove(id Id) {
 	}
 
 	if t.Count() < 2 || t.maximized == id {
-		t.maximized = 0
+		t.clearMaximized()
 	}
 	t.recalculate()
 }
@@ -371,7 +371,7 @@ func (t *Tree) ToggleMaximized() {
 		t.Unmaximize()
 		return
 	}
-	if t.contentCount() > 1 {
+	if t.Count() > 1 {
 		t.maximized = t.focus
 	}
 	t.recalculate()
@@ -382,7 +382,7 @@ func (t *Tree) Unmaximize() {
 	if t.maximized == 0 {
 		return
 	}
-	t.maximized = 0
+	t.clearMaximized()
 	t.recalculate()
 }
 
@@ -413,12 +413,14 @@ func (t *Tree) Range(fn func(Pane) bool) {
 	t.rangePane(t.root, fn)
 }
 
+// IsVisible reports whether the pane at id is shown in the current layout
+func (t *Tree) IsVisible(id Id) bool {
+	return t.Get(id) != nil && (t.maximized == 0 || t.maximized == id)
+}
+
 // RangeVisible calls fn for each pane currently visible in the layout
 func (t *Tree) RangeVisible(fn func(Pane) bool) {
 	if t.maximized != 0 {
-		if t.pinned != 0 && !fn(t.Get(t.pinned)) {
-			return
-		}
 		fn(t.nodes[t.maximized].pane)
 		return
 	}
@@ -481,9 +483,21 @@ func (t *Tree) setFocus(id Id) bool {
 		n.pane.MarkDirty()
 	}
 	t.focus = id
-	t.maximized = 0
+	t.clearMaximized()
 	t.advanceFocusSeq(id)
 	return true
+}
+
+func (t *Tree) clearMaximized() {
+	if t.maximized == 0 {
+		return
+	}
+	t.maximized = 0
+	// hidden panes kept their areas, so SetArea alone would never mark them dirty
+	t.Range(func(p Pane) bool {
+		p.MarkDirty()
+		return true
+	})
 }
 
 func (t *Tree) advanceFocusSeq(id Id) {

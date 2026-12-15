@@ -40,6 +40,30 @@ func TestPickerSession(t *testing.T) {
 		assert.Contains(t, stripANSI(viewContent(next)), "note.txt")
 	})
 
+	t.Run("restores maximized pane over picker", func(t *testing.T) {
+		dir := t.TempDir()
+		m, e := maximizablePicker(t, dir, false)
+		before := stripANSI(viewContent(m))
+		sendWindowKey(m, 'z')
+		assert.True(t, e.Tree().Maximized())
+		session := filepath.Join(dir, ".toe", "session.json")
+		assert.NoError(t, e.SaveSession(session, nil))
+
+		next, restored := pickerPaneModel(t, dir)
+		restored.Options().NerdFonts = false
+		_, ok, err := restored.RestoreSession(session)
+		assert.NoError(t, err)
+		assert.True(t, ok)
+		next = resize(next, 120, 30)
+
+		assert.True(t, restored.Tree().Maximized())
+		assert.NotNil(t, restored.Tree().PinnedPane())
+		assert.Equal(t, restored.Tree().Width(), restored.FocusedPane().Area().Width)
+		assert.NotContains(t, stripANSI(viewContent(next)), "File Explorer")
+		next = sendWindowKey(next, 'z')
+		assert.Equal(t, before, stripANSI(viewContent(next)))
+	})
+
 	t.Run("restores collapsed sections", func(t *testing.T) {
 		if testing.Short() {
 			t.Skip("slow: creates a Git repository")

@@ -195,7 +195,19 @@ func TestPinnedPicker(t *testing.T) {
 
 		m = sendWindowKey(m, 'z')
 		assert.True(t, e.Tree().Maximized())
-		assert.Equal(t, pinned.Area().Height, bottom.Area().Height)
+		assert.Equal(t, 0, bottom.Area().X)
+		assert.Equal(t, e.Tree().Width(), bottom.Area().Width)
+		assert.NotContains(t, stripANSI(viewContent(m)), "File Explorer")
+		m = mouse(m, tea.MouseClickMsg{
+			X:      1,
+			Y:      1,
+			Button: tea.MouseLeft,
+		})
+		assert.Equal(t, bottom.ID(), e.Tree().Focus())
+		assert.True(t, e.Tree().Maximized())
+
+		m = sendWindowKey(m, 'z')
+		assert.False(t, e.Tree().Maximized())
 		assert.Contains(t, stripANSI(viewContent(m)), "File Explorer")
 		mouse(m, tea.MouseClickMsg{
 			X:      1,
@@ -735,6 +747,21 @@ func TestPinnedPicker(t *testing.T) {
 		assert.Equal(t, 4, e.Tree().Count())
 	})
 
+	t.Run("follows a cached placement", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		before := m.View().Cursor
+		e.Options().BufferLine = view.BufferLineAlways
+
+		after := m.View().Cursor
+
+		if assert.NotNil(t, before) && assert.NotNil(t, after) {
+			assert.Equal(t, before.X, after.X)
+			assert.Equal(t, before.Y+1, after.Y)
+		}
+	})
+
 	t.Run("scrolls by its scrollbar", func(t *testing.T) {
 		m, e := pickerPaneModel(t, t.TempDir())
 		for i := range pinnedScrollFiles {
@@ -761,6 +788,194 @@ func TestPinnedPicker(t *testing.T) {
 		out = stripANSI(viewContent(m))
 		assert.Contains(t, out, "f59.txt")
 		assert.NotContains(t, out, "f00.txt")
+	})
+}
+
+func TestPinnedPickerMaximized(t *testing.T) {
+	t.Run("covers the picker", func(t *testing.T) {
+		for _, tc := range []struct {
+			name  string
+			split bool
+		}{
+			{name: "single content pane"},
+			{name: "split content panes", split: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				m, e := maximizablePicker(t, t.TempDir(), tc.split)
+				m = sendWindowKey(m, 'z')
+
+				assert.True(t, e.Tree().Maximized())
+				assert.Equal(t, 0, e.FocusedPane().Area().X)
+				assert.Equal(t, e.Tree().Width(), e.FocusedPane().Area().Width)
+				for range 3 {
+					frame := stripANSI(viewContent(m))
+					assert.NotContains(t, frame, "File Explorer")
+					assert.NotContains(t, frame, "listed-")
+					assert.NotContains(t, frame, "[-]")
+					assert.NotContains(t, frame, "─")
+					assert.NotContains(t, strings.Split(frame, "\n")[0], "│")
+				}
+			})
+		}
+	})
+
+	t.Run("refuses a focused picker", func(t *testing.T) {
+		m, e := maximizablePicker(t, t.TempDir(), false)
+		m = sendWindowKey(m, tea.KeyLeft)
+		assert.Equal(t, e.Tree().PinnedPane(), e.FocusedPane())
+
+		m = sendWindowKey(m, 'z')
+
+		assert.False(t, e.Tree().Maximized())
+		assert.Contains(t, stripANSI(viewContent(m)), "File Explorer")
+	})
+
+	t.Run("restores picker on cached frames", func(t *testing.T) {
+		m, e := maximizablePicker(t, t.TempDir(), true)
+		pinned := e.Tree().PinnedPane()
+		m = sendWindowKey(m, tea.KeyLeft)
+		before := stripANSI(viewContent(m))
+		cursor := m.View().Cursor
+		m = sendWindowKey(m, tea.KeyRight)
+		m = sendWindowKey(m, 'z')
+		_ = viewContent(m)
+		m = sendWindowKey(m, 'z')
+		m = sendWindowKey(m, tea.KeyLeft)
+
+		assert.Equal(t, pinned, e.FocusedPane())
+		for range 3 {
+			assert.Equal(t, before, stripANSI(viewContent(m)))
+			cur := m.View().Cursor
+			if assert.NotNil(t, cur) && assert.NotNil(t, cursor) {
+				assert.Equal(t, cursor.Position, cur.Position)
+				assert.Less(t, cur.X, pinned.Area().Width)
+			}
+		}
+		assert.Contains(t, before, strings.Repeat("─", pinned.Area().Width/2))
+	})
+
+	t.Run("repeated cycles keep layout", func(t *testing.T) {
+		m, e := maximizablePicker(t, t.TempDir(), true)
+		before := stripANSI(viewContent(m))
+		var areas []geom.Area
+		e.Tree().Range(func(p view.Pane) bool {
+			areas = append(areas, p.Area())
+			return true
+		})
+
+		for range 3 {
+			m = sendWindowKey(m, 'z')
+			assert.NotContains(t, stripANSI(viewContent(m)), "File Explorer")
+			m = sendWindowKey(m, 'z')
+			assert.Equal(t, before, stripANSI(viewContent(m)))
+		}
+		var after []geom.Area
+		e.Tree().Range(func(p view.Pane) bool {
+			after = append(after, p.Area())
+			return true
+		})
+		assert.Equal(t, areas, after)
+	})
+
+	t.Run("resizes while maximized", func(t *testing.T) {
+		m, e := maximizablePicker(t, t.TempDir(), true)
+		ref, _ := maximizablePicker(t, t.TempDir(), true)
+		m = sendWindowKey(m, 'z')
+		_ = viewContent(m)
+
+		m = resize(m, 140, 34)
+
+		assert.Equal(t, e.Tree().Width(), e.FocusedPane().Area().Width)
+		assert.NotContains(t, stripANSI(viewContent(m)), "File Explorer")
+		m = sendWindowKey(m, 'z')
+		ref = resize(ref, 140, 34)
+		assert.Equal(t, stripANSI(viewContent(ref)), stripANSI(viewContent(m)))
+	})
+
+	t.Run("ignores mouse over hidden picker", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			render bool
+		}{
+			{name: "before render"},
+			{name: "after render", render: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				m, e := maximizablePicker(t, t.TempDir(), false)
+				pinned := e.Tree().PinnedPane()
+				focus := e.Tree().Focus()
+				before := stripANSI(viewContent(m))
+				width := pinned.Area().Width
+				var targets []geom.Point
+				for _, text := range []string{"File Explorer", "[-]", "listed-"} {
+					at, ok := screenMatch(before, regexp.MustCompile(regexp.QuoteMeta(text)))
+					assert.True(t, ok)
+					targets = append(targets, at)
+				}
+				m = sendWindowKey(m, 'z')
+				if tc.render {
+					_ = viewContent(m)
+				}
+
+				for _, at := range targets {
+					m = mouse(m, tea.MouseClickMsg{
+						X:      at.X,
+						Y:      at.Y,
+						Button: tea.MouseLeft,
+					})
+					m = mouse(m, tea.MouseReleaseMsg{
+						X:      at.X,
+						Y:      at.Y,
+						Button: tea.MouseLeft,
+					})
+					m = mouse(m, tea.MouseWheelMsg{
+						X:      at.X,
+						Y:      at.Y,
+						Button: tea.MouseWheelDown,
+					})
+				}
+
+				assert.Equal(t, pinned, e.Tree().PinnedPane())
+				assert.True(t, e.Tree().Maximized())
+				assert.Equal(t, focus, e.Tree().Focus())
+				m = sendWindowKey(m, 'z')
+				after := stripANSI(viewContent(m))
+				assert.Equal(t, leftColumns(before, width), leftColumns(after, width))
+			})
+		}
+	})
+
+	t.Run("restores mouse input", func(t *testing.T) {
+		m, e := maximizablePicker(t, t.TempDir(), false)
+		pinned := e.Tree().PinnedPane()
+		width := pinned.Area().Width
+		m = sendWindowKey(m, 'z')
+		_ = viewContent(m)
+		m = sendWindowKey(m, 'z')
+		before := leftColumns(stripANSI(viewContent(m)), width)
+
+		item, ok := screenMatch(before, regexp.MustCompile("listed-"))
+		assert.True(t, ok)
+		m = mouse(m, tea.MouseWheelMsg{
+			X:      item.X,
+			Y:      item.Y,
+			Button: tea.MouseWheelDown,
+		})
+		assert.NotEqual(t, before, leftColumns(stripANSI(viewContent(m)), width))
+
+		m = mouse(m, tea.MouseClickMsg{
+			X:      1,
+			Y:      1,
+			Button: tea.MouseLeft,
+		})
+		assert.Equal(t, pinned.ID(), e.Tree().Focus())
+
+		m = clickPickerText(t, m, "File Explorer")
+		assert.Contains(t, stripANSI(viewContent(m)), "Jump List")
+		m = sendSpecial(m, tea.KeyEscape)
+
+		clickPickerText(t, m, "[-]")
+		assert.Nil(t, e.Tree().PinnedPane())
 	})
 }
 
@@ -932,4 +1147,39 @@ func sendWindowKey(m ui.Model, key rune) ui.Model {
 		return sendSpecial(m, key)
 	}
 	return sendKey(m, key)
+}
+
+func maximizablePicker(t *testing.T, dir string, split bool) (ui.Model, *view.Editor) {
+	t.Helper()
+	m, e := pickerPaneModel(t, dir)
+	e.Options().NerdFonts = false
+	textPath := filepath.Join(dir, "text.txt")
+	testutil.WriteFile(t, textPath, []byte("example\n"))
+	for i := range pinnedScrollFiles {
+		name := filepath.Join(dir, fmt.Sprintf("listed-%02d.md", i))
+		testutil.WriteFile(t, name, []byte("x"))
+	}
+	_, err := e.OpenFile(textPath)
+	assert.NoError(t, err)
+	if split {
+		assert.NoError(t, e.SplitFocused(view.LayoutVertical))
+	}
+	m = sendKeyAndFeed(sendKey(m, ' '), 'e')
+	m = sendModified(m, 't', tea.ModCtrl)
+	for _, ch := range "listed" {
+		m = sendKeyAndFeed(m, ch)
+	}
+	for range pinnedScrollFiles / 2 {
+		m = sendSpecial(m, tea.KeyDown)
+	}
+	return sendWindowKey(m, tea.KeyRight), e
+}
+
+func leftColumns(frame string, width int) string {
+	var b strings.Builder
+	for line := range strings.SplitSeq(frame, "\n") {
+		b.WriteString(runewidth.Truncate(line, width, ""))
+		b.WriteByte('\n')
+	}
+	return b.String()
 }

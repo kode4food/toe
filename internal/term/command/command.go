@@ -140,6 +140,9 @@ const (
 		view.ModeBinary |
 		view.ModePicker
 
+	// ContentPaneModes is every pane mode except picker
+	ContentPaneModes = PaneModes &^ view.ModePicker
+
 	// CmdKeyModes is every pane mode except terminal, where keystrokes belong to the shell
 	CmdKeyModes = view.ModeNormal |
 		view.ModeSelect |

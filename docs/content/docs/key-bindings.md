@@ -358,7 +358,7 @@ Window management uses the `Ctrl+w` chord in every mode except Insert. `Shift+â†
 
 Splitting a document or image pane opens another view of the same document or image; splitting a terminal starts a new shell. Splits can also be resized by dragging a separator with the mouse.
 
-`Ctrl+w z` temporarily maximizes the focused pane while preserving the split layout. A pinned picker stays visible on the left. The status line shows `MAX` while active. Press the key again to restore the layout.
+`Ctrl+w z` temporarily maximizes the focused pane while preserving the split layout. The status line shows `MAX` while active. Press the key again to restore the layout.
 
 ### Resize Mode
 

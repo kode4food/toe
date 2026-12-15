@@ -234,7 +234,7 @@ func (e *Editor) RestoreSession(path string) (map[string]string, bool, error) {
 	e.restoreSessionPinned(t, s.Pinned, base)
 	t.compactFocusSeq()
 	t.advanceFocusSeq(t.focus)
-	if s.Maximized && t.focus != t.pinned && t.contentCount() > 1 {
+	if s.Maximized && t.focus != t.pinned && t.Count() > 1 {
 		t.maximized = t.focus
 	}
 	t.recalculate()

@@ -17,6 +17,7 @@ type (
 		dismissibleOverlay
 		state       *Picker
 		pane        *pickerPane
+		origin      geom.Point
 		bounds      geom.Area
 		splitBounds geom.Area
 		pinBounds   geom.Area
@@ -136,9 +137,11 @@ func (p *PickerComponent) Layout(cx *Context, screen geom.Size) (geom.Area, bool
 
 // PaintBuffer draws the picker list, its input, and any preview
 func (p *PickerComponent) PaintBuffer(cx *Context, pl geom.Area) *tui.Buffer {
-	return p.maybePaint(cx, pl.Size, func(buf *tui.Buffer) {
+	buf := p.maybePaint(cx, pl.Size, func(buf *tui.Buffer) {
 		p.paint(cx, buf, pl)
 	})
+	p.place(pl)
+	return buf
 }
 
 // Cursor returns the caret position within the filter input
@@ -229,6 +232,7 @@ func (p *PickerComponent) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
 	ps := p.state
 	areaW := pl.Width
 	areaH := pl.Height
+	p.origin = pl.Point
 	p.bounds = pl
 	p.pinBounds = geom.Area{}
 	p.preview.bounds = geom.Area{}
@@ -266,6 +270,20 @@ func (p *PickerComponent) paint(cx *Context, buf *tui.Buffer, pl geom.Area) {
 
 	p.splitBounds = p.splitBounds.Translate(pl.Point)
 	p.preview.bounds = p.preview.bounds.Translate(pl.Point)
+}
+
+// place moves the painted hit areas to pl, which a cached paint left at its old origin
+func (p *PickerComponent) place(pl geom.Area) {
+	d := pl.Point.Sub(p.origin)
+	p.origin = pl.Point
+	p.bounds = pl
+	p.pinBounds = p.pinBounds.Translate(d)
+	p.splitBounds = p.splitBounds.Translate(d)
+	p.list.bounds = p.list.bounds.Translate(d)
+	p.list.barBounds = p.list.barBounds.Translate(d)
+	if p.pane == nil {
+		p.preview.bounds = p.preview.bounds.Translate(d)
+	}
 }
 
 func (p *PickerComponent) drawListScrollbar(r *pickerRender, at geom.Point) {

@@ -204,9 +204,10 @@ func TestViewWonly(t *testing.T) {
 
 func TestPaneMaximized(t *testing.T) {
 	e, km := test.Env(t, "abc")
-	for _, mode := range command.PaneModes.Split() {
+	for _, mode := range command.ContentPaneModes.Split() {
 		assert.NotEmpty(t, km.Bindings(mode, "toggle_pane_maximized"))
 	}
+	assert.Empty(t, km.Bindings(view.ModePicker, "toggle_pane_maximized"))
 	test.RunCmd(t, km, e, "vsplit")
 
 	test.RunCmd(t, km, e, "toggle_pane_maximized")

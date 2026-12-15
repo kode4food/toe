@@ -16,7 +16,7 @@ func (t *Tree) recalculate() {
 		t.focus = t.root
 		return
 	}
-	if t.maximized != 0 && t.pinned == 0 {
+	if t.maximized != 0 {
 		t.nodes[t.maximized].pane.SetArea(t.area)
 		return
 	}
@@ -28,11 +28,6 @@ func (t *Tree) recalculate() {
 		stack = stack[:len(stack)-1]
 
 		n := t.nodes[item.id]
-		if t.maximized != 0 && item.id == t.contentRoot() {
-			n.container.area = item.area
-			t.nodes[t.maximized].pane.SetArea(item.area)
-			continue
-		}
 		if n.pane != nil {
 			n.pane.SetArea(item.area)
 			continue

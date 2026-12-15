@@ -289,7 +289,7 @@ func (r *renderPass) renderEditorContent(buf *tui.Buffer) {
 	th := cx.Theme()
 	cache := r.editor.cache
 
-	picker := cx.pinnedPicker()
+	var picker *pickerPane
 	redrawAll := r.needsFullRedraw(cache)
 	bgTUI := th.Get("ui.background")
 	if redrawAll {
@@ -370,6 +370,9 @@ func (r *renderPass) renderEditorContent(buf *tui.Buffer) {
 			}
 		case *pickerPane:
 			r.renderPickerPane(buf, pane, y0, focused)
+			if pane.component != nil {
+				picker = pane
+			}
 		}
 		return true
 	})

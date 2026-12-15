@@ -335,7 +335,7 @@ func ViewModule(model ui.Model) command.Module {
 				Name:      actTogglePaneMaximized,
 				DocString: "Toggle focused pane maximized",
 				Run:       kit.Runner((*view.Editor).TogglePaneMaximized),
-				Modes:     command.PaneModes,
+				Modes:     command.ContentPaneModes,
 				Keys:      kit.Window(kit.Char('z')),
 			},
 			{

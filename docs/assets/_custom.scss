@@ -47,6 +47,15 @@ samp,
   font-variant-ligatures: none;
 }
 
+.book-brand img {
+  height: 2em;
+  width: 2em;
+}
+
+.book-brand span {
+  font-size: 1.5em;
+}
+
 .markdown table tr:nth-child(2n) {
   background: color-mix(in srgb, var(--gray-100) 45%, var(--body-background));
 }

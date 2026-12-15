@@ -14,6 +14,7 @@ import (
 	"github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/assert"
 
+	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/term/builtin"
 	"github.com/kode4food/toe/internal/term/command"
@@ -558,6 +559,13 @@ func TestPinnedPicker(t *testing.T) {
 
 	t.Run("switches pickers by ctrl p", func(t *testing.T) {
 		m, e := pickerPaneModel(t, t.TempDir())
+		path := filepath.Join(e.Cwd(), "file.txt")
+		testutil.WriteFile(t, path, []byte("target\n"))
+		v, err := e.OpenFile(path)
+		if !assert.NoError(t, err) {
+			return
+		}
+		v.PushJump(v.DocID(), 0, core.PointSelection(0))
 		m = sendKey(sendKey(m, ' '), 'e')
 		m = sendModified(m, 't', tea.ModCtrl)
 		pinned := e.Tree().PinnedPane()
@@ -569,6 +577,9 @@ func TestPinnedPicker(t *testing.T) {
 
 		m = sendModified(m, 'p', tea.ModCtrl)
 		assert.Contains(t, stripANSI(viewContent(m)), "Jump List")
+		m = clickPickerText(t, m, "Jump List")
+		assert.Contains(t, stripANSI(viewContent(m)), "file.txt:1")
+		assert.Equal(t, pinned, e.FocusedPane())
 		assert.Equal(t, pinned, e.Tree().PinnedPane())
 	})
 
@@ -609,6 +620,9 @@ func TestPinnedPicker(t *testing.T) {
 		out = stripANSI(viewContent(m))
 		assert.NotContains(t, out, "Buffers")
 		assert.NotContains(t, out, "File Explorer")
+
+		m = sendKey(sendKey(m, ' '), '\'')
+		assert.Contains(t, stripANSI(viewContent(m)), "Buffers")
 	})
 
 	t.Run("clips a narrow title", func(t *testing.T) {

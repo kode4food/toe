@@ -99,15 +99,17 @@ func (m *pickerSwitchMenu) apply(cx *Context, comp *Compositor, idx int) tea.Cmd
 		}
 		return nil
 	}
-	p := reg.restore(cx.Editor, "")
-	if p == nil {
+	next := cx.preparePicker(cx.Editor, func(e *view.Editor) *Picker {
+		return reg.restore(e, "")
+	})
+	if next == nil {
 		return nil
 	}
 	if m.floating != nil {
 		cx.savePickerState(m.floating.state)
 		comp.Pop()
 	}
-	layer, cmd := cx.mountPicker(p)
+	layer, cmd := next(cx)
 	if layer != nil {
 		comp.Push(layer)
 	}

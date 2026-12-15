@@ -40,27 +40,10 @@ func (m Model) WithInitialPicker(fn PickerFunc) Model {
 
 // PickerAction returns an action opening the picker fn builds
 func (m Model) PickerAction(fn PickerFunc) command.Action {
-	ec := m.component
-	cx := m.context
-	opener := func(e *view.Editor) layerFunc {
-		if pane := cx.pinnedPicker(); pane != nil && e.FocusedPane() == pane {
-			pane.focusTarget()
-		}
-		p := fn(e)
-		if p == nil {
-			return nil
-		}
-		return func(cx *Context) (Component, tea.Cmd) {
-			return cx.mountPicker(p)
-		}
-	}
 	return func(e *view.Editor) {
-		layer := opener(e)
-		if layer == nil {
-			return
+		if layer := m.context.preparePicker(e, fn); layer != nil {
+			m.component.queueNextLayer(layer)
 		}
-		cx.lastLayer = opener
-		ec.queueNextLayer(layer)
 	}
 }
 
@@ -164,4 +147,28 @@ func (m Model) MacroRecordAction(e *view.Editor) command.Continuation {
 // MacroReplayAction replays the recorded macro
 func (m Model) MacroReplayAction(e *view.Editor) command.Continuation {
 	return m.component.MacroReplayAction(e)
+}
+
+func (c *Context) preparePicker(e *view.Editor, fn PickerFunc) layerFunc {
+	opener := func(e *view.Editor) layerFunc {
+		pane := c.pinnedPicker()
+		pinned := pane != nil && e.FocusedPane() == pane
+		if pinned {
+			pane.focusTarget()
+		}
+		if p := fn(e); p != nil {
+			return func(cx *Context) (Component, tea.Cmd) {
+				return cx.mountPicker(p)
+			}
+		}
+		if pinned {
+			e.FocusPane(pane.ID())
+		}
+		return nil
+	}
+	layer := opener(e)
+	if layer != nil {
+		c.lastLayer = opener
+	}
+	return layer
 }

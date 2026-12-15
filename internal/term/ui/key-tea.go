@@ -38,6 +38,9 @@ func FromTeaKey(k tea.KeyPressMsg) command.KeyEvent {
 	if k.Mod&tea.ModShift != 0 {
 		mods |= command.ModShift
 	}
+	if k.Code == 'h' && mods == command.ModCtrl {
+		return command.KeyEvent{Code: command.KeyCode{Special: command.Backspace}}
+	}
 	if k.Code == tea.KeySpace {
 		return command.KeyEvent{
 			Code: command.KeyCode{Char: ' '},

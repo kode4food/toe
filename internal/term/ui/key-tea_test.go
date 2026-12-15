@@ -41,6 +41,14 @@ func TestFromTeaKey(t *testing.T) {
 		assert.Equal(t, special(command.Backspace), got)
 	})
 
+	t.Run("legacy backspace", func(t *testing.T) {
+		got := ui.FromTeaKey(tea.KeyPressMsg{
+			Code: 'h',
+			Mod:  tea.ModCtrl,
+		})
+		assert.Equal(t, special(command.Backspace), got)
+	})
+
 	t.Run("delete key", func(t *testing.T) {
 		got := ui.FromTeaKey(tea.KeyPressMsg{Code: tea.KeyDelete})
 		assert.Equal(t, special(command.Delete), got)

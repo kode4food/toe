@@ -14,18 +14,23 @@ import (
 
 type pickerSwitchMenu struct {
 	listMenu
-	pane    *pickerPane
-	entries []pickerRegistration
+	pane     *pickerPane
+	floating *PickerComponent
+	current  string
+	entries  []pickerRegistration
 }
-
-const statusNoPinnedPickerKey i18n.Key = "status.noPinnedPicker"
 
 var _ BufferOverlayComponent = (*pickerSwitchMenu)(nil)
 
-func newPickerSwitchMenu(cx *Context, pane *pickerPane) *pickerSwitchMenu {
+// newPickerSwitchMenu lists the pickers to select; floating is the popup picker the choice
+// replaces, if any
+func newPickerSwitchMenu(
+	cx *Context, pane *pickerPane, floating *PickerComponent,
+) *pickerSwitchMenu {
 	m := &pickerSwitchMenu{
-		pane:    pane,
-		entries: slices.Collect(maps.Values(cx.picker.restorers)),
+		pane:     pane,
+		floating: floating,
+		entries:  slices.Collect(maps.Values(cx.picker.restorers)),
 	}
 	slices.SortFunc(m.entries, func(a, b pickerRegistration) int {
 		return cmp.Compare(i18n.Text(a.title), i18n.Text(b.title))
@@ -35,32 +40,43 @@ func newPickerSwitchMenu(cx *Context, pane *pickerPane) *pickerSwitchMenu {
 		labels[i] = i18n.Text(reg.title)
 	}
 	m.listMenu = newListMenu(labels, len(labels), m.apply)
-	current := pane.component.state.source.ID()
+	switch {
+	case pane != nil:
+		m.current = pane.component.state.source.ID()
+	case floating != nil:
+		m.current = floating.state.source.ID()
+	}
 	m.list.cursor = max(slices.IndexFunc(m.entries, func(reg pickerRegistration) bool {
-		return reg.id == current
+		return reg.id == m.current
 	}), 0)
 	return m
 }
 
-// PickerSwitchAction opens the list of pickers the pinned picker can switch to
-func (m Model) PickerSwitchAction(e *view.Editor) {
+// PickerSwitchAction opens the list of pickers to select one
+func (m Model) PickerSwitchAction(*view.Editor) {
 	pane := m.context.pinnedPicker()
-	if pane == nil {
-		e.SetStatusMsg(i18n.Text(statusNoPinnedPickerKey))
-		return
-	}
 	m.component.queueNextLayer(func(cx *Context) (Component, tea.Cmd) {
-		return newPickerSwitchMenu(cx, pane), nil
+		return newPickerSwitchMenu(cx, pane, nil), nil
 	})
 }
 
-// Layout drops the menu up from the title, as far as the rows above it allow
+// Layout drops the menu up from the pinned picker's title, as far as the rows above it allow, or
+// centers it when no picker is pinned
 func (m *pickerSwitchMenu) Layout(cx *Context, screen geom.Size) (geom.Area, bool) {
-	title := m.pane.title
-	if len(m.entries) == 0 || cx.pinnedPicker() != m.pane || title.IsEmpty() {
+	if len(m.entries) == 0 || cx.pinnedPicker() != m.pane {
 		return geom.Area{}, false
 	}
 	size := m.size()
+	if m.pane == nil {
+		return fitPopup(geom.Area{
+			Point: geom.Area{Size: screen}.Center(size),
+			Size:  size,
+		}, screen), true
+	}
+	title := m.pane.title
+	if title.IsEmpty() {
+		return geom.Area{}, false
+	}
 	size.Height = min(size.Height, title.Y)
 	if size.Height < 3 {
 		return geom.Area{}, false
@@ -72,20 +88,33 @@ func (m *pickerSwitchMenu) Layout(cx *Context, screen geom.Size) (geom.Area, boo
 	}, screen), true
 }
 
-func (m *pickerSwitchMenu) apply(cx *Context, idx int) tea.Cmd {
+func (m *pickerSwitchMenu) apply(cx *Context, comp *Compositor, idx int) tea.Cmd {
 	reg := m.entries[idx]
-	if cx.pinnedPicker() != m.pane || reg.id == m.pane.component.state.source.ID() {
+	if cx.pinnedPicker() != m.pane {
+		return nil
+	}
+	if reg.id == m.current {
+		if m.pane != nil {
+			cx.Editor.FocusPane(m.pane.ID())
+		}
 		return nil
 	}
 	p := reg.restore(cx.Editor, "")
 	if p == nil {
 		return nil
 	}
-	_, cmd := cx.mountPicker(p)
+	if m.floating != nil {
+		cx.savePickerState(m.floating.state)
+		comp.Pop()
+	}
+	layer, cmd := cx.mountPicker(p)
+	if layer != nil {
+		comp.Push(layer)
+	}
 	return cmd
 }
 
 func (p *pickerPane) openSwitchMenu(cx *Context, comp *Compositor) tea.Cmd {
-	comp.Push(newPickerSwitchMenu(cx, p))
+	comp.Push(newPickerSwitchMenu(cx, p, nil))
 	return nil
 }

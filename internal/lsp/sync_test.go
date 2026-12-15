@@ -683,9 +683,7 @@ func (s *syncServer) ExecuteCommand(
 	return protocol.LSPAny("null"), nil
 }
 
-func newSyncClient(
-	t *testing.T, server *syncServer,
-) (context.Context, *lsp.Client, func()) {
+func newSyncClient(t *testing.T, server *syncServer) (context.Context, *lsp.Client, func()) {
 	t.Helper()
 	ctx := t.Context()
 	clientConn, serverConn := net.Pipe()

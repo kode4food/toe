@@ -216,9 +216,7 @@ func (r shellRun) trimOutput(out string) string {
 	return strings.TrimSuffix(out, "\n")
 }
 
-func shellOutputAt(
-	e *view.Editor, cmdStr string, pos func(core.Range) int,
-) error {
+func shellOutputAt(e *view.Editor, cmdStr string, pos func(core.Range) int) error {
 	out, err := runShell(e, shellRun{command: cmdStr})
 	if err != nil {
 		return err

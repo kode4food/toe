@@ -11,9 +11,7 @@ import (
 func textObjectAction(around bool) command.KeyAction {
 	inside := !around
 	return func(_ *view.Editor) command.Continuation {
-		return command.ReadChar(func(
-			e *view.Editor, ch rune,
-		) command.Continuation {
+		return command.ReadChar(func(e *view.Editor, ch rune) command.Continuation {
 			if !syntaxTextObjectSelect(e, ch, inside) {
 				if inside {
 					action.SelectTextObjectInside(e, ch)

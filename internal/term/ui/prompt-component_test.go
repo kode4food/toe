@@ -318,6 +318,47 @@ func TestPromptCompletion(t *testing.T) {
 		assert.Equal(t, ": match-g", promptText(m))
 	})
 
+	t.Run("page keys stop at the ends", func(t *testing.T) {
+		e := view.NewEditor(t.TempDir())
+		km := command.NewKeymaps()
+		m := ui.New(e, km)
+		_ = km.Register("command_mode", command.Command{
+			Run: func(*view.Editor, *command.Args) command.Result {
+				m.CmdModeAction(e)
+				return command.Result{}
+			},
+			Modes: view.ModeNormal,
+			Keys: map[view.Mode]command.KeyBinding{
+				view.ModeAny: {{char(':')}},
+			},
+		})
+		for _, name := range []string{
+			"match-a", "match-b", "match-c", "match-d",
+			"match-e", "match-f", "match-g", "match-h",
+		} {
+			_ = km.Register(name, testCommand(name))
+		}
+		m = resize(m, 60, 14)
+		m = sendKey(m, ':')
+		m = typeString(m, "match")
+		_ = m.View()
+
+		m = sendSpecial(m, tea.KeyPgUp)
+		assert.Equal(t, ": match", promptText(m))
+
+		m = sendSpecial(m, tea.KeyPgDown)
+		assert.NotEqual(t, ": match", promptText(m))
+		for range 4 {
+			m = sendSpecial(m, tea.KeyPgDown)
+		}
+		assert.Equal(t, ": match-h", promptText(m))
+
+		for range 4 {
+			m = sendSpecial(m, tea.KeyPgUp)
+		}
+		assert.Equal(t, ": match-a", promptText(m))
+	})
+
 	t.Run("tab accepts, then enter submits", func(t *testing.T) {
 		e := view.NewEditor(t.TempDir())
 		km := command.NewKeymaps()
@@ -727,27 +768,6 @@ func TestPromptKeyEditing(t *testing.T) {
 		assert.NotContains(t, out, ": ab")
 	})
 
-	t.Run("ctrl h removes input", func(t *testing.T) {
-		e := view.NewEditor(t.TempDir())
-		km := command.NewKeymaps()
-		m := ui.New(e, km)
-		_, err := builtin.Register(m, km)
-		assert.NoError(t, err)
-		m = resize(m, 60, 12)
-
-		m = sendKey(m, ':')
-		m = sendKey(m, 'x')
-		m2, _ := m.Update(tea.KeyPressMsg{
-			Code: 'h',
-			Mod:  tea.ModCtrl,
-		})
-		m = m2.(ui.Model)
-
-		out := stripANSI(viewContent(m))
-		assert.Contains(t, out, ":")
-		assert.NotContains(t, out, ": x")
-	})
-
 	t.Run("tab does not navigate completions", func(t *testing.T) {
 		e := view.NewEditor(t.TempDir())
 		km := command.NewKeymaps()
@@ -813,16 +833,6 @@ func TestPromptEditing(t *testing.T) {
 		assert.Equal(t, ": XabcY", promptText(m))
 	})
 
-	t.Run("ctrl a and ctrl e jump to the ends", func(t *testing.T) {
-		m, _ := cmdPrompt(t)
-		m = typeString(m, "abc")
-		m = sendModified(m, 'a', tea.ModCtrl)
-		m = sendKey(m, 'X')
-		m = sendModified(m, 'e', tea.ModCtrl)
-		m = sendKey(m, 'Y')
-		assert.Equal(t, ": XabcY", promptText(m))
-	})
-
 	t.Run("delete removes the char after caret", func(t *testing.T) {
 		m, _ := cmdPrompt(t)
 		m = typeString(m, "abc")
@@ -832,25 +842,10 @@ func TestPromptEditing(t *testing.T) {
 		assert.Equal(t, ": ac", promptText(m))
 	})
 
-	t.Run("ctrl d removes the char after caret", func(t *testing.T) {
-		m, _ := cmdPrompt(t)
-		m = typeString(m, "abc")
-		m = sendSpecial(m, tea.KeyHome)
-		m = sendModified(m, 'd', tea.ModCtrl)
-		assert.Equal(t, ": bc", promptText(m))
-	})
-
-	t.Run("ctrl w deletes the word before caret", func(t *testing.T) {
+	t.Run("ctrl backspace deletes prior word", func(t *testing.T) {
 		m, _ := cmdPrompt(t)
 		m = typeString(m, "foo bar")
-		m = sendModified(m, 'w', tea.ModCtrl)
-		assert.Equal(t, ": foo", promptText(m))
-	})
-
-	t.Run("alt backspace deletes prior word", func(t *testing.T) {
-		m, _ := cmdPrompt(t)
-		m = typeString(m, "foo bar")
-		m = sendModified(m, tea.KeyBackspace, tea.ModAlt)
+		m = sendModified(m, tea.KeyBackspace, tea.ModCtrl)
 		assert.Equal(t, ": foo", promptText(m))
 	})
 
@@ -860,14 +855,6 @@ func TestPromptEditing(t *testing.T) {
 		m = sendSpecial(m, tea.KeyHome)
 		m = sendModified(m, tea.KeyDelete, tea.ModCtrl)
 		assert.Equal(t, ":  bar", promptText(m))
-	})
-
-	t.Run("ctrl left moves by word", func(t *testing.T) {
-		m, _ := cmdPrompt(t)
-		m = typeString(m, "foo bar")
-		m = sendModified(m, tea.KeyLeft, tea.ModCtrl)
-		m = sendKey(m, 'X')
-		assert.Equal(t, ": foo Xbar", promptText(m))
 	})
 
 	t.Run("ignores extra modifiers", func(t *testing.T) {
@@ -1279,9 +1266,7 @@ func promptRows(m ui.Model) []promptRow {
 
 func testCommand(name string) command.Command {
 	return command.Command{
-		Run: func(
-			*view.Editor, *command.Args,
-		) command.Result {
+		Run: func(*view.Editor, *command.Args) command.Result {
 			return command.Result{}
 		},
 		Aliases: []string{name},

@@ -17,8 +17,7 @@ func (c *Client) DocumentColors(
 ) ([]protocol.ColorInformation, bool, error) {
 	return c.docRequest(ctx, doc,
 		func(
-			ctx context.Context, c *Client,
-			tdid protocol.TextDocumentIdentifier,
+			ctx context.Context, c *Client, tdid protocol.TextDocumentIdentifier,
 		) ([]protocol.ColorInformation, bool, error) {
 			if !c.SupportsFeature(FeatureDocumentColors) {
 				return nil, false, nil

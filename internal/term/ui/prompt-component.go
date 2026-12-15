@@ -310,39 +310,32 @@ func (p *PromptComponent) handleKey(msg tea.KeyPressMsg) EventResult {
 	case k.Code.Special == command.Enter && plain:
 		return p.accept(pop)
 
-	case k.Code.Special == command.Up && plain,
-		k.Code.Char == 'p' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Up && plain:
 		p.changeCompletion(-1)
 
-	case k.Code.Special == command.Down && plain,
-		k.Code.Char == 'n' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Down && plain:
 		p.changeCompletion(1)
 
 	case k.Code.Special == command.PageUp && plain:
-		p.changeCompletion(-max(p.completion.list.rows-1, 1))
+		p.pageCompletion(-1)
 
 	case k.Code.Special == command.PageDown && plain:
-		p.changeCompletion(max(p.completion.list.rows-1, 1))
+		p.pageCompletion(1)
 
-	case k.Code.Char == 'w' && k.Mods == command.ModCtrl,
-		k.Code.Special == command.Backspace && k.Mods == command.ModCtrl,
-		k.Code.Special == command.Backspace && k.Mods == command.ModAlt:
+	case k.Code.Special == command.Backspace && k.Mods == command.ModCtrl:
 		runes := []rune(p.buf)
 		start := wordLeft(runes, p.caret)
 		p.buf = string(slices.Delete(runes, start, p.caret))
 		p.caret = start
 		p.recalculateCompletion()
 
-	case k.Code.Char == 'd' && k.Mods == command.ModAlt,
-		k.Code.Special == command.Delete && k.Mods == command.ModCtrl,
-		k.Code.Special == command.Delete && k.Mods == command.ModAlt:
+	case k.Code.Special == command.Delete && k.Mods == command.ModCtrl:
 		runes := []rune(p.buf)
 		end := wordRight(runes, p.caret)
 		p.buf = string(slices.Delete(runes, p.caret, end))
 		p.recalculateCompletion()
 
-	case k.Code.Special == command.Backspace && plain,
-		k.Code.Char == 'h' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Backspace && plain:
 		if p.caret > 0 {
 			runes := []rune(p.buf)
 			p.buf = string(slices.Delete(runes, p.caret-1, p.caret))
@@ -350,8 +343,7 @@ func (p *PromptComponent) handleKey(msg tea.KeyPressMsg) EventResult {
 		}
 		p.recalculateCompletion()
 
-	case k.Code.Special == command.Delete && plain,
-		k.Code.Char == 'd' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Delete && plain:
 		runes := []rune(p.buf)
 		if p.caret < len(runes) {
 			p.buf = string(slices.Delete(runes, p.caret, p.caret+1))
@@ -367,28 +359,16 @@ func (p *PromptComponent) handleKey(msg tea.KeyPressMsg) EventResult {
 		p.caret = 0
 		p.recalculateCompletion()
 
-	case k.Code.Special == command.Left && k.Mods == command.ModCtrl,
-		k.Code.Char == 'b' && k.Mods == command.ModAlt:
-		p.caret = wordLeft([]rune(p.buf), p.caret)
-
-	case k.Code.Special == command.Right && k.Mods == command.ModCtrl,
-		k.Code.Char == 'f' && k.Mods == command.ModAlt:
-		p.caret = wordRight([]rune(p.buf), p.caret)
-
-	case k.Code.Special == command.Left && plain,
-		k.Code.Char == 'b' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Left && plain:
 		p.caret = max(p.caret-1, 0)
 
-	case k.Code.Special == command.Right && plain,
-		k.Code.Char == 'f' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Right && plain:
 		p.caret = min(p.caret+1, len([]rune(p.buf)))
 
-	case k.Code.Special == command.Home && plain,
-		k.Code.Char == 'a' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.Home && plain:
 		p.caret = 0
 
-	case k.Code.Special == command.End && plain,
-		k.Code.Char == 'e' && k.Mods == command.ModCtrl:
+	case k.Code.Special == command.End && plain:
 		p.caret = len([]rune(p.buf))
 
 	default:
@@ -403,9 +383,7 @@ func (p *PromptComponent) handleKey(msg tea.KeyPressMsg) EventResult {
 	return consumed()
 }
 
-func (p *PromptComponent) accept(
-	pop func(tea.Cmd) EventResult,
-) EventResult {
+func (p *PromptComponent) accept(pop func(tea.Cmd) EventResult) EventResult {
 	cx := p.context
 	switch p.kind {
 	case promptCmd:

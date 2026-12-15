@@ -17,8 +17,9 @@ type (
 		dismissibleOverlay
 		rows       listMenuRows
 		maxRows    int
-		accept     func(cx *Context, idx int) tea.Cmd
+		accept     func(*Context, *Compositor, int) tea.Cmd
 		moved      func()
+		completes  bool
 		list       listScroll
 		listBounds geom.Area
 		bar        listScrollbar
@@ -56,7 +57,7 @@ var (
 )
 
 func newListMenu(
-	rows listMenuRows, maxRows int, accept func(*Context, int) tea.Cmd,
+	rows listMenuRows, maxRows int, accept func(*Context, *Compositor, int) tea.Cmd,
 ) listMenu {
 	return listMenu{
 		rows:    rows,
@@ -103,6 +104,11 @@ func (m *listMenu) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResult, boo
 	page := max(m.maxRows-1, 1)
 	switch lookup.Name {
 	case CompletionAcceptAction:
+		return consumedWith(m.choose), true
+	case CompletionCompleteAction:
+		if !m.completes {
+			return consumedWith(popLayer), true
+		}
 		return consumedWith(m.choose), true
 	case CompletionCancelAction:
 		return consumedWith(popLayer), true
@@ -214,7 +220,7 @@ func (m *listMenu) choose(cx *Context, comp *Compositor) tea.Cmd {
 	if m.list.cursor < 0 || m.list.cursor >= m.rows.rowCount() {
 		return nil
 	}
-	return m.accept(cx, m.list.cursor)
+	return m.accept(cx, comp, m.list.cursor)
 }
 
 func (m *listMenu) handleMouseClick(msg tea.MouseClickMsg) EventResult {

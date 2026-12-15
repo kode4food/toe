@@ -114,9 +114,7 @@ func TestCodeActionResolveModes(t *testing.T) {
 		return session, doc, v.ID()
 	}
 
-	apply := func(
-		t *testing.T, session *lsp.Session, doc *view.Document, id view.Id,
-	) error {
+	apply := func(t *testing.T, session *lsp.Session, doc *view.Document, id view.Id) error {
 		t.Helper()
 		actions, err := session.CodeActions(doc, id)
 		assert.NoError(t, err)

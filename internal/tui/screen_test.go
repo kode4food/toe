@@ -223,9 +223,7 @@ func screenPaint(buf *tui.Buffer, i int) {
 	buf.SetString(geom.Point{Y: buf.Height - 1}, wide, plain)
 }
 
-func benchmarkScreen(
-	b *testing.B, size geom.Size, paint func(*tui.Buffer, int),
-) {
+func benchmarkScreen(b *testing.B, size geom.Size, paint func(*tui.Buffer, int)) {
 	var s tui.Screen
 	buf := tui.NewBuffer(size)
 	frames := make([]*tui.Buffer, 20)

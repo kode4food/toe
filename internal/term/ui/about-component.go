@@ -29,7 +29,7 @@ const (
 
 	// Branding and legal notices are not translated
 	aboutTitle     = "Thom's Own Editor (toe)"
-	aboutTagline   = "A modal text editor for Go development"
+	aboutTagline   = "A modal terminal editor for systems programming"
 	aboutCopyright = "Copyright (c) 2026 Thomas S. Bradford"
 	aboutLicense   = "MIT License"
 	aboutURL       = "https://github.com/kode4food/toe"
@@ -42,7 +42,7 @@ func (a *aboutComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.Code {
-		case tea.KeyEscape, tea.KeyEnter:
+		case tea.KeyEscape:
 			return consumedWith(popLayer), nil
 		}
 		return ignoredWith(popLayer), nil

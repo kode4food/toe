@@ -346,15 +346,37 @@ func TestResizeView(t *testing.T) {
 		assert.Equal(t, before+1, e.Views()[0].View.Area().Width)
 	})
 
-	t.Run("escape exits the mode", func(t *testing.T) {
-		e, km := test.Env(t, "abc")
-		test.RunCmd(t, km, e, "vsplit")
+	for _, tc := range []struct {
+		name string
+		key  command.Special
+		want command.Transition
+	}{
+		{
+			name: "escape exits the mode",
+			key:  command.Escape,
+			want: command.ContinuationDone,
+		},
+		{
+			name: "return exits the mode",
+			key:  command.Enter,
+			want: command.ContinuationDone,
+		},
+		{
+			name: "backspace stays in the mode",
+			key:  command.Backspace,
+			want: command.ContinuationStay,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, km := test.Env(t, "abc")
+			test.RunCmd(t, km, e, "vsplit")
 
-		res := test.RunCmd(t, km, e, "resize_view")
-		_, got := res.Continuation(e, command.KeyEvent{
-			Code: command.KeyCode{Special: command.Escape},
+			res := test.RunCmd(t, km, e, "resize_view")
+			_, got := res.Continuation(e, command.KeyEvent{
+				Code: command.KeyCode{Special: tc.key},
+			})
+
+			assert.Equal(t, tc.want, got)
 		})
-
-		assert.Equal(t, command.ContinuationDone, got)
-	})
+	}
 }

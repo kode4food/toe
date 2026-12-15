@@ -59,6 +59,5 @@
   "title.lspCommands": "Language Server Commands",
   "title.locations": "Locations",
   "title.documentSymbols": "Document Symbols",
-  "title.workspaceSymbols": "Workspace Symbols",
-  "status.noPinnedPicker": "No pinned picker"
+  "title.workspaceSymbols": "Workspace Symbols"
 }

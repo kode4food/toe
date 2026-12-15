@@ -1,6 +1,7 @@
 {
   "completion-accept.docstring": "Accetta il completamento",
   "completion-cancel.docstring": "Annulla il completamento",
+  "completion-complete.docstring": "Completa con la voce selezionata",
   "completion-first.docstring": "Seleziona il primo completamento",
   "completion-last.docstring": "Seleziona l'ultimo completamento",
   "completion-next.docstring": "Seleziona il completamento successivo",

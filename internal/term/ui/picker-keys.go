@@ -16,8 +16,12 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 	switch {
 	case k.Code.Char == 't' && k.Mods == command.ModCtrl:
 		return consumedWith(p.togglePin), nil
-	case (k.Code.Special == command.Escape && plain) ||
-		(k.Code.Char == 'c' && k.Mods == command.ModCtrl):
+	case k.Code.Char == 'p' && k.Mods == command.ModCtrl && p.pane == nil:
+		return consumedWith(func(cx *Context, comp *Compositor) tea.Cmd {
+			comp.Push(newPickerSwitchMenu(cx, nil, p))
+			return nil
+		}), nil
+	case k.Code.Special == command.Escape && plain:
 		return p.dismiss(consumed())
 	case k.Code.Special == command.Enter && k.Mods == command.ModCtrl && ok:
 		if r, cmd, ok := p.navigateItem(cx, ps, ps.selection()); ok {
@@ -35,13 +39,9 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 		return p.acceptItem(cx, PickerAcceptHorizontalSplit, nil)
 	case k.Code.Char == 'v' && k.Mods == command.ModCtrl:
 		return p.acceptItem(cx, PickerAcceptVerticalSplit, nil)
-	case (k.Code.Special == command.Up && plain) ||
-		(k.Code.Char == 'p' && k.Mods == command.ModCtrl) ||
-		(k.Code.Special == command.Tab && k.Mods == command.ModShift):
+	case k.Code.Special == command.Up && plain:
 		ps.moveBy(-1)
-	case (k.Code.Special == command.Down && plain) ||
-		(k.Code.Char == 'n' && k.Mods == command.ModCtrl) ||
-		(k.Code.Special == command.Tab && plain):
+	case k.Code.Special == command.Down && plain:
 		ps.moveBy(1)
 	case k.Code.Special == command.PageDown && plain:
 		ps.pageDown()
@@ -53,13 +53,11 @@ func (p *PickerComponent) handleKey(cx *Context, msg tea.KeyPressMsg) (EventResu
 		ps.moveToEdge(-1)
 	case k.Code.Char == 'u' && k.Mods == command.ModCtrl:
 		return consumed(), ps.setQuery("")
-	case k.Code.Special == command.Backspace && k.Mods == command.ModCtrl,
-		k.Code.Special == command.Backspace && k.Mods == command.ModAlt:
+	case k.Code.Special == command.Backspace && k.Mods == command.ModCtrl:
 		runes := []rune(ps.list.query)
 		start := wordLeft(runes, len(runes))
 		return consumed(), ps.setQuery(string(runes[:start]))
-	case (k.Code.Special == command.Backspace && plain) ||
-		(k.Code.Char == 'h' && k.Mods == command.ModCtrl):
+	case k.Code.Special == command.Backspace && plain:
 		runes := []rune(ps.list.query)
 		if len(runes) > 0 {
 			return consumed(), ps.setQuery(string(runes[:len(runes)-1]))

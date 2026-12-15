@@ -60,6 +60,5 @@
   "title.lspCommands": "Commandes du serveur de langage",
   "title.locations": "Emplacements",
   "title.documentSymbols": "Symboles du document",
-  "title.workspaceSymbols": "Symboles de l’espace de travail",
-  "status.noPinnedPicker": "Aucun sélecteur épinglé"
+  "title.workspaceSymbols": "Symboles de l’espace de travail"
 }

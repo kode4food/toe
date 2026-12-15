@@ -380,14 +380,14 @@ func CursorModule() command.Module {
 				DocString: "Jump forward on jumplist",
 				Run:       kit.Runner(action.JumpForward),
 				Modes:     command.DocNormalModes,
-				Keys:      kit.Keys(kit.Tab, kit.Ctrl('i')),
+				Keys:      kit.Keys(kit.Tab),
 			},
 			{
 				Name:      actJumpBackward,
 				DocString: "Jump backward on jumplist",
 				Run:       kit.Runner(action.JumpBackward),
 				Modes:     command.DocNormalModes,
-				Keys:      kit.Keys(kit.Shift(kit.Tab), kit.Ctrl('o')),
+				Keys:      kit.Keys(kit.Shift(kit.Tab)),
 			},
 			{
 				Name:      actSaveSelection,
@@ -708,9 +708,7 @@ func findCharAction(args findCharActionArgs) command.KeyAction {
 	inc := args.inclusive
 	ext := args.extend
 	return func(_ *view.Editor) command.Continuation {
-		return command.ReadChar(func(
-			e *view.Editor, target rune,
-		) command.Continuation {
+		return command.ReadChar(func(e *view.Editor, target rune) command.Continuation {
 			action.FindChar(action.FindCharArgs{
 				Editor:    e,
 				Char:      target,

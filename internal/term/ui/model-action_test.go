@@ -704,7 +704,6 @@ func TestCodeActionPickerAction(t *testing.T) {
 		key  rune
 	}{
 		{name: "applies on enter", key: tea.KeyEnter},
-		{name: "applies on tab", key: tea.KeyTab},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()

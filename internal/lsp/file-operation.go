@@ -12,9 +12,7 @@ import (
 	"github.com/kode4food/toe/internal/view"
 )
 
-type fileOpSelector func(
-	*protocol.FileOperationOptions,
-) protocol.FileOperationRegistrationOptions
+type fileOpSelector func(*protocol.FileOperationOptions) protocol.FileOperationRegistrationOptions
 
 // WillCreateFile asks the server for edits to make before a file is created
 func (c *Client) WillCreateFile(

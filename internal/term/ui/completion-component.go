@@ -54,6 +54,9 @@ const (
 	// CompletionAcceptAction accepts the selected completion item
 	CompletionAcceptAction = "completion_accept"
 
+	// CompletionCompleteAction accepts the selected item where a menu offers completion
+	CompletionCompleteAction = "completion_complete"
+
 	// CompletionCancelAction dismisses the completion popup
 	CompletionCancelAction = "completion_cancel"
 
@@ -109,6 +112,7 @@ func newCompletionComponent(
 	}
 	c.listMenu = newListMenu(c, completionMaxRows, c.accept)
 	c.moved = func() { c.manual = true }
+	c.completes = true
 	c.resetCursor()
 	return c
 }
@@ -206,7 +210,7 @@ func (c *completionComponent) valid() bool {
 	return pos >= c.anchor.pos
 }
 
-func (c *completionComponent) accept(cx *Context, idx int) tea.Cmd {
+func (c *completionComponent) accept(cx *Context, _ *Compositor, idx int) tea.Cmd {
 	doc := cx.Editor.FocusedDocument()
 	if doc == nil {
 		return nil

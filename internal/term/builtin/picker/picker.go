@@ -56,9 +56,10 @@ func Module(model ui.Model) command.Module {
 			},
 			{
 				Name:      actPickerSwitch,
-				DocString: "Switch the pinned picker",
+				DocString: "Select a picker",
 				Run:       kit.Runner(model.PickerSwitchAction),
-				Modes:     command.PaneModes,
+				Modes:     command.PaneModes | view.ModeInsert,
+				Keys:      kit.Keys(kit.Ctrl('p')),
 			},
 		},
 		Section: &command.Section{

@@ -19,16 +19,13 @@ func TestOptionCapture(t *testing.T) {
 	}
 	testutil.RequireGit(t)
 
-	t.Run("tab moves the focus", func(t *testing.T) {
+	t.Run("arrows move the focus", func(t *testing.T) {
 		repo, m := discardCapture(t)
 
-		m = updateAndFeed(m, tea.KeyPressMsg{Code: tea.KeyTab})
+		m = updateAndFeed(m, tea.KeyPressMsg{Code: tea.KeyRight})
 		assert.Equal(t, "48;2;147;153;178", focusedButtonBg(m, 'Y'))
 
-		m = updateAndFeed(m, tea.KeyPressMsg{
-			Code: tea.KeyTab,
-			Mod:  tea.ModShift,
-		})
+		m = updateAndFeed(m, tea.KeyPressMsg{Code: tea.KeyLeft})
 		assert.Equal(t, "48;2;147;153;178", focusedButtonBg(m, 'N'))
 		assert.Equal(t, " M mod.txt", gitStatus(t, repo))
 	})
@@ -52,10 +49,11 @@ func TestOptionCapture(t *testing.T) {
 		assert.Equal(t, "48;2;147;153;178", focusedButtonBg(m, 'N'))
 	})
 
-	t.Run("space takes the focused answer", func(t *testing.T) {
+	t.Run("return takes the focused answer", func(t *testing.T) {
 		repo, m := discardCapture(t)
 
-		m = sendKeyAndFeed(sendKeyAndFeed(m, 'l'), ' ')
+		m = sendKeyAndFeed(m, 'l')
+		m = updateAndFeed(m, tea.KeyPressMsg{Code: tea.KeyEnter})
 
 		assert.NotContains(t, stripANSI(viewContent(m)), "Discard changes")
 		assert.Empty(t, gitStatus(t, repo))

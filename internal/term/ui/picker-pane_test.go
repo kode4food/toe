@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,7 +54,7 @@ func TestPickerFilter(t *testing.T) {
 			m = sendSpecialAndFeed(m, tea.KeyEscape)
 			if tc.pinned {
 				assert.NotEqual(t, e.Tree().PinnedPane(), e.FocusedPane())
-				m = sendWindowKey(m, 'h')
+				m = sendWindowKey(m, tea.KeyLeft)
 			} else {
 				assert.NotContains(t, stripANSI(viewContent(m)), "File Explorer")
 				m = sendKeyAndFeed(sendKey(m, ' '), 'e')
@@ -119,15 +120,15 @@ func TestPinnedPicker(t *testing.T) {
 		m = sendKey(m, 'b')
 		assert.Equal(t, pinned, e.FocusedPane())
 		assert.Contains(t, stripANSI(viewContent(m)), "Buffers")
-		m = sendWindowKey(m, 'l')
+		m = sendWindowKey(m, tea.KeyRight)
 		assert.Equal(t, content, e.Tree().Focus())
-		m = sendWindowKey(m, 'h')
+		m = sendWindowKey(m, tea.KeyLeft)
 		m = sendKey(sendModified(m, '\\', tea.ModCtrl), ':')
 		assert.Contains(t, stripANSI(viewContent(m)), "Command")
 		assert.Equal(t, content, e.Tree().Focus())
 		assert.Equal(t, pinned, e.Tree().PinnedPane())
 		m = sendSpecial(m, tea.KeyEscape)
-		m = sendWindowKey(m, 'h')
+		m = sendWindowKey(m, tea.KeyLeft)
 		m = sendKey(sendModified(m, '\\', tea.ModCtrl), '?')
 		for _, ch := range "fmt" {
 			m = sendKey(m, ch)
@@ -164,11 +165,11 @@ func TestPinnedPicker(t *testing.T) {
 		assert.Less(t, top.Area().Y, bottom.Area().Y)
 		assert.Contains(t, stripANSI(viewContent(m)), "File Explorer")
 
-		m = sendWindowKey(m, 'l')
+		m = sendWindowKey(m, tea.KeyRight)
 		assert.Equal(t, top.ID(), e.Tree().Focus())
-		m = sendWindowKey(m, 'j')
+		m = sendWindowKey(m, tea.KeyDown)
 		assert.Equal(t, bottom.ID(), e.Tree().Focus())
-		m = sendWindowKey(m, 'h')
+		m = sendWindowKey(m, tea.KeyLeft)
 		assert.Equal(t, pinned.ID(), e.Tree().Focus())
 		m = sendModified(m, tea.KeyRight, tea.ModShift)
 		assert.Equal(t, top.ID(), e.Tree().Focus())
@@ -405,7 +406,7 @@ func TestPinnedPicker(t *testing.T) {
 		assert.NotEmpty(t, prompt.bg)
 		assert.Equal(t, prompt.bg, divider.bg)
 
-		m = sendWindowKey(m, 'h')
+		m = sendWindowKey(m, tea.KeyLeft)
 		clickPickerText(t, m, "preview")
 		assert.Equal(t, path, bottom.Path())
 		opened := e.FocusedDocument()
@@ -526,7 +527,22 @@ func TestPinnedPicker(t *testing.T) {
 		}
 
 		m = runSwitch(sendKey(m, ':'))
-		assert.Equal(t, "No pinned picker", testutil.StatusMsg(e))
+		lines := strings.Split(stripANSI(viewContent(m)), "\n")
+		row := slices.IndexFunc(lines, func(l string) bool {
+			return strings.Contains(l, "Jump List")
+		})
+		if assert.Greater(t, row, 0) {
+			col := len([]rune(lines[row][:strings.Index(lines[row], "Jump List")]))
+			assert.InDelta(t, 15, row, 5)
+			assert.InDelta(t, 60, col, 15)
+		}
+		m = sendSpecial(m, tea.KeyHome)
+		m = sendSpecial(m, tea.KeyEnter)
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "Buffers")
+		assert.NotContains(t, out, "Jump List")
+		assert.Nil(t, e.Tree().PinnedPane())
+		m = sendSpecial(m, tea.KeyEscape)
 
 		m = sendKey(sendKey(m, ' '), 'e')
 		m = sendModified(m, 't', tea.ModCtrl)
@@ -535,9 +551,64 @@ func TestPinnedPicker(t *testing.T) {
 		assert.Contains(t, stripANSI(viewContent(m)), "Jump List")
 		m = sendSpecial(m, tea.KeyHome)
 		m = sendSpecial(m, tea.KeyEnter)
-		out := stripANSI(viewContent(m))
+		out = stripANSI(viewContent(m))
 		assert.Contains(t, out, "Buffers")
 		assert.NotContains(t, out, "Jump List")
+	})
+
+	t.Run("switches pickers by ctrl p", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		assert.Equal(t, pinned, e.FocusedPane())
+		m.View()
+
+		m = sendModified(m, 'p', tea.ModCtrl)
+		assert.Contains(t, stripANSI(viewContent(m)), "Jump List")
+		assert.Equal(t, pinned, e.Tree().PinnedPane())
+	})
+
+	t.Run("ctrl p refocuses the pinned picker", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		content := e.Tree().Focus()
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		pinned := e.Tree().PinnedPane()
+		if !assert.NotNil(t, pinned) {
+			return
+		}
+		m = sendWindowKey(m, tea.KeyRight)
+		assert.Equal(t, content, e.Tree().Focus())
+		m.View()
+
+		m = sendModified(m, 'p', tea.ModCtrl)
+		m = sendSpecial(m, tea.KeyEnter)
+		assert.Equal(t, pinned, e.FocusedPane())
+		assert.Contains(t, stripANSI(viewContent(m)), "File Explorer")
+	})
+
+	t.Run("ctrl p replaces a popup picker", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		m = sendKey(sendKey(m, ' '), 'e')
+		m.View()
+
+		m = sendModified(m, 'p', tea.ModCtrl)
+		assert.Contains(t, stripANSI(viewContent(m)), "Jump List")
+		m = sendSpecial(m, tea.KeyHome)
+		m = sendSpecial(m, tea.KeyEnter)
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "Buffers")
+		assert.NotContains(t, out, "File Explorer")
+		assert.Nil(t, e.Tree().PinnedPane())
+
+		m = sendSpecial(m, tea.KeyEscape)
+		out = stripANSI(viewContent(m))
+		assert.NotContains(t, out, "Buffers")
+		assert.NotContains(t, out, "File Explorer")
 	})
 
 	t.Run("clips a narrow title", func(t *testing.T) {
@@ -767,7 +838,7 @@ func TestPinnedChangedFiles(t *testing.T) {
 	assert.Equal(t, before, bottom.Offset())
 	assert.Equal(t, sel, doc.SelectionFor(bottom.ID()))
 
-	m = sendWindowKey(m, 'h')
+	m = sendWindowKey(m, tea.KeyLeft)
 	_ = viewContent(m)
 	m = mouse(m, tea.MouseClickMsg{
 		X:      top.Area().Right() - 3,
@@ -786,14 +857,14 @@ func TestPinnedChangedFiles(t *testing.T) {
 		picked.SelectionFor(bottom.ID()).Primary().Cursor(picked.Text()),
 	)
 
-	m = sendWindowKey(m, 'h')
+	m = sendWindowKey(m, tea.KeyLeft)
 	m = clickPickerText(t, m, "move only")
 	assert.Equal(t,
 		strings.Index(work, "before second"),
 		picked.SelectionFor(bottom.ID()).Primary().Cursor(picked.Text()),
 	)
 
-	m = sendWindowKey(m, 'h')
+	m = sendWindowKey(m, tea.KeyLeft)
 	m = sendSpecial(m, tea.KeyUp)
 	m = sendSpecial(m, tea.KeyUp)
 	clickPickerText(t, m, "aged second")
@@ -842,5 +913,9 @@ func pickerPaneModel(t *testing.T, dir string) (ui.Model, *view.Editor) {
 }
 
 func sendWindowKey(m ui.Model, key rune) ui.Model {
-	return sendKey(sendModified(m, 'w', tea.ModCtrl), key)
+	m = sendModified(m, 'w', tea.ModCtrl)
+	if key >= tea.KeyExtended {
+		return sendSpecial(m, key)
+	}
+	return sendKey(m, key)
 }

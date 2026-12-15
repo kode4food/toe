@@ -46,9 +46,7 @@ func (ec *EditorComponent) MacroReplayAction(_ *view.Editor) command.Continuatio
 	if ms.recording {
 		return nil
 	}
-	return command.ReadChar(func(
-		ed *view.Editor, ch rune,
-	) command.Continuation {
+	return command.ReadChar(func(ed *view.Editor, ch rune) command.Continuation {
 		ms.replayReg = ch
 		ms.replayCount = ed.CountOr(1)
 		ms.hasReplay = true

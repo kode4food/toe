@@ -118,7 +118,8 @@ func TestIntegration(t *testing.T) {
 		tt.waitFor("LAST_LINE_MARKER")
 
 		lines := strings.Split(tt.screen(), "\n")
-		markerRow, statusRow := -1, -1
+		markerRow := -1
+		statusRow := -1
 		for i, line := range lines {
 			if strings.Contains(line, "LAST_LINE_MARKER") {
 				markerRow = i
@@ -177,7 +178,7 @@ func TestIntegration(t *testing.T) {
 		tt.send(":terminal\r")
 		tt.waitFor(" terminal")
 
-		tt.send("\x17h") // Ctrl-w h: focus the split to the left (the document)
+		tt.send("\x17\x1b[D") // Ctrl-w Left: focus the split to the left (the document)
 		tt.send("ihi ")
 		tt.waitFor("hi hello toe")
 

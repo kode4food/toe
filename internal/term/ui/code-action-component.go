@@ -57,7 +57,7 @@ func (m *codeActionMenu) Layout(cx *Context, screen geom.Size) (geom.Area, bool)
 	}, screen), true
 }
 
-func (m *codeActionMenu) apply(cx *Context, idx int) tea.Cmd {
+func (m *codeActionMenu) apply(cx *Context, _ *Compositor, idx int) tea.Cmd {
 	doc := cx.Editor.FocusedDocument()
 	if doc == nil {
 		return nil

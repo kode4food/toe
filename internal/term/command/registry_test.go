@@ -34,9 +34,7 @@ func TestRegistry(t *testing.T) {
 		cmd := command.Command{
 			Aliases: []string{"write"},
 			Modes:   view.ModeNormal,
-			Run: func(
-				*view.Editor, *command.Args,
-			) command.Result {
+			Run: func(*view.Editor, *command.Args) command.Result {
 				return command.Result{}
 			},
 		}

@@ -115,9 +115,7 @@ func TestCommandRegistry(t *testing.T) {
 		Aliases:   []string{"open", "o", "edit"},
 		Modes:     view.ModeNormal,
 		Signature: sig,
-		Run: func(
-			*view.Editor, *command.Args,
-		) command.Result {
+		Run: func(*view.Editor, *command.Args) command.Result {
 			return command.Result{}
 		},
 	}
@@ -137,9 +135,7 @@ func TestSparseCommands(t *testing.T) {
 		_ = km.Register("write", command.Command{
 			Aliases: []string{"write", "w"},
 			Modes:   view.ModeNormal,
-			Run: func(
-				*view.Editor, *command.Args,
-			) command.Result {
+			Run: func(*view.Editor, *command.Args) command.Result {
 				return command.Result{Message: "written"}
 			},
 		})
@@ -158,9 +154,7 @@ func TestSparseCommands(t *testing.T) {
 		km := command.NewKeymaps()
 		err := km.Register("write", command.Command{
 			Aliases: []string{"write", "w"},
-			Run: func(
-				*view.Editor, *command.Args,
-			) command.Result {
+			Run: func(*view.Editor, *command.Args) command.Result {
 				return command.Result{}
 			},
 		})
@@ -328,9 +322,7 @@ func TestPopOnBackspace(t *testing.T) {
 
 func TestReadChar(t *testing.T) {
 	t.Run("pops on backspace", func(t *testing.T) {
-		run := command.ReadChar(func(
-			*view.Editor, rune,
-		) command.Continuation {
+		run := command.ReadChar(func(*view.Editor, rune) command.Continuation {
 			return nil
 		})
 
@@ -341,9 +333,7 @@ func TestReadChar(t *testing.T) {
 
 	t.Run("waits for plain character", func(t *testing.T) {
 		called := false
-		run := command.ReadChar(func(
-			*view.Editor, rune,
-		) command.Continuation {
+		run := command.ReadChar(func(*view.Editor, rune) command.Continuation {
 			called = true
 			return nil
 		})
@@ -356,9 +346,7 @@ func TestReadChar(t *testing.T) {
 
 	t.Run("finishes on plain character", func(t *testing.T) {
 		var gotChar rune
-		run := command.ReadChar(func(
-			_ *view.Editor, ch rune,
-		) command.Continuation {
+		run := command.ReadChar(func(_ *view.Editor, ch rune) command.Continuation {
 			gotChar = ch
 			return nil
 		})
@@ -376,9 +364,7 @@ func TestReadChar(t *testing.T) {
 		) (command.Continuation, command.Transition) {
 			return nil, command.ContinuationDone
 		})
-		run := command.ReadChar(func(
-			*view.Editor, rune,
-		) command.Continuation {
+		run := command.ReadChar(func(*view.Editor, rune) command.Continuation {
 			return want
 		})
 

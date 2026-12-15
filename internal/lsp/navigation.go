@@ -15,9 +15,7 @@ type (
 		*Client, context.Context, DocumentSnapshot, int,
 	) ([]protocol.Location, bool, error)
 
-	locationServerFn func(
-		context.Context, protocol.TextDocumentPositionParams,
-	) (any, error)
+	locationServerFn func(context.Context, protocol.TextDocumentPositionParams) (any, error)
 )
 
 // GotoDeclaration requests the declaration location of the symbol at pos

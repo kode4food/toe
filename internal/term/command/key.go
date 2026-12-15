@@ -114,9 +114,7 @@ func PopOnBackspace(handle Continuation) Continuation {
 
 // ReadChar handles an unmodified character, or pops on Backspace
 func ReadChar(handle func(*view.Editor, rune) Continuation) Continuation {
-	return PopOnBackspace(func(
-		e *view.Editor, k KeyEvent,
-	) (Continuation, Transition) {
+	return PopOnBackspace(func(e *view.Editor, k KeyEvent) (Continuation, Transition) {
 		if k.Code.Char == 0 || k.Mods != ModNone {
 			return nil, ContinuationStay
 		}

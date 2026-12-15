@@ -15,9 +15,7 @@ func syntaxShrinkSelection(e *view.Editor) {
 	syntaxSelect(e, syntax.ShrinkSelection)
 }
 
-func syntaxSelect(
-	e *view.Editor, fn func(syntax.SelectionArgs) (syntax.Range, bool),
-) {
+func syntaxSelect(e *view.Editor, fn func(syntax.SelectionArgs) (syntax.Range, bool)) {
 	v := e.FocusedView()
 	if v == nil {
 		return

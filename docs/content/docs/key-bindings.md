@@ -13,6 +13,8 @@ Every key press is dispatched through the keymap for the **current mode**. Norma
 
 **Leader.** `Ctrl+\` opens the leader menu from any pane. `Space` also opens it in Normal and Select modes and in image and binary panes. See [Leader Menu](#leader-menu).
 
+**Suspend.** `Ctrl+z` suspends toe to the shell.
+
 **Counts.** In Normal and Select mode, typing digits before a command repeats it that many times: `5j` moves down five lines, `10G` goes to line 10. A leading `0` is a command (line start), not a count. The pending count appears in the key popup and clears once the command runs. A count is only accepted before a command that takes one, and `Backspace` removes the last digit or key typed toward a command.
 
 **Placeholders.** Some commands capture the next key(s) directly. In the tables these appear as:
@@ -99,8 +101,8 @@ The `[` and `]` prefixes step backward and forward through the same kind of targ
 
 | Key | Action |
 |-----|--------|
-| `Shift+Tab` / `Ctrl+o` | Jump backward on jumplist |
-| `Tab` / `Ctrl+i` | Jump forward on jumplist |
+| `Shift+Tab` | Jump backward on jumplist |
+| `Tab` | Jump forward on jumplist |
 | `Ctrl+s` | Push current selection onto jumplist |
 
 ### Switching Modes
@@ -213,8 +215,8 @@ The `[` and `]` prefixes step backward and forward through the same kind of targ
 | `zb` | Align view bottom |
 | `zk` | Scroll view up |
 | `zj` | Scroll view down |
-| `Ctrl+b` / `PageUp` | Move page up |
-| `Ctrl+f` / `PageDown` | Move page down |
+| `PageUp` | Move page up |
+| `PageDown` | Move page down |
 | `Ctrl+u` | Move page and cursor half up |
 | `Ctrl+d` | Move page and cursor half down |
 
@@ -268,18 +270,18 @@ Printable keys type text. The bindings below edit or move instead; anything unbo
 | `End` | Goto newline at line end |
 | `Ctrl+r <reg>` | Insert register |
 | `Ctrl+s` | Commit changes to new checkpoint |
-| `Ctrl+h` / `BkSp` | Delete previous char |
-| `Ctrl+d` / `Delete` | Delete next char |
-| `Ctrl+w` / `Ctrl+BkSp` / `Alt+BkSp` | Delete previous word |
-| `Alt+d` / `Ctrl+Delete` / `Alt+Delete` | Delete next word |
+| `BkSp` | Delete previous char |
+| `Delete` | Delete next char |
+| `Ctrl+BkSp` | Delete previous word |
+| `Ctrl+Delete` | Delete next word |
 | `Ctrl+u` | Delete till start of line |
 | `Ctrl+k` | Delete till end of line |
-| `Ctrl+j` / `Return` | Insert newline char |
+| `Enter` | Insert newline char |
 | `Tab` | Insert tab in leading whitespace, otherwise move past the enclosing syntax node |
 | `Shift+Tab` | Insert tab |
 | `Ctrl+x` | Complete current word |
-| `PageUp` / `Ctrl+b` | Move page up |
-| `PageDown` / `Ctrl+f` | Move page down |
+| `PageUp` | Move page up |
+| `PageDown` | Move page down |
 
 ### Completion Popup
 
@@ -287,10 +289,10 @@ While the completion popup is open:
 
 | Key | Action |
 |-----|--------|
-| `Tab` / `Return` | Accept completion |
+| `Tab` / `Enter` | Accept completion |
 | `Escape` | Cancel completion |
-| `↑` / `Ctrl+p` | Previous completion |
-| `↓` / `Ctrl+n` | Next completion |
+| `↑` | Previous completion |
+| `↓` | Next completion |
 | `PageUp` | Previous completion page |
 | `PageDown` | Next completion page |
 | `Home` | First completion |
@@ -303,15 +305,15 @@ While the code action menu is open:
 
 | Key | Action |
 |-----|--------|
-| `Tab` / `Return` | Apply the selected action |
-| `↑` / `Ctrl+p` | Previous action |
-| `↓` / `Ctrl+n` | Next action |
+| `Enter` | Apply the selected action |
+| `↑` | Previous action |
+| `↓` | Next action |
 | `PageUp` / `PageDown` | Previous / next page of actions |
 | `Home` / `End` | First / last action |
 | `Escape` | Close the menu |
 | Click | Apply the clicked action |
 
-Any other key closes the menu and goes to the editor. The picker list opened from a pinned picker's title works the same way.
+Any other key closes the menu and goes to the editor, except `Tab`, which only closes it. The picker list opened from a pinned picker's title works the same way.
 
 ### Signature Help Popup
 
@@ -319,8 +321,8 @@ While the signature help popup is open:
 
 | Key | Action |
 |-----|--------|
-| `Alt+p` | Previous overload |
-| `Alt+n` | Next overload |
+| `Alt+←` | Previous overload |
+| `Alt+→` | Next overload |
 | `Escape` | Close the popup |
 
 ## Mouse
@@ -350,7 +352,7 @@ Window management uses the `Ctrl+w` chord in every mode except Insert. `Shift+�
 | `Ctrl+w o` | Close windows except current |
 | `Ctrl+w w` | Goto next window |
 | `Ctrl+w z` | Toggle focused pane maximized |
-| `Shift+←/↓/↑/→` / `Ctrl+w h/j/k/l` / `Ctrl+w ←/↓/↑/→` | Jump to left/below/above/right split |
+| `Shift+←/↓/↑/→` / `Ctrl+w ←/↓/↑/→` | Jump to left/below/above/right split |
 | `Ctrl+w H/J/K/L` | Swap with left/below/above/right split |
 | `Ctrl+w r` | Enter resize mode |
 
@@ -403,13 +405,14 @@ Press `Ctrl+\` to open the leader menu from any pane. In Normal and Select modes
 
 ## Terminal Panes
 
-While a terminal pane has focus, keys pass straight to the shell. The exceptions are `Ctrl+w`, which opens the window menu, `Shift+←/↓/↑/→`, which jump to the neighboring pane, and `Ctrl+\`, which opens the leader menu. `Space` goes to the shell.
+While a terminal pane has focus, keys pass straight to the shell. The exceptions are `Ctrl+w`, which opens the window menu, `Shift+←/↓/↑/→`, which jump to the neighboring pane, `Ctrl+p`, which selects a picker, and `Ctrl+\`, which opens the leader menu. `Space` goes to the shell.
 
 | Key | Action |
 |-----|--------|
 | `Ctrl+w` | Open the window menu |
 | `Ctrl+w /` | Search the focused terminal's scrollback |
 | `Ctrl+w q` | Close the pane and kill its shell |
+| `Ctrl+p` | Select a picker |
 | `Ctrl+\` | Open the terminal's leader menu |
 | `Ctrl+\`, then `:` | Open the command prompt |
 | `Ctrl+\ p` | Paste the clipboard into the terminal |
@@ -448,7 +451,7 @@ The highlighted row follows the same file byte when the pane resizes. Scrolling 
 | `j` / `↓` and `k` / `↑` | Move to the next or previous row |
 | `PgDn` / `PgUp` | Move one page |
 | `Home` | Jump to start |
-| `G` / `End` | Jump to end |
+| `End` | Jump to end |
 | `g a` / `g m` | Goto last accessed / modified file |
 | Mouse click | Set the current row |
 | Mouse wheel | Scroll |
@@ -456,22 +459,22 @@ The highlighted row follows the same file byte when the pane resizes. Scrolling 
 
 ## Prompts
 
-Commands (`:`), search (`/`, `?`), and other text prompts open a popup in the center of the frame. Command completions list beside the input as you type, matched on the command name and annotated with what it does. Nothing is selected until you reach for it: the arrow keys step through the completions and put each one in the input as you go, stepping past either end brings back what you typed, and `Return` submits the line as shown. There is no command line: messages appear as notifications in the bottom-right corner, and the selected register and macro-recording indicator sit on the corner statusline.
+Commands (`:`), search (`/`, `?`), and other text prompts open a popup in the center of the frame. Command completions list beside the input as you type, matched on the command name and annotated with what it does. Nothing is selected until you reach for it: the arrow keys step through the completions and put each one in the input as you go, stepping past either end brings back what you typed, and `Enter` submits the line as shown. There is no command line: messages appear as notifications in the bottom-right corner, and the selected register and macro-recording indicator sit on the corner statusline.
 
 | Key | Action |
 |-----|--------|
-| `←` / `→` / `Ctrl+b` / `Ctrl+f` | Move by character |
-| `Ctrl+←` / `Ctrl+→` / `Alt+b` / `Alt+f` | Move by word |
-| `Home` / `Ctrl+a` | Move to start |
-| `End` / `Ctrl+e` | Move to end |
-| `BkSp` / `Ctrl+h` | Delete char before caret |
-| `Delete` / `Ctrl+d` | Delete char after caret |
-| `Ctrl+w` / `Ctrl+BkSp` / `Alt+BkSp` | Delete word before caret |
-| `Alt+d` / `Ctrl+Delete` / `Alt+Delete` | Delete word after caret |
+| `←` / `→` | Move by character |
+| `Home` | Move to start |
+| `End` | Move to end |
+| `BkSp` | Delete char before caret |
+| `Delete` | Delete char after caret |
+| `Ctrl+BkSp` | Delete word before caret |
+| `Ctrl+Delete` | Delete word after caret |
 | `Ctrl+u` | Delete to start |
 | `Ctrl+k` | Delete to end |
-| `↑` / `↓` / `Ctrl+p` / `Ctrl+n` | Step through completions |
-| `Return` | Submit the line as shown |
+| `↑` / `↓` | Step through completions, wrapping past either end |
+| `PageUp` / `PageDown` | Step a page through completions, stopping at the first and last |
+| `Enter` | Submit the line as shown |
 | `Escape` | Cancel |
 
 ## Picker Navigation
@@ -480,24 +483,25 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 
 | Key | Action |
 |-----|--------|
-| `↑` / `Ctrl+p` / `Shift+Tab` | Move up |
-| `↓` / `Ctrl+n` / `Tab` | Move down |
+| `↑` | Move up |
+| `↓` | Move down |
 | `PageUp` | Move page up |
 | `PageDown` | Move page down |
 | `Home` | Jump to first item |
 | `End` | Jump to last item |
-| `BkSp` / `Ctrl+h` | Delete the last filter character |
-| `Ctrl+BkSp` / `Alt+BkSp` | Delete the last filter word |
+| `BkSp` | Delete the last filter character |
+| `Ctrl+BkSp` | Delete the last filter word |
 | `Ctrl+u` | Clear the filter |
 | Terminal paste | Append text to the filter |
 | `Ctrl+\` | Open the leader menu when pinned. Press `:` next to open the command prompt |
-| `Return` | Open selected item |
+| `Enter` | Open selected item |
+| `Ctrl+Enter` | In the file explorer, make the selected directory the root |
 | `Ctrl+s` | Open in horizontal split |
 | `Ctrl+v` | Open in vertical split |
 | `Ctrl+t` | Pin the picker on the left or return it to a popup |
-| `Escape` / `Ctrl+c` | Close the popup or return focus to the last active editor pane when pinned |
+| `Escape` | Close the popup or return focus to the last active editor pane when pinned |
 
-Click the pin above the list to pin the picker, or click the unpin icon at the right end of its status bar to return it to a popup. With Nerd Fonts disabled, the controls are `[+]` and `[-]`. The pinned picker shows `PCK` in its status bar and stays visible as you edit. Opening another picker replaces it in the left pane. Click the picker's title in its status bar, or run `:picker-switch`, to choose another picker to switch to. Use the window keys or click to focus it. The command prompt returns focus to the last active pane. To close the pinned picker, focus it and press `Ctrl+w q`. Saving and restoring a session brings back the pinned picker and its filter.
+Click the pin above the list to pin the picker, or click the unpin icon at the right end of its status bar to return it to a popup. With Nerd Fonts disabled, the controls are `[+]` and `[-]`. The pinned picker shows `PCK` in its status bar and stays visible as you edit. Opening another picker replaces it in the left pane. Press `Ctrl+p`, or click the picker's title in its status bar, to select a picker. Use the window keys or click to focus it. The command prompt returns focus to the last active pane. To close the pinned picker, focus it and press `Ctrl+w q`. Saving and restoring a session brings back the pinned picker and its filter.
 
 While the pinned picker has focus, the Preview popup appears over the panes on the right. Drag its border to resize it. Its width and height settings are shared with the floating picker. The pinned File Explorer previews files. Scroll over a preview to read it, or click it to activate the selected row. Clicking text places the cursor where you clicked in the opened file. Clicking a row in a hex preview makes the corresponding byte current in the opened file. The preview closes when focus leaves the picker.
 
@@ -507,7 +511,7 @@ Pickers that group their rows, such as the changed-file and diagnostics pickers,
 |-----|--------|
 | `←` | Collapse the group of the selected row |
 | `→` | Expand the selected heading |
-| `Return` / click | Collapse or expand the selected heading |
+| `Enter` / click | Collapse or expand the selected heading |
 
 The changed-file picker adds:
 
@@ -523,7 +527,7 @@ Discarding asks for confirmation first. The confirmation focuses **No**:
 |-----|--------|
 | `y` / `n` | Answer directly |
 | `←` / `→` or `h` / `l` | Move between the buttons |
-| `Return` | Take the focused answer |
+| `Enter` | Take the focused answer |
 | any other key | Cancel |
 
 An untracked file is deleted rather than reverted.

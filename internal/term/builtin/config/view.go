@@ -156,14 +156,14 @@ func ViewModule(model ui.Model) command.Module {
 				DocString: "Move page up",
 				Run:       kit.Runner(action.PageUp),
 				Modes:     command.DocModes,
-				Keys:      kit.Keys(kit.Ctrl('b'), kit.PgUp),
+				Keys:      kit.Keys(kit.PgUp),
 			},
 			{
 				Name:      actPageDown,
 				DocString: "Move page down",
 				Run:       kit.Runner(action.PageDown),
 				Modes:     command.DocModes,
-				Keys:      kit.Keys(kit.Ctrl('f'), kit.PgDn),
+				Keys:      kit.Keys(kit.PgDn),
 			},
 			{
 				Name:      actPageCursorHalfUp,
@@ -345,7 +345,7 @@ func ViewModule(model ui.Model) command.Module {
 					(*view.Editor).FocusDirection, view.DirectionLeft,
 				)),
 				Modes: command.PaneModes | view.ModeInsert,
-				Keys:  jumpKeys('h', kit.Left),
+				Keys:  jumpKeys(kit.Left),
 			},
 			{
 				Name:      actJumpViewDown,
@@ -354,7 +354,7 @@ func ViewModule(model ui.Model) command.Module {
 					(*view.Editor).FocusDirection, view.DirectionDown,
 				)),
 				Modes: command.PaneModes | view.ModeInsert,
-				Keys:  jumpKeys('j', kit.Down),
+				Keys:  jumpKeys(kit.Down),
 			},
 			{
 				Name:      actJumpViewUp,
@@ -363,7 +363,7 @@ func ViewModule(model ui.Model) command.Module {
 					(*view.Editor).FocusDirection, view.DirectionUp,
 				)),
 				Modes: command.PaneModes | view.ModeInsert,
-				Keys:  jumpKeys('k', kit.Up),
+				Keys:  jumpKeys(kit.Up),
 			},
 			{
 				Name:      actJumpViewRight,
@@ -372,7 +372,7 @@ func ViewModule(model ui.Model) command.Module {
 					(*view.Editor).FocusDirection, view.DirectionRight,
 				)),
 				Modes: command.PaneModes | view.ModeInsert,
-				Keys:  jumpKeys('l', kit.Right),
+				Keys:  jumpKeys(kit.Right),
 			},
 			{
 				Name:      actSwapViewLeft,
@@ -854,18 +854,16 @@ func runImgAction(fn func(*ui.ImagePane)) command.Action {
 	}
 }
 
-// Shift with an arrow jumps in one stroke from any pane; insert mode keeps Ctrl-w for word delete
-func jumpKeys(ch rune, arrow command.KeyBinding) map[view.Mode]command.KeyBinding {
+// Shift with an arrow jumps in one stroke from any pane; insert mode has no window prefix
+func jumpKeys(arrow command.KeyBinding) map[view.Mode]command.KeyBinding {
 	direct := kit.Shift(arrow)
 	return map[view.Mode]command.KeyBinding{
-		view.ModeAny:    kit.Or(kit.WindowSeq(kit.Char(ch), arrow), direct),
+		view.ModeAny:    kit.Or(kit.WindowSeq(arrow), direct),
 		view.ModeInsert: direct,
 	}
 }
 
-func runDirAction(
-	fn func(*view.Editor, view.Direction), dir view.Direction,
-) command.Action {
+func runDirAction(fn func(*view.Editor, view.Direction), dir view.Direction) command.Action {
 	return func(e *view.Editor) { fn(e, dir) }
 }
 

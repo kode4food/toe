@@ -62,9 +62,7 @@ func (s *Session) discoverWorkspaceServers() []*workspaceServer {
 		return nil
 	}
 	var out []*workspaceServer
-	_ = filepath.WalkDir(s.cwd, func(
-		path string, entry fs.DirEntry, err error,
-	) error {
+	_ = filepath.WalkDir(s.cwd, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}

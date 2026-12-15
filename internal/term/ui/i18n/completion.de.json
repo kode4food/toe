@@ -1,6 +1,7 @@
 {
   "completion-accept.docstring": "Vervollständigung übernehmen",
   "completion-cancel.docstring": "Vervollständigung abbrechen",
+  "completion-complete.docstring": "Mit ausgewähltem Eintrag vervollständigen",
   "completion-first.docstring": "Erste Vervollständigung auswählen",
   "completion-last.docstring": "Letzte Vervollständigung auswählen",
   "completion-next.docstring": "Nächste Vervollständigung auswählen",

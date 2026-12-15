@@ -38,7 +38,7 @@ func TestAbout(t *testing.T) {
 		assert.Contains(t, out, "Thom's Own Editor")
 		assert.Contains(t, out, "MIT License")
 		assert.Contains(t, out, "https://github.com/kode4food/toe")
-		assert.Contains(t, out, "A modal text editor for Go development")
+		assert.Contains(t, out, "A modal terminal editor for systems programming")
 		development := i18n.Text(ui.AboutDevelopment)
 		version := i18n.Text(ui.AboutVersion)
 		assert.Contains(t, out, development)

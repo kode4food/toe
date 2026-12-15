@@ -64,10 +64,10 @@ func (s *signatureHelpComponent) HandleEvent(cx *Context, msg tea.Msg) (EventRes
 	switch {
 	case key.Code == tea.KeyEscape:
 		return consumedWith(s.dismiss), nil
-	case k.Mods == command.ModAlt && k.Code.Char == 'p':
+	case k.Mods == command.ModAlt && k.Code.Special == command.Left:
 		s.moveBy(-1)
 		return consumed(), nil
-	case k.Mods == command.ModAlt && k.Code.Char == 'n':
+	case k.Mods == command.ModAlt && k.Code.Special == command.Right:
 		s.moveBy(1)
 		return consumed(), nil
 	default:
@@ -96,7 +96,8 @@ func (s *signatureHelpComponent) Layout(cx *Context, screen geom.Size) (geom.Are
 	}
 	w = min(max(w, 2), screen.Width)
 	h := min(max(len(lines)+4, 3), signaturePopupMaxH)
-	x, y := 0, 0
+	x := 0
+	y := 0
 	if cur, ok := s.editor.Cursor(cx, screen); ok {
 		x = s.openScreenX()
 		y = cur.Y + 1

@@ -47,7 +47,13 @@ func CompletionModule(model Model) command.Module {
 				Name:      CompletionAcceptAction,
 				DocString: "Accept completion",
 				Modes:     view.ModeCompletion,
-				Keys:      kit.Keys(kit.Tab, kit.Ret),
+				Keys:      kit.Keys(kit.Ret),
+			},
+			{
+				Name:      CompletionCompleteAction,
+				DocString: "Complete with selected item",
+				Modes:     view.ModeCompletion,
+				Keys:      kit.Keys(kit.Tab),
 			},
 			{
 				Name:      CompletionCancelAction,
@@ -59,13 +65,13 @@ func CompletionModule(model Model) command.Module {
 				Name:      CompletionPreviousAction,
 				DocString: "Previous completion",
 				Modes:     view.ModeCompletion,
-				Keys:      kit.Keys(kit.Up, kit.Ctrl('p')),
+				Keys:      kit.Keys(kit.Up),
 			},
 			{
 				Name:      CompletionNextAction,
 				DocString: "Next completion",
 				Modes:     view.ModeCompletion,
-				Keys:      kit.Keys(kit.Down, kit.Ctrl('n')),
+				Keys:      kit.Keys(kit.Down),
 			},
 			{
 				Name:      CompletionPageUpAction,

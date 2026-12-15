@@ -218,8 +218,9 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 	case tea.KeyPressMsg:
 		k := FromTeaKey(msg)
 		prefix := k.Mods == command.ModCtrl && (k.Code.Char == 'w' || k.Code.Char == '\\')
+		pickerSwitch := k.Mods == command.ModCtrl && k.Code.Char == 'p'
 		jump := k.Mods == command.ModShift && isArrow(k.Code.Special)
-		if cx.Editor.FocusedPane() != p || prefix || jump || e.keys.pending() {
+		if cx.Editor.FocusedPane() != p || prefix || pickerSwitch || jump || e.keys.pending() {
 			return ignored(), nil
 		}
 	case tea.PasteMsg:

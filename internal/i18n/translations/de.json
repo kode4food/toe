@@ -59,6 +59,5 @@
   "title.lspCommands": "Sprachserver-Befehle",
   "title.locations": "Positionen",
   "title.documentSymbols": "Dokumentsymbole",
-  "title.workspaceSymbols": "Arbeitsbereichssymbole",
-  "status.noPinnedPicker": "Kein angehefteter Picker"
+  "title.workspaceSymbols": "Arbeitsbereichssymbole"
 }

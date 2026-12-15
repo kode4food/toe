@@ -145,16 +145,6 @@ func TestPickerMatch(t *testing.T) {
 		assert.Equal(t, oneWord, stripANSI(viewContent(m)))
 	})
 
-	t.Run("alt+bksp rubs out the last word", func(t *testing.T) {
-		kept := typeQuery(narrowPicker(t), "%path ")
-		oneWord := stripANSI(viewContent(kept))
-		m := typeQuery(narrowPicker(t), "%path ale")
-
-		m = sendModified(m, tea.KeyBackspace, tea.ModAlt)
-
-		assert.Equal(t, oneWord, stripANSI(viewContent(m)))
-	})
-
 	t.Run("ctrl+bksp on one word restores every row", func(t *testing.T) {
 		full := stripANSI(viewContent(narrowPicker(t)))
 		m := typeQuery(narrowPicker(t), "ale")

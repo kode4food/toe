@@ -160,13 +160,11 @@ func (o *optionCapture) handleKey(cx *Context, k command.KeyEvent) (EventResult,
 		}
 	}
 	switch {
-	case k.Code.Special == command.Enter, k.Code.Char == ' ':
+	case k.Code.Special == command.Enter:
 		return o.answer(cx, o.options[o.cursor])
-	case k.Code.Special == command.Left, k.Code.Char == 'h',
-		k.Code.Special == command.Tab && k.Mods == command.ModShift:
+	case k.Code.Special == command.Left, k.Code.Char == 'h':
 		o.moveBy(-1)
-	case k.Code.Special == command.Right, k.Code.Char == 'l',
-		k.Code.Special == command.Tab:
+	case k.Code.Special == command.Right, k.Code.Char == 'l':
 		o.moveBy(1)
 	default:
 		return consumedWith(popLayer), nil

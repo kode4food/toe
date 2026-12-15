@@ -27,9 +27,7 @@ const (
 	pickerFeedFlushWait = 40 * time.Millisecond
 )
 
-func (p *Picker) drainFeed(
-	ch <-chan *PickerItem, done <-chan struct{},
-) tea.Cmd {
+func (p *Picker) drainFeed(ch <-chan *PickerItem, done <-chan struct{}) tea.Cmd {
 	return func() tea.Msg {
 		batch := make([]*PickerItem, 0, pickerFeedBatchSize)
 		var flush <-chan time.Time

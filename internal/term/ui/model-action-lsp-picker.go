@@ -90,9 +90,7 @@ func (m Model) CodeActionPickerAction(e *view.Editor) {
 	})
 }
 
-func symbolPickerLayer(
-	docID view.DocumentId, symbols []view.Symbol,
-) func(*view.Editor) layerFunc {
+func symbolPickerLayer(docID view.DocumentId, symbols []view.Symbol) func(*view.Editor) layerFunc {
 	return func(e *view.Editor) layerFunc {
 		p := newLSPSymbolPicker(e, docID, symbols)
 		return func(cx *Context) (Component, tea.Cmd) {

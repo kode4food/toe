@@ -1017,13 +1017,13 @@ func TestCompletionComponent(t *testing.T) {
 		m = resize(m, 80, 24)
 
 		m = sendModifiedAndFeed(m, 'x', tea.ModCtrl)
-		m = sendModifiedAndFeed(m, 'n', tea.ModCtrl)
+		m = sendSpecialAndFeed(m, tea.KeyDown)
 		_ = sendSpecial(m, tea.KeyTab)
 
 		assert.Equal(t, "Beta", ctl.item.Label)
 	})
 
-	t.Run("ctrl previous wraps selection", func(t *testing.T) {
+	t.Run("up wraps selection", func(t *testing.T) {
 		e := editorWithText(t, "")
 		e.SetMode(view.ModeInsert)
 		ctl := &completionController{
@@ -1042,7 +1042,7 @@ func TestCompletionComponent(t *testing.T) {
 		m = resize(m, 80, 24)
 
 		m = sendModifiedAndFeed(m, 'x', tea.ModCtrl)
-		m = sendModifiedAndFeed(m, 'p', tea.ModCtrl)
+		m = sendSpecialAndFeed(m, tea.KeyUp)
 		_ = sendSpecial(m, tea.KeyTab)
 
 		assert.Equal(t, "Gamma", ctl.item.Label)

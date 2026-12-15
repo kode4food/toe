@@ -76,8 +76,7 @@ func TestSignatureHelpComponent(t *testing.T) {
 
 		m = sendKeyAndFeed(m, '(')
 		m = updateAndFeed(m, tea.KeyPressMsg{
-			Code: 'n',
-			Text: "n",
+			Code: tea.KeyRight,
 			Mod:  tea.ModAlt,
 		})
 		out := stripANSI(viewContent(m))
@@ -202,7 +201,7 @@ func TestSignatureHelpComponent(t *testing.T) {
 		assert.NotContains(t, out, "signature docs")
 	})
 
-	t.Run("moves backward with alt-p", func(t *testing.T) {
+	t.Run("moves backward with alt-left", func(t *testing.T) {
 		e := editorWithText(t, "")
 		e.SetMode(view.ModeInsert)
 		ctl := &completionController{
@@ -224,13 +223,11 @@ func TestSignatureHelpComponent(t *testing.T) {
 		m = sendKeyAndFeed(m, '(')
 		// cycle forward then back
 		m = updateAndFeed(m, tea.KeyPressMsg{
-			Code: 'n',
-			Text: "n",
+			Code: tea.KeyRight,
 			Mod:  tea.ModAlt,
 		})
 		m = updateAndFeed(m, tea.KeyPressMsg{
-			Code: 'p',
-			Text: "p",
+			Code: tea.KeyLeft,
 			Mod:  tea.ModAlt,
 		})
 		out := stripANSI(viewContent(m))

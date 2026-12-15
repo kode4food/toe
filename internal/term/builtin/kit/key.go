@@ -115,9 +115,7 @@ func Seq(parts ...command.KeyBinding) command.KeyBinding {
 }
 
 // Prefixed returns a builder that joins prefix ahead of any of the sub-bindings
-func Prefixed(
-	prefix command.KeyBinding,
-) func(...command.KeyBinding) command.KeyBinding {
+func Prefixed(prefix command.KeyBinding) func(...command.KeyBinding) command.KeyBinding {
 	return func(subs ...command.KeyBinding) command.KeyBinding {
 		return Seq(prefix, Or(subs...))
 	}

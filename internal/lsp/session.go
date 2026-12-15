@@ -36,9 +36,7 @@ type (
 		name    string
 	}
 
-	documentNotifier func(
-		*Client, context.Context, DocumentSnapshot,
-	) (bool, error)
+	documentNotifier func(*Client, context.Context, DocumentSnapshot) (bool, error)
 
 	refreshKey struct {
 		doc  view.DocumentId

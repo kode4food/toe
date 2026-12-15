@@ -149,8 +149,7 @@ func newEditorComponent(cx *Context) *EditorComponent {
 					action.ScrollViewLines(e, v, 1, toLow)
 				},
 				pos: func(
-					r *renderPass, doc *view.Document, v *view.View, fixed int,
-					toLow bool,
+					r *renderPass, doc *view.Document, v *view.View, fixed int, toLow bool,
 				) (int, bool) {
 					area := v.Area()
 					edgeY := area.Y + max(area.Height-1, 0) - 1
@@ -168,8 +167,7 @@ func newEditorComponent(cx *Context) *EditorComponent {
 					action.ScrollViewColumns(e, v, 1, toLow)
 				},
 				pos: func(
-					r *renderPass, doc *view.Document, v *view.View, fixed int,
-					toLow bool,
+					r *renderPass, doc *view.Document, v *view.View, fixed int, toLow bool,
 				) (int, bool) {
 					area := v.Area()
 					gutterW := gutterWidthFor(doc.Text(), r.context.Editor.Options().Gutters)

@@ -84,7 +84,7 @@ func (p *BinaryPane) HandleEvent(cx *Context, msg tea.Msg) (EventResult, bool) {
 			p.moveSelectionPage(-1)
 		case m.Code == tea.KeyHome:
 			p.showOffsetAt(0, 0)
-		case m.Code == tea.KeyEnd || m.Text == "G":
+		case m.Code == tea.KeyEnd:
 			p.showOffsetAt(p.size-1, p.contentRows()-1)
 		default:
 			return ignored(), false

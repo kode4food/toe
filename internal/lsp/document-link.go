@@ -24,8 +24,7 @@ func (c *Client) DocumentLinks(
 ) ([]protocol.DocumentLink, bool, error) {
 	return c.docRequest(ctx, doc,
 		func(
-			ctx context.Context, c *Client,
-			tdid protocol.TextDocumentIdentifier,
+			ctx context.Context, c *Client, tdid protocol.TextDocumentIdentifier,
 		) ([]protocol.DocumentLink, bool, error) {
 			if !c.SupportsFeature(FeatureDocumentLinks) {
 				return nil, false, nil

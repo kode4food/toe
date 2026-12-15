@@ -281,9 +281,7 @@ func confirmDiscard(item *PickerItem) BufferOverlayComponent {
 }
 
 // a rename is one row over two paths, so both halves move together
-func applyToRow(
-	e *view.Editor, item *PickerItem, apply func(string) error,
-) bool {
+func applyToRow(e *view.Editor, item *PickerItem, apply func(string) error) bool {
 	for _, path := range rowPaths(item) {
 		if err := apply(path); err != nil {
 			e.SetStatusMsg(i18n.ErrorText(err))

@@ -45,6 +45,21 @@ func (p *PromptComponent) changeCompletion(dir int) {
 	p.selectCompletion((pos%slots+slots)%slots - 1)
 }
 
+// pageCompletion moves by a page and stops at the first and last item rather than wrapping
+func (p *PromptComponent) pageCompletion(dir int) {
+	n := len(p.completion.items)
+	if n == 0 {
+		return
+	}
+	p.completion.list.count = n
+	step := max(p.completion.list.rows-1, 1)
+	cur := p.completion.list.cursor
+	if cur < 0 && dir < 0 {
+		return
+	}
+	p.selectCompletion(min(max(cur+dir*step, 0), n-1))
+}
+
 func (p *PromptComponent) selectCompletion(idx int) {
 	if p.completion.list.cursor < 0 {
 		p.completion.typed = p.buf

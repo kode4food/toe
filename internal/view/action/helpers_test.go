@@ -10,9 +10,7 @@ import (
 
 type stubLSP struct {
 	view.LanguageServerController
-	resolveLink func(
-		*view.Document, view.DocumentLink,
-	) (view.DocumentLink, error)
+	resolveLink func(*view.Document, view.DocumentLink) (view.DocumentLink, error)
 }
 
 var _ view.LanguageServerController = (*stubLSP)(nil)

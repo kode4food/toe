@@ -49,9 +49,7 @@ func FindSurroundPairFor(args FindSurroundPairForArgs) (Range, bool) {
 	})
 }
 
-func findSurroundPair(
-	args FindSurroundPairArgs, isEnclose func(*sitter.Node) bool,
-) (Range, bool) {
+func findSurroundPair(args FindSurroundPairArgs, isEnclose func(*sitter.Node) bool) (Range, bool) {
 	text := args.Source.Text
 	language := languageFor(args.Source.Lang)
 	if language == nil {

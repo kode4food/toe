@@ -10,9 +10,7 @@ import (
 func (m Model) ResizeViewAction(e *view.Editor) command.Continuation {
 	e.Tree().Unmaximize()
 	var cont command.Continuation
-	cont = command.PopOnBackspace(func(
-		e *view.Editor, k command.KeyEvent,
-	) (command.Continuation, command.Transition) {
+	cont = func(e *view.Editor, k command.KeyEvent) (command.Continuation, command.Transition) {
 		if k.Mods != command.ModNone {
 			return cont, command.ContinuationStay
 		}
@@ -29,6 +27,6 @@ func (m Model) ResizeViewAction(e *view.Editor) command.Continuation {
 			action.ResizeViewUp(e)
 		}
 		return cont, command.ContinuationStay
-	})
+	}
 	return cont
 }

@@ -239,6 +239,7 @@ Clean buffers reload automatically after external changes. Dirty buffers remain 
 | `completion` |  | Complete current word |
 | `completion-accept` |  | Accept completion |
 | `completion-cancel` |  | Cancel completion |
+| `completion-complete` |  | Complete with selected item |
 | `completion-previous` |  | Previous completion |
 | `completion-next` |  | Next completion |
 | `completion-page-up` |  | Previous completion page |
@@ -376,7 +377,7 @@ Splitting a document or image pane creates another view of the same document or 
 | `global-search` |  | Global search in workspace folder |
 | `command-palette` |  | Open command palette |
 | `last-picker` |  | Reopen the last picker |
-| `picker-switch` |  | Switch the pinned picker |
+| `picker-switch` |  | Select a picker |
 | `changed-file-picker` |  | Open changed file picker |
 
 In the file explorer, press `Enter` to toggle a directory, `Right` to expand it, or `Left` to collapse it. Expanding a directory loads its entries into the list and clears any active filter. Filtering searches loaded entries and shows the directories that contain matches. Press `Ctrl+Enter` to make the selected directory the explorer root and `Enter` on `../` to move the root up one level. Re-anchoring with `Ctrl+Enter` requires a terminal that reports it as distinct from `Enter`.

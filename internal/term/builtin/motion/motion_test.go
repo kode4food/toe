@@ -147,14 +147,8 @@ func TestMotionJumpKeys(t *testing.T) {
 			Code: command.KeyCode{Special: command.Tab},
 			Mods: command.ModShift,
 		}
-		ctrlO := command.KeyEvent{
-			Code: command.KeyCode{Char: 'o'},
-			Mods: command.ModCtrl,
-		}
-		for _, key := range []command.KeyEvent{shiftTab, ctrlO} {
-			match, ok := km.Lookup(view.ModeNormal, []command.KeyEvent{key})
-			assert.True(t, ok)
-			assert.Equal(t, "jump_backward", match.Name)
-		}
+		match, ok := km.Lookup(view.ModeNormal, []command.KeyEvent{shiftTab})
+		assert.True(t, ok)
+		assert.Equal(t, "jump_backward", match.Name)
 	})
 }

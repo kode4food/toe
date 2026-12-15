@@ -6,9 +6,10 @@ Notable changes to toe.
 
 ### Interface
 
-- Click a pinned picker's title in its status bar, or run `:picker-switch`, to switch it to another picker
+- `Ctrl+p` selects a picker, as does clicking a pinned picker's title in its status bar
 - Titles and file names in a narrow status bar shorten behind `…` instead of disappearing
-- The code action menu and the picker list take the completion popup's keys, adding `Ctrl+p`, `Ctrl+n`, `Home`, and `End`
+- The code action menu and the picker list take the completion popup's keys, adding `Home` and `End`
+- Key bindings are simplified to one way to do each thing. Many duplicate keys are gone, so check the Key Bindings page for the current set
 
 ## 0.5.0
 

@@ -41,7 +41,7 @@ func (h *hoverComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.
 		return ignored(), nil
 	}
 	switch key.Code {
-	case tea.KeyEscape, tea.KeyEnter:
+	case tea.KeyEscape:
 		return consumedWith(popLayer), nil
 	default:
 		return ignoredWith(popLayer), nil
@@ -58,9 +58,11 @@ func (h *hoverComponent) Layout(cx *Context, screen geom.Size) (geom.Area, bool)
 	if !h.valid(cx) {
 		return geom.Area{}, false
 	}
-	x, y := 0, 0
+	x := 0
+	y := 0
 	if cur, ok := h.editor.Cursor(cx, screen); ok {
-		x, y = cur.X+1, cur.Y+1
+		x = cur.X + 1
+		y = cur.Y + 1
 	}
 	maxW := max(screen.Width-x, 30)
 	maxH := min(screen.Height-y, 15)

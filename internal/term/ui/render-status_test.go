@@ -1021,13 +1021,13 @@ func TestPendingKeyPopup(t *testing.T) {
 		assert.Equal(t, "x", popupHead(m))
 	})
 
-	t.Run("continuation pops to its parent", func(t *testing.T) {
+	t.Run("resize mode ignores backspace", func(t *testing.T) {
 		m := sendKey(sendModified(builtinModel(t), 'w', tea.ModCtrl), 'r')
 		assert.Equal(t, "C-w r", popupHead(m))
 
 		m = sendSpecial(m, tea.KeyBackspace)
 
-		assert.Equal(t, "C-w", popupHead(m))
+		assert.Equal(t, "C-w r", popupHead(m))
 	})
 
 	t.Run("nested continuation backtracks", func(t *testing.T) {

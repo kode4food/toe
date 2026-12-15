@@ -107,8 +107,7 @@ Ctrl+w s        horizontal split
 Ctrl+w v        vertical split
 Ctrl+w q        close current split
 Ctrl+w z        toggle pane maximize
-Shift+arrows    navigate between splits
-Ctrl+w h/j/k/l  navigate between splits
+Shift+arrows    navigate between splits (also Ctrl+w arrows)
 ```
 
 ### Command Mode

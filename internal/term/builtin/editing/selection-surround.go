@@ -16,12 +16,8 @@ func surroundAddAction(_ *view.Editor) command.Continuation {
 }
 
 func surroundReplaceAction(_ *view.Editor) command.Continuation {
-	return command.ReadChar(func(
-		_ *view.Editor, from rune,
-	) command.Continuation {
-		return command.ReadChar(func(
-			e *view.Editor, to rune,
-		) command.Continuation {
+	return command.ReadChar(func(_ *view.Editor, from rune) command.Continuation {
+		return command.ReadChar(func(e *view.Editor, to rune) command.Continuation {
 			if positions, ok := syntaxSurroundPos(e, from); ok {
 				if doc := e.FocusedDocument(); doc != nil {
 					action.SurroundReplaceAt(e, doc.Text(), positions, to)

@@ -110,9 +110,7 @@ func TestGotoFileTarget(t *testing.T) {
 		assert.NotNil(t, doc)
 		doc.SetDocumentLinks([]view.DocumentLink{{From: 0, To: 4}})
 		e.SetLanguageServerController(&stubLSP{
-			resolveLink: func(
-				_ *view.Document, lnk view.DocumentLink,
-			) (view.DocumentLink, error) {
+			resolveLink: func(_ *view.Document, lnk view.DocumentLink) (view.DocumentLink, error) {
 				lnk.Target = "file://" + path
 				return lnk, nil
 			},
@@ -129,9 +127,7 @@ func TestGotoFileTarget(t *testing.T) {
 		assert.NotNil(t, doc)
 		doc.SetDocumentLinks([]view.DocumentLink{{From: 0, To: 4}})
 		e.SetLanguageServerController(&stubLSP{
-			resolveLink: func(
-				_ *view.Document, lnk view.DocumentLink,
-			) (view.DocumentLink, error) {
+			resolveLink: func(_ *view.Document, lnk view.DocumentLink) (view.DocumentLink, error) {
 				return lnk, errors.New("lsp failed")
 			},
 		})
@@ -146,9 +142,7 @@ func TestGotoFileTarget(t *testing.T) {
 		assert.NotNil(t, doc)
 		doc.SetDocumentLinks([]view.DocumentLink{{From: 0, To: 4}})
 		e.SetLanguageServerController(&stubLSP{
-			resolveLink: func(
-				_ *view.Document, lnk view.DocumentLink,
-			) (view.DocumentLink, error) {
+			resolveLink: func(_ *view.Document, lnk view.DocumentLink) (view.DocumentLink, error) {
 				return lnk, nil
 			},
 		})

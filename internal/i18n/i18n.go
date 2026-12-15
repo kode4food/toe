@@ -212,9 +212,7 @@ func pluralCount(vars []Vars) (int, bool) {
 
 func jsonFiles(files fs.FS) ([]string, error) {
 	var res []string
-	err := fs.WalkDir(files, ".", func(
-		name string, d fs.DirEntry, err error,
-	) error {
+	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

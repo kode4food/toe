@@ -16,9 +16,7 @@ type (
 		context.Context, *Client, protocol.TextDocumentIdentifier,
 	) (R, bool, error)
 
-	posCallFn[R any] func(
-		context.Context, protocol.TextDocumentPositionParams,
-	) (R, bool, error)
+	posCallFn[R any] func(context.Context, protocol.TextDocumentPositionParams) (R, bool, error)
 )
 
 func (c *Client) runRequest[R any](ctx context.Context, call clientCallFn[R]) (R, bool, error) {

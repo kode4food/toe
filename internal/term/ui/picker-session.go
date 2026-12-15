@@ -3,6 +3,8 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"strconv"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -16,7 +18,7 @@ type (
 		Source    string          `json:"source"`
 		Query     string          `json:"query,omitempty"`
 		Selected  PickerTarget    `json:"selected"`
-		Branches  set.Set[string] `json:"branches,omitempty"`
+		Branches  set.Set[string] `json:"branches"`
 		Locations []view.Location `json:"locations,omitempty"`
 		Symbols   []view.Symbol   `json:"symbols,omitempty"`
 		root      string
@@ -34,6 +36,7 @@ type (
 const (
 	pickerSessionKind     view.SessionKind = "picker"
 	pickerSessionStateKey string           = "state"
+	pickerSessionsValue   string           = "pickers"
 )
 
 // RegisterPickerRestorer registers how to reopen a picker with its saved root. An empty root asks
@@ -83,6 +86,10 @@ func (m Model) registerPickerPanes() {
 			}, nil
 		},
 	)
+	cx.Editor.RegisterSessionValue(pickerSessionsValue, view.SessionValue{
+		Save:    cx.pickerSessions,
+		Restore: cx.restorePickerSessions,
+	})
 }
 
 func (m Model) restorePinnedPicker() tea.Cmd {
@@ -103,15 +110,7 @@ func (m Model) restorePinnedPicker() tea.Cmd {
 		return nil
 	}
 	p.initLoad()
-	p.restoreSessionBranches(p.list.items, s.Branches)
-	if len(p.list.branches) > 0 {
-		p.refilter()
-	}
-	query := p.setQuery(s.Query)
-	p.load.wantTarget = s.Selected
-	p.load.wantSet = s.Selected.Valid()
-	p.applyWantedSelection()
-	p.ensureCursorVisible()
+	query := p.applySession(s)
 	cmd := p.load.feedCmd
 	p.load.feedCmd = nil
 	key := pickerStateKey(p.source)
@@ -120,6 +119,7 @@ func (m Model) restorePinnedPicker() tea.Cmd {
 	}
 	if key != "" {
 		cx.picker.saved[key] = p
+		delete(cx.picker.pending, key)
 	}
 	pane.component = newPickerComponent(cx, p)
 	pane.component.pane = pane
@@ -150,33 +150,69 @@ func (c *Context) restorePicker(s *pickerSession) *Picker {
 	return nil
 }
 
+// pickerSessions keeps every remembered picker, including those still pending from a restore
+func (c *Context) pickerSessions() any {
+	out := map[string]*pickerSession{}
+	maps.Copy(out, c.picker.pending)
+	for key, p := range c.picker.saved {
+		if _, ok := c.picker.restorers[p.source.ID()]; ok {
+			out[key] = p.session()
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (c *Context) restorePickerSessions(raw json.RawMessage) {
+	c.picker.pending = nil
+	if raw == nil {
+		return
+	}
+	if err := json.Unmarshal(raw, &c.picker.pending); err != nil {
+		c.picker.pending = nil
+	}
+	for key := range c.picker.pending {
+		if p, ok := c.picker.saved[key]; ok {
+			p.stop()
+			delete(c.picker.saved, key)
+		}
+	}
+}
+
 func (p *pickerPane) session() *pickerSession {
 	if p.pending != nil {
 		return p.pending
 	}
-	state := p.component.state
-	target := state.selectedTarget().PickerTarget
+	return p.component.state.session()
+}
+
+func (p *Picker) session() *pickerSession {
+	target := p.selectedTarget().PickerTarget
 	target.ID = view.InvalidDocumentId
 	s := &pickerSession{
-		Source:   state.source.ID(),
-		Query:    state.list.query,
+		Source:   p.source.ID(),
+		Query:    p.list.query,
 		Selected: target,
+		Branches: set.Set[string]{},
 	}
-	if rooted, ok := state.source.(pickerSnapshotRooter); ok {
+	if rooted, ok := p.source.(pickerSnapshotRooter); ok {
 		s.root = rooted.SnapshotRoot()
 	}
-	for key, branch := range state.list.branches {
-		if !branch.expanded {
-			continue
+	for key, branch := range p.list.branches {
+		if branch.expanded {
+			s.Branches.Add(key.Path)
 		}
-		if s.Branches == nil {
-			s.Branches = set.Set[string]{}
-		}
-		s.Branches.Add(key.Path)
 	}
-	switch source := state.source.(type) {
+	for _, section := range p.list.sections {
+		if section.Collapsible && !p.list.collapsed.Contains(section.Group) {
+			s.Branches.Add(strconv.Itoa(section.Group))
+		}
+	}
+	switch source := p.source.(type) {
 	case *lspLocationSource:
-		for _, item := range state.list.items {
+		for _, item := range p.list.items {
 			if loc, ok := item.Payload.(view.Location); ok {
 				s.Locations = append(s.Locations, loc)
 			}
@@ -185,6 +221,38 @@ func (p *pickerPane) session() *pickerSession {
 		s.Symbols = source.symbols
 	}
 	return s
+}
+
+func (p *Picker) applySession(s *pickerSession) tea.Cmd {
+	p.restoreSessionBranches(p.list.items, s.Branches)
+	p.load.wantBranches = s.Branches
+	p.restoreSections()
+	if len(p.list.branches) > 0 || !p.list.collapsed.IsEmpty() {
+		p.refilter()
+	}
+	query := p.setQuery(s.Query)
+	p.load.wantTarget = s.Selected
+	p.load.wantSet = s.Selected.Valid()
+	p.applyWantedSelection()
+	p.ensureCursorVisible()
+	return query
+}
+
+// sections arrive with the rows, so a restored session folds them once they do
+func (p *Picker) restoreSections() {
+	if p.load.wantBranches == nil || len(p.list.sections) == 0 {
+		return
+	}
+	for _, section := range p.list.sections {
+		if !section.Collapsible || p.load.wantBranches.Contains(strconv.Itoa(section.Group)) {
+			continue
+		}
+		if p.list.collapsed == nil {
+			p.list.collapsed = set.Set[int]{}
+		}
+		p.list.collapsed.Add(section.Group)
+	}
+	p.load.wantBranches = nil
 }
 
 func (p *Picker) restoreSessionBranches(items []*PickerItem, saved set.Set[string]) {

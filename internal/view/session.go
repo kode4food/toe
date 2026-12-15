@@ -34,6 +34,7 @@ type (
 		Documents []sessDocument  `json:"documents"`
 		Layout    sessNode        `json:"layout"`
 		Pinned    *sessPinnedPane `json:"left-pane,omitempty"`
+		Values    sessValues      `json:"values,omitempty"`
 	}
 
 	sessPinnedPane struct {
@@ -44,6 +45,8 @@ type (
 	sessOptions map[string]string
 
 	sessRegisters map[string][]string
+
+	sessValues map[string]json.RawMessage
 
 	sessDocument struct {
 		Path      string     `json:"path,omitempty"`
@@ -127,9 +130,9 @@ var (
 // SaveSession stores restorable workspace state in path. Runtime option strings are supplied by the
 // command registry that owns the option handlers
 func (e *Editor) SaveSession(path string, opts map[string]string) error {
-	s := e.prepareSession(sessionBase(path), opts)
-	if s == nil {
-		return nil
+	s, err := e.prepareSession(sessionBase(path), opts)
+	if err != nil || s == nil {
+		return err
 	}
 	return writeSession(path, s)
 }
@@ -253,8 +256,19 @@ func (e *Editor) RestoreSession(path string) (map[string]string, bool, error) {
 		doc.ensureLoaded()
 		e.documentOpened(doc)
 	}
+	for key, v := range e.sessionValues {
+		v.Restore(s.Values[key])
+	}
 
 	return s.Options, true, nil
+}
+
+// RegisterSessionValue registers module-owned editor state stored in sessions under key
+func (e *Editor) RegisterSessionValue(key string, v SessionValue) {
+	if e.sessionValues == nil {
+		e.sessionValues = map[string]SessionValue{}
+	}
+	e.sessionValues[key] = v
 }
 
 // WorkspaceSessionFile returns the session file path for dir's workspace
@@ -264,7 +278,7 @@ func WorkspaceSessionFile(dir string) string {
 }
 
 // collects restorable state, nil when there is nothing worth saving
-func (e *Editor) prepareSession(base string, opts map[string]string) *sessEditor {
+func (e *Editor) prepareSession(base string, opts map[string]string) (*sessEditor, error) {
 	docIndex := map[DocumentId]int{}
 	e.panes.tree.compactFocusSeq()
 	s := &sessEditor{
@@ -286,6 +300,20 @@ func (e *Editor) prepareSession(base string, opts map[string]string) *sessEditor
 		if vals := e.registers.values.Read(k); len(vals) > 0 {
 			s.Registers[string(k)] = vals
 		}
+	}
+	for key, v := range e.sessionValues {
+		value := v.Save()
+		if value == nil {
+			continue
+		}
+		raw, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		if s.Values == nil {
+			s.Values = sessValues{}
+		}
+		s.Values[key] = raw
 	}
 	for _, v := range e.AllViews() {
 		d, ok := e.documents.byID[v.docID]
@@ -323,9 +351,9 @@ func (e *Editor) prepareSession(base string, opts map[string]string) *sessEditor
 		s.Pinned = &sessPinnedPane{Ratio: t.pinRatio}
 	}
 	if len(s.Documents) == 0 && !layoutHasReopenablePane(&s.Layout) {
-		return nil
+		return nil, nil
 	}
-	return s
+	return s, nil
 }
 
 func writeSession(path string, s *sessEditor) error {

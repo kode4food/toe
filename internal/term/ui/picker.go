@@ -73,8 +73,9 @@ type (
 		refreshGen  int
 		pending     set.Set[string]
 
-		wantTarget PickerTarget
-		wantSet    bool
+		wantTarget   PickerTarget
+		wantSet      bool
+		wantBranches set.Set[string]
 	}
 
 	// SnapshotPickerSource supplies an updated snapshot of its top-level rows
@@ -631,6 +632,7 @@ func (p *Picker) takeSections(items []*PickerItem) []*PickerItem {
 		p.list.hasBranches = p.list.hasBranches || item.LoadChildren != nil
 		out = append(out, item)
 	}
+	p.restoreSections()
 	return out
 }
 

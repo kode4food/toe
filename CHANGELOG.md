@@ -10,6 +10,7 @@ Notable changes to toe.
 - Titles and file names in a narrow status bar shorten behind `…` instead of disappearing
 - The code action menu and the picker list take the completion popup's keys, adding `Home` and `End`
 - Key bindings are simplified to one way to do each thing. Many duplicate keys are gone, so check the Key Bindings page for the current set
+- A restored session brings back every picker's opened folders and closed sections
 
 ## 0.5.0
 

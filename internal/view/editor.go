@@ -30,6 +30,7 @@ type (
 		langServers    LanguageServerController
 		indenter       Indenter
 		versionControl VersionControl
+		sessionValues  map[string]SessionValue
 	}
 
 	documentState struct {
@@ -77,6 +78,13 @@ type (
 	PaneSession struct {
 		path   string
 		values map[string]any
+	}
+
+	// SessionValue saves module-owned editor state into a session and restores it. Restore
+	// receives nil when the session holds no value for its key
+	SessionValue struct {
+		Save    func() any
+		Restore func(json.RawMessage)
 	}
 )
 

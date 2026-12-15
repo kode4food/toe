@@ -152,17 +152,23 @@ func (p *PickerComponent) Cursor(cx *Context, _ geom.Size) (cur tea.Cursor, ok b
 func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
 	key := pickerStateKey(p.source)
 	var refresh tea.Cmd
+	var restore *pickerSession
 	if saved, ok := c.picker.saved[key]; ok && saved != p {
 		p.stop()
 		p = saved
 		refresh = c.refreshSavedPicker(p)
 	} else if key != "" {
+		restore = c.picker.pending[key]
 		if _, ok := p.source.(NavigablePickerSource); ok {
 			c.dropSavedPickers(p.source.ID())
 		}
+		delete(c.picker.pending, key)
 		c.picker.saved[key] = p
 	}
 	p.initLoad()
+	if restore != nil {
+		refresh = p.applySession(restore)
+	}
 	cmd := p.load.feedCmd
 	p.load.feedCmd = nil
 	component := newPickerComponent(c, p)
@@ -201,6 +207,11 @@ func (c *Context) dropSavedPickers(id string) {
 		if p.source.ID() == id {
 			p.stop()
 			delete(c.picker.saved, key)
+		}
+	}
+	for key, s := range c.picker.pending {
+		if s.Source == id {
+			delete(c.picker.pending, key)
 		}
 	}
 }

@@ -36,6 +36,7 @@ type (
 
 	pickerState struct {
 		saved     map[string]*Picker
+		pending   map[string]*pickerSession
 		restorers map[string]pickerRegistration
 		layout    PickerLayoutOptions
 	}

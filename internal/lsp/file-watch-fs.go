@@ -1,12 +1,11 @@
 package lsp
 
 import (
-	"cmp"
-	"maps"
+	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/rjeczalik/notify"
+	"go.lsp.dev/protocol"
 
 	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/set"
@@ -93,6 +92,10 @@ func (s *Session) handleFileWatchEvent(ev notify.EventInfo) {
 		path: filepath.Clean(ev.Path()),
 		kind: kind,
 	}
+	// A rename can also be the destination of an atomic file replacement
+	if ev.Event()&notify.Rename != 0 {
+		event.kind = renameChangeType(event.path)
+	}
 	if s.queueWatchEvent(event) {
 		key := refreshKey{kind: refreshWatchEvents}
 		s.refresh.Do(key, s.flushWatchEvents)
@@ -105,21 +108,23 @@ func (s *Session) queueWatchEvent(event fileWatchEvent) bool {
 	s.watch.Lock()
 	defer s.watch.Unlock()
 	opened := len(s.watch.queued) == 0
-	if s.watch.queued == nil {
-		s.watch.queued = map[string]fileWatchEvent{}
+	if s.watch.last == nil {
+		s.watch.last = map[string]protocol.FileChangeType{}
 	}
-	s.watch.queued[event.path] = event
+	if s.watch.last[event.path] == event.kind {
+		return false
+	}
+	s.watch.last[event.path] = event.kind
+	s.watch.queued = append(s.watch.queued, event)
 	return opened
 }
 
 func (s *Session) flushWatchEvents() {
 	s.watch.Lock()
-	batch := slices.Collect(maps.Values(s.watch.queued))
-	clear(s.watch.queued)
+	batch := s.watch.queued
+	s.watch.queued = nil
+	clear(s.watch.last)
 	s.watch.Unlock()
-	slices.SortFunc(batch, func(a, b fileWatchEvent) int {
-		return cmp.Compare(a.path, b.path)
-	})
 	byClient := map[*Client][]fileWatchEvent{}
 	for _, event := range batch {
 		for _, client := range s.clientsWatching(event.path) {
@@ -127,7 +132,7 @@ func (s *Session) flushWatchEvents() {
 		}
 	}
 	for client, events := range byClient {
-		_ = client.DidChangeWatchedFiles(s.ctx, events)
+		s.checkSync(client, client.DidChangeWatchedFiles(s.ctx, events))
 	}
 }
 
@@ -155,4 +160,15 @@ func (s *Session) addFileWatchRoot(root string) {
 	s.editor.SetStatusMsg(i18n.Text(
 		i18n.StatusFileWatchUnavailable, i18n.Vars{"error": err},
 	))
+}
+
+func renameChangeType(path string) protocol.FileChangeType {
+	_, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return protocol.FileChangeTypeDeleted
+	}
+	if err != nil {
+		return protocol.FileChangeTypeChanged
+	}
+	return protocol.FileChangeTypeCreated
 }

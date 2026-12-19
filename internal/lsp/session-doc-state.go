@@ -9,8 +9,8 @@ import (
 
 type docState struct {
 	sync.RWMutex
-	serverNames map[view.DocumentId][]string
-	opened      set.Set[view.DocumentId]
+	tracked     map[view.DocumentId]*view.Document
+	closed      set.Set[view.DocumentId]
 	pendingOpen set.Set[view.DocumentId]
 	diagIDs     map[view.DocumentId]map[string]string
 }
@@ -43,20 +43,10 @@ func (d *docState) setPreviousDiagnosticID(id view.DocumentId, provider string, 
 	ids[provider] = *resultID
 }
 
-func (d *docState) setServerNames(id view.DocumentId, names []string) {
+func (d *docState) markOpened(id view.DocumentId) {
 	d.Lock()
 	defer d.Unlock()
-	d.serverNames[id] = names
-}
-
-func (d *docState) claimOpen(id view.DocumentId) bool {
-	d.Lock()
-	defer d.Unlock()
-	if d.opened.Contains(id) {
-		return false
-	}
-	d.opened.Add(id)
-	return true
+	d.closed.Remove(id)
 }
 
 func (d *docState) markPendingOpen(docs []*view.Document) {
@@ -75,27 +65,10 @@ func (d *docState) consumePendingOpen(id view.DocumentId) bool {
 	return want
 }
 
-func (d *docState) cancelPendingOpen(id view.DocumentId) bool {
-	d.Lock()
-	defer d.Unlock()
-	opened := d.opened.Contains(id)
-	d.pendingOpen.Remove(id)
-	return opened
-}
-
-func (d *docState) forget(id view.DocumentId) {
-	d.Lock()
-	defer d.Unlock()
-	delete(d.serverNames, id)
-	d.opened.Remove(id)
-	delete(d.diagIDs, id)
-}
-
 func (d *docState) reset() {
 	d.Lock()
 	defer d.Unlock()
-	d.serverNames = map[view.DocumentId][]string{}
-	d.opened = set.Set[view.DocumentId]{}
+	d.tracked = map[view.DocumentId]*view.Document{}
 	d.pendingOpen = set.Set[view.DocumentId]{}
 	d.diagIDs = map[view.DocumentId]map[string]string{}
 }

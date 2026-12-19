@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
 
 	"github.com/kode4food/toe/internal/view"
@@ -103,7 +104,7 @@ func (s *Session) WorkspaceSymbols(doc *view.Document, query string) ([]view.Sym
 	s.ensureWorkspaceServers()
 	var out []view.Symbol
 	for _, client := range s.servers.allClients() {
-		result, sent, e := client.WorkspaceSymbols(s.ctx, query)
+		result, sent, e := s.queryWorkspaceSymbols(client, query)
 		if e != nil {
 			err = errors.Join(err, s.completionError(client, e))
 			continue
@@ -115,6 +116,41 @@ func (s *Session) WorkspaceSymbols(doc *view.Document, query string) ([]view.Sym
 		out = append(out, symbols...)
 	}
 	return out, err
+}
+
+func (s *Session) queryWorkspaceSymbols(
+	client *Client, query string,
+) (protocol.WorkspaceSymbolResult, bool, error) {
+	result, sent, err := client.WorkspaceSymbols(s.ctx, query)
+	if err == nil || client.symbolSample == nil {
+		return result, sent, err
+	}
+	// Leave protocol errors, cancellations and transport failures alone
+	if rpcErr, ok := errors.AsType[*jsonrpc2.Error](err); !ok || rpcErr.Code < 0 {
+		return result, sent, err
+	}
+
+	// Some servers unload the project after the last didClose
+	client.sampleMu.Lock()
+	defer client.sampleMu.Unlock()
+	s.docs.RLock()
+	active := len(client.opened) > 0
+	s.docs.RUnlock()
+	if active {
+		return result, sent, err
+	}
+	snap, ok := client.symbolSample.snapshot()
+	if !ok {
+		return result, sent, err
+	}
+	if _, err := client.DidOpen(s.ctx, snap); err != nil {
+		s.checkSync(client, err)
+		return nil, false, err
+	}
+	result, sent, err = client.WorkspaceSymbols(s.ctx, query)
+	_, closeErr := client.DidClose(s.ctx, snap)
+	s.checkSync(client, closeErr)
+	return result, sent, errors.Join(err, closeErr)
 }
 
 func (s *Session) documentSymbols(

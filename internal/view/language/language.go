@@ -19,6 +19,7 @@ type (
 	Languages struct {
 		Languages       []Language
 		LanguageServers map[string]Server
+		ExcludedDirs    []string
 	}
 
 	// Language describes one language: how files are recognized as it, and the comment, indent,
@@ -49,8 +50,9 @@ type (
 
 	// Indent is a language's indentation style, with a nil TabWidth deferring to the editor default
 	Indent struct {
-		TabWidth *int
-		Unit     string
+		TabWidth     *int
+		Unit         string
+		OutdentWords []string
 	}
 
 	// FileType matches files to a language, by extension or by glob

@@ -4,6 +4,9 @@ import (
 	"errors"
 	"slices"
 
+	"go.lsp.dev/uri"
+
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 	"github.com/kode4food/toe/internal/view/language"
@@ -11,8 +14,8 @@ import (
 
 // DocumentOpened starts matching servers and sends didOpen notifications
 func (s *Session) DocumentOpened(doc *view.Document) {
-	s.clientsForDocument(doc)
-	s.pullDocumentState(doc)
+	s.docs.markOpened(doc.ID())
+	s.attachDocument(doc)
 }
 
 // DocumentChanged sends didChange notifications to attached servers
@@ -23,55 +26,84 @@ func (s *Session) DocumentChanged(doc *view.Document, change view.DocumentChange
 
 // DocumentSaved sends didSave notifications to attached servers
 func (s *Session) DocumentSaved(doc *view.Document) {
-	s.notify(doc, (*Client).DidSave)
+	if snap, ok := SnapshotDocument(doc); ok {
+		for _, client := range s.clientsForDocument(doc) {
+			_, err := client.DidSave(s.ctx, snap)
+			s.checkSync(client, err)
+		}
+	}
 	s.pullDocumentState(doc)
 	s.didChangeWatchedFile(doc.Path())
 }
 
 // DocumentClosed sends didClose notifications and forgets the document
 func (s *Session) DocumentClosed(doc *view.Document) {
-	if s.docs.cancelPendingOpen(doc.ID()) {
-		s.notify(doc, (*Client).DidClose)
+	id := doc.ID()
+	path := doc.Path()
+	s.docs.Lock()
+	s.docs.pendingOpen.Remove(id)
+	s.docs.closed.Add(id)
+	delete(s.docs.tracked, id)
+	delete(s.docs.diagIDs, id)
+	for _, client := range s.servers.allClients() {
+		if _, ok := client.opened[id]; !ok {
+			continue
+		}
+		delete(client.opened, id)
+		if path == "" {
+			continue
+		}
+		_, err := client.DidClose(s.ctx, DocumentSnapshot{
+			URI: uri.File(path),
+		})
+		s.checkSync(client, err)
 	}
+	s.docs.Unlock()
 	doc.ClearAllDocumentHighlights()
 	doc.ClearDocumentLinks()
 	doc.ClearDocumentColors()
-	s.docs.forget(doc.ID())
 	s.candidates.clearLinksForDoc(doc.ID())
 }
 
-func (s *Session) notify(doc *view.Document, send documentNotifier) {
-	snap, ok := SnapshotDocument(doc)
-	if !ok {
-		return
-	}
-	clients := s.clientsForDocument(doc)
-	if len(clients) == 0 {
-		return
-	}
-	if id := s.servers.languageID(doc.Lang()); id != "" {
-		snap.LanguageID = id
-	}
-	for _, client := range clients {
-		_, _ = send(client, s.ctx, snap)
-	}
+func (s *Session) attachDocument(doc *view.Document) {
+	s.clientsForDocument(doc)
+	s.pullDocumentState(doc)
 }
 
 func (s *Session) notifyChange(doc *view.Document, change view.DocumentChange) {
-	snap, ok := SnapshotDocument(doc)
-	if !ok {
-		return
-	}
 	clients := s.clientsForDocument(doc)
 	if len(clients) == 0 {
 		return
 	}
-	if id := s.servers.languageID(doc.Lang()); id != "" {
-		snap.LanguageID = id
+	s.docs.Lock()
+	defer s.docs.Unlock()
+	snap, ok := SnapshotDocument(doc)
+	if !ok {
+		return
 	}
 	for _, client := range clients {
-		_, _ = client.DidChangeDocument(s.ctx, snap, change)
+		version, ok := client.opened[doc.ID()]
+		if !ok || version >= snap.Version {
+			continue
+		}
+		_, err := client.DidChangeDocument(s.ctx, snap, change)
+		if err != nil {
+			s.checkSync(client, err)
+			continue
+		}
+		client.opened[doc.ID()] = snap.Version
 	}
+}
+
+func (s *Session) checkSync(client *Client, err error) {
+	if err == nil {
+		return
+	}
+	s.servers.removeIfCurrent(client.Name(), client)
+	s.editor.SetStatusMsg(i18n.Text(i18n.StatusLSPSyncFailed, i18n.Vars{
+		"server": client.Name(),
+		"error":  errors.Join(err, client.Close()),
+	}))
 }
 
 func (s *Session) clientsForDocument(doc *view.Document) []*Client {
@@ -92,42 +124,48 @@ func (s *Session) clientsForDocumentResult(doc *view.Document) ([]*Client, error
 	out := make([]*Client, 0, len(names))
 	var startErr error
 	for _, name := range names {
-		client := s.servers.client(name)
-		if client == nil {
-			var err error
-			client, err = s.ensureClient(name, doc, lang)
-			if err != nil {
-				startErr = errors.Join(startErr, err)
-				continue
-			}
+		client, err := s.ensureClient(name, doc, lang)
+		if err != nil {
+			startErr = errors.Join(startErr, err)
+			continue
 		}
 		out = append(out, client)
 	}
-	s.docs.setServerNames(doc.ID(), names)
-	s.ensureDidOpen(doc, out, lang)
 	return out, startErr
 }
 
-func (s *Session) ensureDidOpen(doc *view.Document, clients []*Client, lang *language.Language) {
-	if len(clients) == 0 {
-		return
+func (s *Session) openDocument(client *Client, doc *view.Document, lang *language.Language) error {
+	// A temporary didClose for the same URI would discard the user's buffer
+	if client.symbolSample != nil {
+		client.sampleMu.Lock()
+		defer client.sampleMu.Unlock()
 	}
-	id := doc.ID()
-	if !s.docs.claimOpen(id) {
-		return
+	s.docs.Lock()
+	defer s.docs.Unlock()
+	// A queued diagnostic request can outlive its buffer
+	if s.docs.closed.Contains(doc.ID()) {
+		return nil
 	}
+	s.docs.tracked[doc.ID()] = doc
+	return s.sendOpen(client, doc, lang)
+}
 
+func (s *Session) sendOpen(client *Client, doc *view.Document, lang *language.Language) error {
+	if _, ok := client.opened[doc.ID()]; ok {
+		return nil
+	}
 	snap, ok := SnapshotDocument(doc)
 	if !ok {
-		s.docs.forget(id)
-		return
+		return nil
 	}
 	if lang.LanguageID != "" {
 		snap.LanguageID = lang.LanguageID
 	}
-	for _, client := range clients {
-		_, _ = client.DidOpen(s.ctx, snap)
+	if _, err := client.DidOpen(s.ctx, snap); err != nil {
+		return err
 	}
+	client.opened[doc.ID()] = snap.Version
+	return nil
 }
 
 func (s *Session) clearAllDocumentHighlights() {

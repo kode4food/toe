@@ -25,6 +25,7 @@
   "status.previewTooLarge": "<File troppo grande per l’anteprima>",
   "status.previewFileNotFound": "<File non trovato>",
   "status.imageUnsupported": "Immagini non supportate da questo terminale",
+  "status.lspSyncFailed": "Sincronizzazione con {server} non riuscita: {error}",
   "status.lspNoCodeActions": "Nessun server di linguaggio configurato supporta le azioni codice",
   "status.lspNoDocSymbols": "Nessun server di linguaggio configurato supporta i simboli del documento",
   "status.lspNoHighlights": "Nessun server di linguaggio configurato supporta le evidenziazioni del documento",

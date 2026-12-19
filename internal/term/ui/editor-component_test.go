@@ -1084,6 +1084,39 @@ func TestCountMotionKeySequence(t *testing.T) {
 }
 
 func TestFocusMessages(t *testing.T) {
+	t.Run("checks hidden files and protects edits", func(t *testing.T) {
+		dir := t.TempDir()
+		e := view.NewEditor(dir)
+		first := filepath.Join(dir, "first.txt")
+		second := filepath.Join(dir, "second.txt")
+		for _, path := range []string{first, second} {
+			assert.NoError(t, os.WriteFile(path, []byte("old"), 0o600))
+			_, err := e.OpenFile(path)
+			assert.NoError(t, err)
+		}
+		doc := e.FocusedDocument()
+		cs, err := core.NewChangeSetFromChanges(doc.Text(), []core.Change{
+			core.TextChange(core.Span{}, "local "),
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, e.Apply(core.NewTransaction(doc.Text()).WithChanges(cs)))
+		m := ui.New(e, command.NewKeymaps())
+		t.Cleanup(m.Close)
+		for _, path := range []string{first, second} {
+			assert.NoError(t, os.WriteFile(path, []byte("external"), 0o600))
+		}
+		e.Options().FileWatch = false
+		_, _ = m.Update(tea.FocusMsg{})
+		assert.Equal(t, view.ExternalStateClean, doc.ExternalState())
+		e.Options().FileWatch = true
+		_, _ = m.Update(tea.FocusMsg{})
+		assert.Equal(t, view.ExternalStateChanged, doc.ExternalState())
+		assert.Equal(t, "local old", doc.Text().String())
+		_, err = e.OpenFile(first)
+		assert.NoError(t, err)
+		assert.Equal(t, "external", e.FocusedDocument().Text().String())
+	})
+
 	t.Run("focus message handled", func(t *testing.T) {
 		e := view.NewEditor(t.TempDir())
 		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)

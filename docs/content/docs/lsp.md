@@ -37,7 +37,7 @@ language-servers = ["gopls"]
 
 ## Workspace Config
 
-Language server config in `.toe/languages.toml` is merged on top of user config, letting you override per-project without touching global settings.
+In trusted workspaces, toe merges `.toe/languages.toml` over your user settings.
 
 ## Available Language Server Features
 

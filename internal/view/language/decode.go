@@ -12,7 +12,13 @@ func decodeLanguagesMap(m map[string]any) (Languages, bool) {
 	if !ok {
 		return Languages{}, false
 	}
+	workspace := toml.AnyMap(m["workspace"])
+	discovery := toml.AnyMap(workspace["discovery"])
+	indent := toml.AnyMap(m["indent"])
+	words := toml.AnyMap(indent["outdent-words"])
+	defaults := toml.StringSlice(words["default"])
 	langs := Languages{
+		ExcludedDirs:    toml.StringSlice(discovery["exclude-dirs"]),
 		Languages:       make([]Language, 0, len(values)),
 		LanguageServers: decodeLanguageServers(m["language-server"]),
 	}
@@ -20,6 +26,10 @@ func decodeLanguagesMap(m map[string]any) (Languages, bool) {
 		l, ok := decodeLanguage(value)
 		if !ok {
 			return Languages{}, false
+		}
+		l.Indent.OutdentWords = defaults
+		if custom, ok := words[l.Name]; ok {
+			l.Indent.OutdentWords = toml.StringSlice(custom)
 		}
 		langs.Languages = append(langs.Languages, l)
 	}

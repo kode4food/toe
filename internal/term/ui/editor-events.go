@@ -49,6 +49,10 @@ func (ec *EditorComponent) handlePaste(msg tea.PasteMsg) (EventResult, tea.Cmd) 
 
 func (ec *EditorComponent) handleFocus() (EventResult, tea.Cmd) {
 	ec.focused = true
+	e := ec.context.Editor
+	if e.Options().FileWatch {
+		e.CheckExternalFiles()
+	}
 	refreshVCS(ec.context)
 	return ignored(), ec.documentHighlightCmd()
 }

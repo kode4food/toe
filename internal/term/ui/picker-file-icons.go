@@ -12,48 +12,12 @@ import (
 
 type (
 	pickerFileMarker struct {
-		glyph string
-		color pickerFileColor
+		Glyph string
+		Color pickerFileColor
 	}
 
 	pickerFileColor string
 )
-
-const (
-	pickerFileAzure  pickerFileColor = "ui.file-icon.azure"
-	pickerFileBlue   pickerFileColor = "ui.file-icon.blue"
-	pickerFileCyan   pickerFileColor = "ui.file-icon.cyan"
-	pickerFileGreen  pickerFileColor = "ui.file-icon.green"
-	pickerFileGrey   pickerFileColor = "ui.file-icon.grey"
-	pickerFileOrange pickerFileColor = "ui.file-icon.orange"
-	pickerFilePurple pickerFileColor = "ui.file-icon.purple"
-	pickerFileRed    pickerFileColor = "ui.file-icon.red"
-	pickerFileYellow pickerFileColor = "ui.file-icon.yellow"
-)
-
-var (
-	pickerDefaultDirectoryIcon = pickerFileMarker{
-		glyph: "\U000f024b",
-		color: pickerFileAzure,
-	}
-
-	pickerDefaultFileIcon = pickerFileMarker{
-		glyph: "\U000f0214",
-		color: pickerFileGrey,
-	}
-)
-
-func pickerItemFileIcon(p *Picker, item *PickerItem) (pickerFileMarker, int) {
-	column := pickerFileIconColumn(p, item)
-	if !p.editor.Options().NerdFonts || item.Section || column < 0 {
-		return pickerFileMarker{}, column
-	}
-	if item.Directory {
-		return pickerDefaultDirectoryIcon, column
-	}
-	path := item.Location.Target.Path
-	return p.fileIcon(path, p.editor.Document(item.Location.Target.ID)), column
-}
 
 func (p *Picker) fileIcon(path string, doc *view.Document) pickerFileMarker {
 	lang := ""
@@ -64,7 +28,7 @@ func (p *Picker) fileIcon(path string, doc *view.Document) pickerFileMarker {
 		lang = doc.Lang()
 	}
 	if path == "" && doc != nil {
-		return pickerDefaultFileIcon
+		return pickerIcons.File
 	}
 	if path == "" {
 		return pickerFileMarker{}
@@ -73,11 +37,11 @@ func (p *Picker) fileIcon(path string, doc *view.Document) pickerFileMarker {
 		return icon
 	}
 	name := filepath.Base(path)
-	icon, ok := pickerFileIcons[name]
+	icon, ok := pickerIcons.Name[name]
 	if !ok {
 		if dot := strings.LastIndexByte(name, '.'); dot > 0 {
 			ext := strings.ToLower(name[dot+1:])
-			icon, ok = pickerExtensionIcons[ext]
+			icon, ok = pickerIcons.Extension[ext]
 		}
 	}
 	if !ok && lang == "" {
@@ -86,16 +50,28 @@ func (p *Picker) fileIcon(path string, doc *view.Document) pickerFileMarker {
 		})
 	}
 	if !ok {
-		icon, ok = pickerFileTypeIcons[strings.ToLower(lang)]
+		icon, ok = pickerIcons.Language[strings.ToLower(lang)]
 	}
 	if !ok {
-		icon = pickerDefaultFileIcon
+		icon = pickerIcons.File
 	}
 	if p.fileIcons == nil {
 		p.fileIcons = map[string]pickerFileMarker{}
 	}
 	p.fileIcons[path] = icon
 	return icon
+}
+
+func pickerItemFileIcon(p *Picker, item *PickerItem) (pickerFileMarker, int) {
+	column := pickerFileIconColumn(p, item)
+	if !p.editor.Options().NerdFonts || item.Section || column < 0 {
+		return pickerFileMarker{}, column
+	}
+	if item.Directory {
+		return pickerIcons.Directory, column
+	}
+	path := item.Location.Target.Path
+	return p.fileIcon(path, p.editor.Document(item.Location.Target.ID)), column
 }
 
 func pickerFileIconColumn(p *Picker, item *PickerItem) int {

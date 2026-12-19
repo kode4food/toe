@@ -3,9 +3,9 @@ package lsp
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -19,23 +19,13 @@ import (
 	"github.com/kode4food/toe/internal/view/language"
 )
 
-type (
-	serverState struct {
-		sync.RWMutex
-		starting  sync.Mutex
-		registry  *Registry
-		languages language.Languages
-		clients   map[string]*Client
-		roots     map[string]string
-	}
-
-	initOptionsFunc func(string) (protocol.LSPAny, error)
-)
-
-const typescriptServerName = "typescript-language-server"
-
-var langInitOptions = map[string]initOptionsFunc{
-	typescriptServerName: tsInitOptions,
+type serverState struct {
+	sync.RWMutex
+	starting  sync.Mutex
+	registry  *Registry
+	languages language.Languages
+	clients   map[string]*Client
+	roots     map[string]string
 }
 
 // RestartLanguageServers stops and restarts the named servers for the document
@@ -55,7 +45,6 @@ func (s *Session) RestartLanguageServers(doc *view.Document, names []string) ([]
 			return nil, err
 		}
 	}
-	s.notify(doc, (*Client).DidOpen)
 	return selected, nil
 }
 
@@ -138,26 +127,36 @@ func (s *Session) languageForDocument(doc *view.Document) *language.Language {
 func (s *Session) ensureClient(
 	name string, doc *view.Document, lang *language.Language,
 ) (*Client, error) {
-	target := &workspaceServer{
-		name: name,
-		root: s.workspaceRoot(doc, lang),
+	client := s.servers.client(name)
+	var err error
+	if client == nil {
+		client, err = s.ensureServer(&workspaceServer{
+			name: name,
+			root: s.workspaceRoot(doc, lang),
+		})
 	}
-	client, _, err := s.ensureServer(target)
-	return client, err
+	if err != nil {
+		return nil, err
+	}
+	if err := s.openDocument(client, doc, lang); err != nil {
+		s.checkSync(client, err)
+		return nil, err
+	}
+	return client, nil
 }
 
-func (s *Session) ensureServer(target *workspaceServer) (*Client, bool, error) {
+func (s *Session) ensureServer(target *workspaceServer) (*Client, error) {
 	s.servers.starting.Lock()
 	defer s.servers.starting.Unlock()
 	if client := s.servers.client(target.name); client != nil {
-		return client, false, nil
+		return client, nil
 	}
-	client, err := s.startClient(target)
-	return client, err == nil, err
+	return s.startClient(target)
 }
 
 func (s *Session) startClient(target *workspaceServer) (*Client, error) {
-	options, err := constructInitOptions(target)
+	cfg := s.servers.languageConfig().LanguageServers[target.name]
+	options, err := initializationOptions(cfg.Config, target.root)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +166,7 @@ func (s *Session) startClient(target *workspaceServer) (*Client, error) {
 	}
 	client, err := s.servers.startRegistry(s.ctx, target, handler)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", target.name, err)
+		return nil, fmt.Errorf("%w: %s", err, target.name)
 	}
 	s.servers.setRoot(target)
 	params := NewInitializeParams(InitializeConfig{
@@ -175,8 +174,24 @@ func (s *Session) startClient(target *workspaceServer) (*Client, error) {
 		InitializationOptions: options,
 	})
 	if _, err := client.Initialize(s.ctx, params); err != nil {
-		_ = client.Close()
-		return nil, fmt.Errorf("%s: %w", target.name, err)
+		return nil, fmt.Errorf("%w: %s", errors.Join(err, client.Close()), target.name)
+	}
+	s.docs.Lock()
+	defer s.docs.Unlock()
+	client.opened = map[view.DocumentId]int32{}
+	for _, doc := range s.docs.tracked {
+		lang := s.languageForDocument(doc)
+		if lang == nil || !slices.Contains(lang.LanguageServers, target.name) {
+			continue
+		}
+		if err := s.sendOpen(client, doc, lang); err != nil {
+			s.checkSync(client, err)
+			return nil, err
+		}
+	}
+	if err := s.primeWorkspace(client, target); err != nil {
+		s.checkSync(client, err)
+		return nil, err
 	}
 	s.servers.setClient(target.name, client)
 	return client, nil
@@ -412,27 +427,4 @@ func stringsToLSPAny(args []string) ([]protocol.LSPAny, error) {
 		out[i] = value
 	}
 	return out, nil
-}
-
-func constructInitOptions(target *workspaceServer) (protocol.LSPAny, error) {
-	if init, ok := langInitOptions[target.name]; ok {
-		return init(target.root)
-	}
-	return nil, nil
-}
-
-func tsInitOptions(root string) (protocol.LSPAny, error) {
-	for _, rel := range []string{
-		"node_modules/typescript/lib/tsserver.js",
-		".vscode/pnpify/typescript/lib/tsserver.js",
-		".yarn/sdks/typescript/lib/tsserver.js",
-	} {
-		path := filepath.Join(root, rel)
-		if _, err := os.Stat(path); err == nil {
-			return protocol.Marshal(map[string]any{
-				"tsserver": map[string]string{"path": path},
-			})
-		}
-	}
-	return nil, nil
 }

@@ -402,6 +402,41 @@ func TestLoadLanguageNoConfig(t *testing.T) {
 }
 
 func TestLoadLanguagesForWorkspace(t *testing.T) {
+	t.Run("overrides discovery and outdent words", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "languages.toml")
+		config := `
+[workspace.discovery]
+exclude-dirs = ["generated"]
+
+[indent.outdent-words]
+go = ["finish"]
+bash = []
+`
+		assert.NoError(t, os.WriteFile(path, []byte(config), 0o600))
+		langs, ok := language.LoadLanguagesForWorkspace(loader.WorkspaceFiles{
+			Global: path,
+			Dir:    dir,
+		})
+		assert.True(t, ok)
+		assert.Equal(t, []string{"generated"}, langs.ExcludedDirs)
+		for _, tt := range []struct {
+			file  string
+			words []string
+		}{
+			{file: "a.go", words: []string{"finish"}},
+			{file: "a.sh", words: []string{}},
+			{file: "a.ts", words: []string{"else", "case", "default"}},
+			{file: "a.c", words: []string{"else", "elseif", "end"}},
+		} {
+			t.Run(tt.file, func(t *testing.T) {
+				if lang := language.ForFilename(langs, tt.file); assert.NotNil(t, lang) {
+					assert.ElementsMatch(t, tt.words, lang.Indent.OutdentWords)
+				}
+			})
+		}
+	})
+
 	t.Run("trusted workspace path is included", func(t *testing.T) {
 		t.Setenv("XDG_DATA_HOME", t.TempDir())
 		t.Setenv("XDG_CONFIG_HOME", t.TempDir())

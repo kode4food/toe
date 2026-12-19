@@ -1,4 +1,35 @@
-# toe curated language runtime for modern Go repositories.
+[workspace.discovery]
+exclude-dirs = [
+  ".git", ".hg", ".svn", ".venv", "build", "coverage", "dist",
+  "node_modules", "target", "vendor", "venv",
+]
+
+[indent.outdent-words]
+default = ["else", "elseif", "end"]
+bash = ["else", "elif", "fi", "done", "esac"]
+javascript = ["else", "case", "default"]
+typescript = ["else", "case", "default"]
+tsx = ["else", "case", "default"]
+python = ["elif", "else", "except", "finally"]
+
+[grammar]
+bash = "tree_sitter_bash"
+c = "tree_sitter_c"
+c3 = "tree_sitter_c3"
+css = "tree_sitter_css"
+diff = "tree_sitter_diff"
+go = "tree_sitter_go"
+hcl = "tree_sitter_hcl"
+html = "tree_sitter_html"
+javascript = "tree_sitter_javascript"
+makefile = "tree_sitter_make"
+odin = "tree_sitter_odin"
+toml = "tree_sitter_toml"
+tsx = "tree_sitter_tsx"
+typescript = "tree_sitter_typescript"
+yaml = "tree_sitter_yaml"
+zig = "tree_sitter_zig"
+
 [language-server]
 gopls = { command = "gopls" }
 bash-language-server = { command = "bash-language-server", args = ["start"] }
@@ -10,11 +41,21 @@ taplo = { command = "taplo", args = ["lsp", "stdio"] }
 buf = { command = "buf", args = ["lsp", "serve", "--timeout", "0"] }
 graphql-language-service = { command = "graphql-lsp", args = ["server", "-m", "stream"] }
 marksman = { command = "marksman", args = ["server"] }
-typescript-language-server = { command = "typescript-language-server", args = ["--stdio"] }
 zls = { command = "zls" }
 clangd = { command = "clangd" }
 c3lsp = { command = "c3lsp" }
 ols = { command = "ols" }
+
+[language-server.typescript-language-server]
+command = "typescript-language-server"
+args = ["--stdio"]
+
+[language-server.typescript-language-server.config.tsserver]
+path = { first-existing = [
+  "node_modules/typescript/lib/tsserver.js",
+  ".vscode/pnpify/typescript/lib/tsserver.js",
+  ".yarn/sdks/typescript/lib/tsserver.js",
+] }
 
 [[language]]
 name = "go"

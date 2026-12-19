@@ -31,6 +31,15 @@ func (e *Editor) ProcessExternalFileChange(path string) bool {
 	return handled
 }
 
+// CheckExternalFiles reconciles loaded buffers after missed filesystem notifications
+func (e *Editor) CheckExternalFiles() {
+	for _, doc := range e.documents.byID {
+		if doc.Path() != "" && doc.Loaded() {
+			e.processExternalChange(doc)
+		}
+	}
+}
+
 func (e *Editor) discardMissingDoc(did DocumentId) {
 	doc, ok := e.documents.byID[did]
 	if !ok || doc.ExternalState() != ExternalStateMissing || doc.Modified() {

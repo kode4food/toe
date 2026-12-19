@@ -68,7 +68,7 @@ language-id = "session"
 file-types = ["session"]
 language-servers = ["session-test"]
 `, exe, testServerEnv, testServerStartMarkerEnv, marker,
-		testServerInitDelayMsEnv)
+		testServerInitDelayMSEnv)
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "languages.toml"), []byte(text), 0o644))
 	t.Setenv("XDG_CONFIG_HOME", root)
 }

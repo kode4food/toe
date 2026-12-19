@@ -19,24 +19,87 @@ import (
 )
 
 const (
+	serverPollInterval    = 10 * time.Millisecond
+	watchTimeout          = 5 * time.Second
+	watchPollInterval     = 25 * time.Millisecond
 	watchBurst            = 100
 	watchBurstMaxNotifies = watchBurst / 4
 	watchSettle           = 300 * time.Millisecond
 )
 
 func TestSession(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		retry   bool
+		missing bool
+	}{
+		{name: "releases the workspace sample"},
+		{name: "retries a rejected workspace search", retry: true},
+		{name: "skips a deleted sample", retry: true, missing: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if testing.Short() {
+				t.Skip("slow: starts a language server")
+			}
+			dir := t.TempDir()
+			markers := t.TempDir()
+			if tt.retry {
+				t.Setenv(testServerWorkspaceSymbolsEnv, "1")
+				t.Setenv(testServerRejectSearchEnv, "1")
+			}
+			writeSessionLanguages(t, markers)
+			path := filepath.Join(dir, "sample.session")
+			assert.NoError(t, os.WriteFile(path, []byte("old"), 0o600))
+			e := view.NewEditor(dir)
+			session := lsp.Attach(t.Context(), e)
+			defer func() { assert.NoError(t, session.Close()) }()
+			marker := filepath.Join(markers, "sample.session")
+			sampleClosed := func() bool {
+				_, err := os.Stat(marker + ".closed")
+				return err == nil
+			}
+			assert.Eventually(t, func() bool {
+				b, err := os.ReadFile(marker)
+				return err == nil && string(b) == "old" && sampleClosed()
+			}, time.Second, serverPollInterval)
+
+			assert.NoError(t, os.Remove(marker+".closed"))
+			assert.NoError(t, os.Remove(path))
+			if tt.missing {
+				_, err := session.WorkspaceSymbols(e.FocusedDocument(), "main")
+				assert.True(t, errors.Is(err, lsp.ErrLanguageServerRequest))
+				assert.False(t, sampleClosed())
+				return
+			}
+			assert.NoError(t, os.WriteFile(path, []byte("replacement"), 0o600))
+			if tt.retry {
+				_, err := session.WorkspaceSymbols(e.FocusedDocument(), "main")
+				assert.NoError(t, err)
+			} else {
+				_, err := e.OpenFile(path)
+				assert.NoError(t, err)
+			}
+			assert.Eventually(t, func() bool {
+				b, err := os.ReadFile(marker)
+				return err == nil && string(b) == "replacement" &&
+					(!tt.retry || sampleClosed())
+			}, time.Second, serverPollInterval)
+		})
+	}
+
 	t.Run("opens configured server", func(t *testing.T) {
-		exe, err := os.Executable()
-		assert.NoError(t, err)
+		if testing.Short() {
+			t.Skip("slow: starts a language server")
+		}
 
 		dir := t.TempDir()
 		file := filepath.Join(dir, "main.session")
 		marker := filepath.Join(dir, "did-open")
-		writeSessionLanguages(t, exe, marker)
+		writeSessionLanguages(t, marker)
 		assert.NoError(t, os.WriteFile(file, []byte("hello\n"), 0o644))
 
 		e := view.NewEditor(dir)
-		_, err = e.OpenFile(file)
+		_, err := e.OpenFile(file)
 		assert.NoError(t, err)
 
 		session := lsp.Attach(t.Context(), e)
@@ -45,7 +108,7 @@ func TestSession(t *testing.T) {
 		assert.Eventually(t, func() bool {
 			got, err := os.ReadFile(marker)
 			return err == nil && string(got) == string(uri.File(file))
-		}, time.Second, 10*time.Millisecond)
+		}, time.Second, serverPollInterval)
 	})
 
 	t.Run("serves workspace folders", func(t *testing.T) {
@@ -72,9 +135,59 @@ func TestSession(t *testing.T) {
 		}, time.Second, 10*time.Millisecond)
 	})
 
-	t.Run("sets TypeScript server path", func(t *testing.T) {
+	t.Run("resolves server options from TOML", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: starts a language server")
+		}
 		exe, err := os.Executable()
 		assert.NoError(t, err)
+		root := t.TempDir()
+		dir := filepath.Join(root, "project")
+		file := writeFile(t, filepath.Join(dir, "main.sample"))
+		first := writeFile(t, filepath.Join(dir, "local", "sdk"))
+		writeFile(t, filepath.Join(dir, "other"))
+		marker := filepath.Join(root, "options")
+		config := writeFile(t, filepath.Join(root, "toe", "languages.toml"))
+		t.Setenv("XDG_CONFIG_HOME", root)
+		text := fmt.Sprintf(`
+[language-server.sample]
+command = %q
+args = ["-test.run=TestLSPServerProcess"]
+environment = { %s = "1", %s = %q }
+
+[language-server.sample.config]
+enabled = true
+values = [1, 2]
+empty = {}
+tools = [{ path = { first-existing = [
+  "../toe/languages.toml", "missing", "local/sdk", "other",
+] } }]
+optional = { path = { first-existing = ["missing"] } }
+
+[[language]]
+name = "sample"
+file-types = ["sample"]
+language-servers = ["sample"]
+`, exe, testServerEnv, testServerInitializationOptionsEnv, marker)
+		assert.NoError(t, os.WriteFile(config, []byte(text), 0o600))
+		e := view.NewEditor(dir)
+		_, err = e.OpenFile(file)
+		assert.NoError(t, err)
+		session := lsp.NewSession(t.Context(), e)
+		defer func() { _ = session.Close() }()
+		session.DocumentOpened(e.FocusedDocument())
+		got, err := os.ReadFile(marker)
+		assert.NoError(t, err)
+		want := fmt.Sprintf(`{
+			"enabled": true, "values": [1, 2], "empty": {}, "tools": [{"path": %q}]
+		}`, first)
+		assert.JSONEq(t, want, string(got))
+	})
+
+	t.Run("sets TypeScript server path", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: starts a language server")
+		}
 
 		repo := t.TempDir()
 		web := filepath.Join(repo, "web")
@@ -84,10 +197,10 @@ func TestSession(t *testing.T) {
 			web, "node_modules", "typescript", "lib", "tsserver.js",
 		))
 		marker := filepath.Join(repo, "initialization-options")
-		writeTypeScriptLanguages(t, exe, marker)
+		writeTypeScriptLanguages(t, marker)
 
 		e := view.NewEditor(repo)
-		_, err = e.OpenFile(file)
+		_, err := e.OpenFile(file)
 		assert.NoError(t, err)
 		session := lsp.Attach(t.Context(), e)
 		defer func() { _ = session.Close() }()
@@ -97,7 +210,7 @@ func TestSession(t *testing.T) {
 			var err error
 			got, err = os.ReadFile(marker)
 			return err == nil && len(got) > 0
-		}, time.Second, 10*time.Millisecond)
+		}, time.Second, serverPollInterval)
 		want := fmt.Sprintf(`{"tsserver":{"path":%q}}`, tsserver)
 		assert.JSONEq(t, want, string(got))
 	})
@@ -199,6 +312,114 @@ func TestSessionMethods(t *testing.T) {
 
 		assert.NoError(t, err)
 		assert.NotEmpty(t, names)
+	})
+
+	t.Run("replays buffers after replacement", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: starts multiple language servers")
+		}
+		dir := t.TempDir()
+		markers := t.TempDir()
+		writeSessionLanguages(t, markers)
+		e := view.NewEditor(dir)
+		session := lsp.NewSession(t.Context(), e)
+		defer func() { _ = session.Close() }()
+		e.AddDocumentObserver(session)
+		first := "first.session"
+		second := "second.session"
+		for _, name := range []string{first, second} {
+			path := filepath.Join(dir, name)
+			assert.NoError(t, os.WriteFile(path, []byte(name), 0o600))
+			_, err := e.OpenFile(path)
+			assert.NoError(t, err)
+		}
+		doc := e.FocusedDocument()
+		cs, err := core.NewChangeSetFromChanges(doc.Text(), []core.Change{
+			core.TextChange(core.Span{}, "local "),
+		})
+		assert.NoError(t, err)
+		assert.NoError(t, e.Apply(core.NewTransaction(doc.Text()).WithChanges(cs)))
+		check := func(want string) {
+			t.Helper()
+			assert.Eventually(t, func() bool {
+				a, _ := os.ReadFile(filepath.Join(markers, first))
+				b, _ := os.ReadFile(filepath.Join(markers, second))
+				return string(a) == first && string(b) == want
+			}, time.Second, serverPollInterval)
+			assert.NoError(t, os.Remove(filepath.Join(markers, first)))
+			assert.NoError(t, os.Remove(filepath.Join(markers, second)))
+		}
+		check(second)
+		_, err = session.RestartLanguageServers(doc, nil)
+		assert.NoError(t, err)
+		check("local " + second)
+
+		exit := filepath.Join(markers, "exit")
+		assert.NoError(t, os.WriteFile(exit, nil, 0o600))
+		_, _ = session.RestartLanguageServers(doc, nil)
+		assert.Eventually(t, func() bool {
+			_, err := os.Stat(exit)
+			return os.IsNotExist(err)
+		}, time.Second, serverPollInterval)
+		assert.Eventually(t, func() bool {
+			if err := e.ReloadDocument(doc); err != nil {
+				return false
+			}
+			for _, msg := range e.TakeStatusMsgs() {
+				if strings.Contains(msg, "session-test") {
+					return true
+				}
+			}
+			return false
+		}, time.Second, serverPollInterval)
+		session.DocumentOpened(doc)
+		check(second)
+		changes := filepath.Join(markers, "changes")
+		assert.NoError(t, os.Remove(changes))
+		assert.NoError(t, e.Apply(core.NewTransaction(doc.Text()).WithChanges(cs)))
+		assert.Eventually(t, func() bool {
+			b, _ := os.ReadFile(changes)
+			return string(b) == fmt.Sprintln(doc.Revision())
+		}, time.Second, serverPollInterval)
+	})
+
+	t.Run("keeps closed buffers closed", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: starts a language server")
+		}
+		dir := t.TempDir()
+		markers := t.TempDir()
+		writeSessionLanguages(t, markers)
+		e := view.NewEditor(dir)
+		session := lsp.NewSession(t.Context(), e)
+		defer func() { _ = session.Close() }()
+		e.AddDocumentObserver(session)
+		open := func(name string) {
+			t.Helper()
+			path := filepath.Join(dir, name)
+			assert.NoError(t, os.WriteFile(path, []byte(name), 0o600))
+			_, err := e.OpenFile(path)
+			assert.NoError(t, err)
+			assert.Eventually(t, func() bool {
+				_, err := os.Stat(filepath.Join(markers, name))
+				return err == nil
+			}, time.Second, serverPollInterval)
+		}
+		open("first.session")
+		doc := e.FocusedDocument()
+		first := filepath.Join(markers, "first.session")
+		assert.NoError(t, os.Remove(first))
+		session.DocumentClosed(doc)
+		assert.NoError(t, session.PullDiagnostics(doc))
+		open("second.session")
+		_, err := os.Stat(first)
+		assert.True(t, os.IsNotExist(err))
+
+		assert.NoError(t, session.ReloadConfig())
+		assert.NoError(t, session.PullDiagnostics(doc))
+		open("third.session")
+		_, err = os.Stat(first)
+		assert.True(t, os.IsNotExist(err))
 	})
 
 	t.Run("restarts language servers", func(t *testing.T) {
@@ -946,15 +1167,16 @@ func TestSessionProgress(t *testing.T) {
 
 func TestFileWatching(t *testing.T) {
 	t.Run("notifies server on file save", func(t *testing.T) {
-		exe, err := os.Executable()
-		assert.NoError(t, err)
+		if testing.Short() {
+			t.Skip("slow: starts a language server")
+		}
 		dir := t.TempDir()
 		path := filepath.Join(dir, "main.session")
 		notifyFile := filepath.Join(t.TempDir(), "watched")
-		writeFileWatchLanguages(t, exe, notifyFile)
+		writeFileWatchLanguages(t, notifyFile)
 		assert.NoError(t, os.WriteFile(path, []byte("hello\n"), 0o644))
 		e := view.NewEditor(dir)
-		_, err = e.OpenFile(path)
+		_, err := e.OpenFile(path)
 		assert.NoError(t, err)
 		session := lsp.Attach(t.Context(), e)
 		defer func() { _ = session.Close() }()
@@ -973,7 +1195,7 @@ func TestFileWatching(t *testing.T) {
 			session.DocumentSaved(doc)
 			_, err := os.Stat(notifyFile)
 			return err == nil
-		}, 5*time.Second, 25*time.Millisecond)
+		}, watchTimeout, watchPollInterval)
 	})
 
 	t.Run("notifies server on nested create", func(t *testing.T) {
@@ -1012,15 +1234,13 @@ func TestFileWatching(t *testing.T) {
 		if testing.Short() {
 			t.Skip("slow: real server process and watcher timers")
 		}
-		exe, err := os.Executable()
-		assert.NoError(t, err)
 		dir := t.TempDir()
 		path := filepath.Join(dir, "main.session")
 		notifyFile := filepath.Join(t.TempDir(), "watched")
-		writeFileWatchLanguages(t, exe, notifyFile)
+		writeFileWatchLanguages(t, notifyFile)
 		assert.NoError(t, os.WriteFile(path, []byte("hello\n"), 0o644))
 		e := view.NewEditor(dir)
-		_, err = e.OpenFile(path)
+		_, err := e.OpenFile(path)
 		assert.NoError(t, err)
 		session := lsp.Attach(t.Context(), e)
 		defer func() { _ = session.Close() }()
@@ -1035,7 +1255,7 @@ func TestFileWatching(t *testing.T) {
 			assert.NoError(t, os.WriteFile(probe, []byte("x\n"), 0o644))
 			_, err := os.Stat(notifyFile)
 			return err == nil
-		}, 5*time.Second, 25*time.Millisecond)
+		}, watchTimeout, watchPollInterval)
 		time.Sleep(watchSettle)
 		assert.NoError(t, os.Remove(notifyFile))
 
@@ -1046,23 +1266,54 @@ func TestFileWatching(t *testing.T) {
 		assert.Eventually(t, func() bool {
 			_, err := os.Stat(notifyFile)
 			return err == nil
-		}, 5*time.Second, 25*time.Millisecond)
+		}, watchTimeout, watchPollInterval)
 		time.Sleep(watchSettle)
 		b, err := os.ReadFile(notifyFile)
 		assert.NoError(t, err)
 		assert.Less(t, strings.Count(string(b), "\n"), watchBurstMaxNotifies)
 	})
 
-	t.Run("notifies server on external create", func(t *testing.T) {
-		exe, err := os.Executable()
+	t.Run("tracks rename destinations", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: watches the filesystem")
+		}
+		dir := t.TempDir()
+		log := filepath.Join(t.TempDir(), "watched")
+		writeFileWatchLanguages(t, log)
+		e := view.NewEditor(dir)
+		session := lsp.NewSession(t.Context(), e)
+		defer func() { _ = session.Close() }()
+		e.AddDocumentObserver(session)
+		src := filepath.Join(dir, "src.session")
+		dst := filepath.Join(dir, "dst.session")
+		assert.NoError(t, os.WriteFile(src, []byte("old"), 0o600))
+		_, err := e.OpenFile(src)
 		assert.NoError(t, err)
+		assert.Eventually(t, func() bool {
+			assert.NoError(t, os.WriteFile(src, []byte("new"), 0o600))
+			_, err := os.Stat(log)
+			return err == nil
+		}, watchTimeout, watchPollInterval)
+		assert.NoError(t, os.Rename(src, dst))
+		assert.Eventually(t, func() bool {
+			b, _ := os.ReadFile(log)
+			removed := fmt.Sprintf("src.session=%d", protocol.FileChangeTypeDeleted)
+			created := fmt.Sprintf("dst.session=%d", protocol.FileChangeTypeCreated)
+			return strings.Contains(string(b), removed) && strings.Contains(string(b), created)
+		}, watchTimeout, watchPollInterval)
+	})
+
+	t.Run("notifies server on external create", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: starts a language server")
+		}
 		dir := t.TempDir()
 		path := filepath.Join(dir, "main.session")
 		notifyFile := filepath.Join(t.TempDir(), "watched")
-		writeFileWatchLanguages(t, exe, notifyFile)
+		writeFileWatchLanguages(t, notifyFile)
 		assert.NoError(t, os.WriteFile(path, []byte("hello\n"), 0o644))
 		e := view.NewEditor(dir)
-		_, err = e.OpenFile(path)
+		_, err := e.OpenFile(path)
 		assert.NoError(t, err)
 		session := lsp.Attach(t.Context(), e)
 		defer func() { _ = session.Close() }()
@@ -1080,7 +1331,7 @@ func TestFileWatching(t *testing.T) {
 			assert.NoError(t, os.WriteFile(created, []byte("new\n"), 0o644))
 			_, err := os.Stat(notifyFile)
 			return err == nil
-		}, 5*time.Second, 25*time.Millisecond)
+		}, watchTimeout, watchPollInterval)
 	})
 }
 
@@ -1475,8 +1726,10 @@ func TestSessionUnconfiguredDocument(t *testing.T) {
 	})
 }
 
-func writeSessionLanguages(t *testing.T, exe, marker string) {
+func writeSessionLanguages(t *testing.T, marker string) {
 	t.Helper()
+	exe, err := os.Executable()
+	assert.NoError(t, err)
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
 	assert.NoError(t, os.MkdirAll(dir, 0o755))
@@ -1496,8 +1749,10 @@ language-servers = ["session-test"]
 	t.Setenv("XDG_CONFIG_HOME", root)
 }
 
-func writeTypeScriptLanguages(t *testing.T, exe, marker string) {
+func writeTypeScriptLanguages(t *testing.T, marker string) {
 	t.Helper()
+	exe, err := os.Executable()
+	assert.NoError(t, err)
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
 	assert.NoError(t, os.MkdirAll(dir, 0o755))
@@ -1507,12 +1762,6 @@ command = %q
 args = ["-test.run=TestLSPServerProcess"]
 environment = { %s = "1", %s = %q }
 
-[[language]]
-name = "typescript"
-language-id = "typescript"
-file-types = ["ts"]
-roots = ["package.json"]
-language-servers = ["typescript-language-server"]
 `, exe, testServerEnv, testServerInitializationOptionsEnv, marker)
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "languages.toml"), []byte(text), 0o644))
 	t.Setenv("XDG_CONFIG_HOME", root)
@@ -1655,8 +1904,10 @@ language-servers = ["session-test"]
 	t.Setenv("XDG_CONFIG_HOME", root)
 }
 
-func writeFileWatchLanguages(t *testing.T, exe, notifyFile string) {
+func writeFileWatchLanguages(t *testing.T, notifyFile string) {
 	t.Helper()
+	exe, err := os.Executable()
+	assert.NoError(t, err)
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
 	assert.NoError(t, os.MkdirAll(dir, 0o755))

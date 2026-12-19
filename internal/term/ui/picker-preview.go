@@ -287,14 +287,14 @@ func (p *previewDirEntry) renderInto(ctx *previewCtx, buf *tui.Buffer, at geom.P
 		textAt := rowAt
 		width := ctx.size.Width
 		if ctx.editor.Options().NerdFonts {
-			icon := pickerDefaultDirectoryIcon
+			icon := pickerIcons.Directory
 			if !entry.dir {
 				path := filepath.Join(p.path, entry.name)
 				icon = ctx.picker.fileIcon(path, nil)
 			}
-			iconTUI := pickerFileIconStyle(ctx.theme, fillTUI, icon.color)
-			buf.SetString(rowAt, icon.glyph, iconTUI)
-			iconWidth := runewidth.StringWidth(icon.glyph) + 1
+			iconTUI := pickerFileIconStyle(ctx.theme, fillTUI, icon.Color)
+			buf.SetString(rowAt, icon.Glyph, iconTUI)
+			iconWidth := runewidth.StringWidth(icon.Glyph) + 1
 			textAt.X += iconWidth
 			width = max(width-iconWidth, 0)
 		}

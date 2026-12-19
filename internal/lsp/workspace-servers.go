@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"go.lsp.dev/uri"
@@ -34,20 +35,28 @@ func (s *Session) ensureWorkspaceServers() {
 	}
 	s.workspace.scanned = true
 	for _, target := range s.discoverWorkspaceServers() {
-		client, started, err := s.ensureServer(target)
-		if err != nil || !started {
-			continue
-		}
-		data, err := os.ReadFile(target.path)
-		if err != nil {
-			continue
-		}
-		_, _ = client.DidOpen(s.ctx, DocumentSnapshot{
-			URI:        uri.File(target.path),
-			LanguageID: target.languageID,
-			Text:       string(data),
-		})
+		// Discovery also finds uninstalled servers. Explicit requests report startup errors
+		_, _ = s.ensureServer(target)
 	}
+}
+
+func (s *Session) primeWorkspace(client *Client, target *workspaceServer) error {
+	if target.path == "" || !client.openCloseEnabled() {
+		return nil
+	}
+	client.symbolSample = target
+	if len(client.opened) != 0 {
+		return nil
+	}
+	snap, ok := target.snapshot()
+	if !ok {
+		return nil
+	}
+	if _, err := client.DidOpen(s.ctx, snap); err != nil {
+		return err
+	}
+	_, err := client.DidClose(s.ctx, snap)
+	return err
 }
 
 func (s *Session) discoverWorkspaceServers() []*workspaceServer {
@@ -67,7 +76,7 @@ func (s *Session) discoverWorkspaceServers() []*workspaceServer {
 			return nil
 		}
 		if entry.IsDir() {
-			if path != s.cwd && skipWorkspaceDir(entry.Name()) {
+			if path != s.cwd && slices.Contains(langs.ExcludedDirs, entry.Name()) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -104,18 +113,20 @@ func (s *Session) discoverWorkspaceServers() []*workspaceServer {
 	return out
 }
 
+func (w *workspaceServer) snapshot() (DocumentSnapshot, bool) {
+	data, err := os.ReadFile(w.path)
+	if err != nil {
+		return DocumentSnapshot{}, false
+	}
+	return DocumentSnapshot{
+		URI:        uri.File(w.path),
+		LanguageID: w.languageID,
+		Text:       string(data),
+	}, true
+}
+
 func (w *workspaceServerState) reset() {
 	w.Lock()
 	defer w.Unlock()
 	w.scanned = false
-}
-
-func skipWorkspaceDir(name string) bool {
-	switch name {
-	case ".git", ".hg", ".svn", ".venv", "build", "coverage", "dist",
-		"node_modules", "target", "vendor", "venv":
-		return true
-	default:
-		return false
-	}
 }

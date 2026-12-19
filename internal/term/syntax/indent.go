@@ -10,26 +10,20 @@ import (
 	"github.com/kode4food/toe/internal/core"
 )
 
-var (
-	pythonOutdents  = []string{"elif", "else", "except", "finally"}
-	cLikeOutdents   = []string{"else", "case", "default"}
-	bashOutdents    = []string{"else", "elif", "fi", "done", "esac"}
-	defaultOutdents = []string{"else", "elseif", "end"}
-)
-
 // IndentForNewlineArgs carries the document position and style used to compute indentation for a
 // new line
 type IndentForNewlineArgs struct {
-	Text  core.Rope
-	Lang  string
-	Line  int
-	Pos   int
-	Style core.IndentStyle
+	Text         core.Rope
+	Language     string
+	Line         int
+	Pos          int
+	Style        core.IndentStyle
+	OutdentWords []string
 }
 
 // IndentForNewline returns syntax-aware indentation for a newline after Pos
 func IndentForNewline(args IndentForNewlineArgs) (string, bool) {
-	language := languageFor(args.Lang)
+	language := languageFor(args.Language)
 	if language == nil {
 		return "", false
 	}
@@ -40,10 +34,7 @@ func IndentForNewline(args IndentForNewlineArgs) (string, bool) {
 	}
 	indent := leadingIndent(src, args.Text, args.Line)
 	body := strings.TrimSpace(linePrefix(src, args.Text, at))
-	if outdentsLine(outdentLineArgs{
-		lang: args.Lang,
-		body: body,
-	}) {
+	if slices.Contains(args.OutdentWords, firstWord(body)) {
 		indent = dropIndent(dropIndentArgs{
 			indent: indent,
 			unit:   args.Style.AsStr(),
@@ -149,25 +140,6 @@ func inStringOrComment(src string, language *sitter.Language, pos int) bool {
 		n = n.Parent()
 	}
 	return false
-}
-
-type outdentLineArgs struct {
-	lang string
-	body string
-}
-
-func outdentsLine(args outdentLineArgs) bool {
-	word := firstWord(args.body)
-	switch args.lang {
-	case "python":
-		return slices.Contains(pythonOutdents, word)
-	case "javascript", "typescript", "tsx":
-		return slices.Contains(cLikeOutdents, word)
-	case "bash":
-		return slices.Contains(bashOutdents, word)
-	default:
-		return slices.Contains(defaultOutdents, word)
-	}
 }
 
 func firstWord(s string) string {

@@ -29,6 +29,7 @@
   "status.previewTooLarge": "<Fichier trop volumineux pour l’aperçu>",
   "status.previewFileNotFound": "<Fichier introuvable>",
   "status.imageUnsupported": "Images non prises en charge par ce terminal",
+  "status.lspSyncFailed": "Échec de la synchronisation avec {server} : {error}",
   "status.lspNoCodeActions": "Aucun serveur de langage configuré ne prend en charge les actions de code",
   "status.lspNoDocSymbols": "Aucun serveur de langage configuré ne prend en charge les symboles de document",
   "status.lspNoHighlights": "Aucun serveur de langage configuré ne prend en charge les surlignages de document",

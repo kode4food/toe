@@ -10,6 +10,8 @@ import (
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
+
+	"github.com/kode4food/toe/internal/view"
 )
 
 type (
@@ -26,6 +28,10 @@ type (
 
 		state       ClientState
 		initialized bool
+		opened      map[view.DocumentId]int32
+
+		sampleMu     sync.Mutex
+		symbolSample *workspaceServer
 
 		processDone   chan struct{}
 		processErr    error

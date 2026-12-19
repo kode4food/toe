@@ -735,6 +735,26 @@ func TestDocumentReload(t *testing.T) {
 }
 
 func TestDocumentExternalChange(t *testing.T) {
+	t.Run("detects deletion and recreation", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "sample.txt")
+		assert.NoError(t, os.WriteFile(path, []byte("old"), 0o600))
+		e := view.NewEditor(dir)
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		doc := e.FocusedDocument()
+
+		assert.NoError(t, os.Remove(path))
+		e.CheckExternalFiles()
+		assert.Equal(t, view.ExternalStateDeleted, doc.ExternalState())
+		assert.Equal(t, "old", doc.Text().String())
+
+		assert.NoError(t, os.WriteFile(path, []byte("replacement"), 0o600))
+		e.CheckExternalFiles()
+		assert.Equal(t, view.ExternalStateClean, doc.ExternalState())
+		assert.Equal(t, "replacement", doc.Text().String())
+	})
+
 	t.Run("clean buffer reloads", func(t *testing.T) {
 		tmp := t.TempDir()
 		path := filepath.Join(tmp, "reload.txt")

@@ -13,6 +13,12 @@ Notable changes to toe.
 - A restored session brings back every picker's opened folders and closed sections
 - Changed Files works in a folder of several Git repositories, giving each repository with changes its own heading
 - Changed Files loads and refreshes in the background, so a large workspace never stalls typing
+- With file watching on, regaining terminal focus checks every open buffer against disk, including buffers not on screen
+
+### Language tooling
+
+- Language servers keep up with changes made outside toe, such as AI agents, commits, and branch switches, so diagnostics and symbols match the files on disk
+- A language server that restarts or crashes gets every open buffer again, unsaved edits included
 
 ## 0.5.0
 

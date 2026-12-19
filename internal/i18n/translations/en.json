@@ -28,6 +28,7 @@
   "status.previewTooLarge": "<File too large to preview>",
   "status.previewFileNotFound": "<File not found>",
   "status.imageUnsupported": "Images not supported by this terminal",
+  "status.lspSyncFailed": "Could not synchronize {server}: {error}",
   "status.lspNoCodeActions": "No configured language server supports code actions",
   "status.lspNoDocSymbols": "No configured language server supports document symbols",
   "status.lspNoHighlights": "No configured language server supports document highlights",

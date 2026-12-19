@@ -6,6 +6,8 @@ import (
 
 	"go.lsp.dev/protocol"
 	"go.lsp.dev/uri"
+
+	"github.com/kode4food/toe/internal/toml"
 )
 
 // InitializeConfig holds parameters for LSP server initialization
@@ -197,4 +199,58 @@ func setInitializeWorkspace(params *protocol.InitializeParams, root string) {
 	params.WorkspaceFolders = protocol.NewNullable([]protocol.WorkspaceFolder{
 		{URI: u, Name: filepath.Base(abs)},
 	})
+}
+
+func initializationOptions(config map[string]any, root string) (protocol.LSPAny, error) {
+	if len(config) == 0 {
+		return nil, nil
+	}
+	if options, ok := resolveOption(config, root); ok {
+		return protocol.Marshal(options)
+	}
+	return nil, nil
+}
+
+func resolveOption(value any, root string) (any, bool) {
+	if table, ok := value.(map[string]any); ok {
+		return resolveTable(table, root)
+	}
+	items, ok := toml.AnySlice(value)
+	if !ok {
+		return value, true
+	}
+	out := make([]any, 0, len(items))
+	for _, item := range items {
+		if resolved, ok := resolveOption(item, root); ok {
+			out = append(out, resolved)
+		}
+	}
+	return out, true
+}
+
+func resolveTable(table map[string]any, root string) (any, bool) {
+	if paths, ok := toml.AnySlice(table["first-existing"]); ok && len(table) == 1 {
+		return firstExisting(root, paths)
+	}
+	out := make(map[string]any, len(table))
+	for key, value := range table {
+		if resolved, ok := resolveOption(value, root); ok {
+			out[key] = resolved
+		}
+	}
+	return out, len(out) > 0 || len(table) == 0
+}
+
+func firstExisting(root string, paths []any) (string, bool) {
+	for _, value := range paths {
+		rel, ok := value.(string)
+		if !ok || !filepath.IsLocal(rel) {
+			continue
+		}
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err == nil {
+			return path, true
+		}
+	}
+	return "", false
 }

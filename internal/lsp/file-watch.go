@@ -15,7 +15,8 @@ type (
 		sync.RWMutex
 		registrations map[string]map[string][]fileWatch
 		watcher       *fsWatcher
-		queued        map[string]fileWatchEvent
+		queued        []fileWatchEvent
+		last          map[string]protocol.FileChangeType
 	}
 
 	fsWatcher struct {
@@ -136,7 +137,7 @@ func (s *Session) didChangeWatchedFileEvent(event fileWatchEvent) {
 	}
 	clients := s.clientsWatching(event.path)
 	for _, client := range clients {
-		_ = client.DidChangeWatchedFiles(s.ctx, []fileWatchEvent{event})
+		s.checkSync(client, client.DidChangeWatchedFiles(s.ctx, []fileWatchEvent{event}))
 	}
 }
 

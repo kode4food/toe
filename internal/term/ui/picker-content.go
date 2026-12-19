@@ -156,15 +156,15 @@ func (p *pickerRender) writeItem(at geom.Point, m pickerMatch, selected bool) {
 	sec, secFrom := p.secondary(base, m.item)
 	if len(cols) <= 1 {
 		itemBase := p.columnBase(base, m.item.StyleScopes, 0)
-		if fileIcon.glyph != "" {
-			iconStyle := pickerFileIconStyle(p.theme, base, fileIcon.color)
+		if fileIcon.Glyph != "" {
+			iconStyle := pickerFileIconStyle(p.theme, base, fileIcon.Color)
 			buf.SetString(
 				geom.Point{
 					X: cx2,
 					Y: at.Y,
-				}, fileIcon.glyph, iconStyle,
+				}, fileIcon.Glyph, iconStyle,
 			)
-			iconWidth := runewidth.StringWidth(fileIcon.glyph) + 1
+			iconWidth := runewidth.StringWidth(fileIcon.Glyph) + 1
 			cx2 += iconWidth
 			cellW = max(cellW-iconWidth, 0)
 		}
@@ -210,8 +210,8 @@ func (p *pickerRender) writeItem(at geom.Point, m pickerMatch, selected bool) {
 			}
 			colBase := p.columnBase(base, m.item.StyleScopes, i)
 			if i == iconColumn {
-				val = fileIcon.glyph
-				colBase = pickerFileIconStyle(p.theme, base, fileIcon.color)
+				val = fileIcon.Glyph
+				colBase = pickerFileIconStyle(p.theme, base, fileIcon.Color)
 			}
 			if i == matchColumn {
 				text, indices := collapseRowPath(collapseRowPathArgs{

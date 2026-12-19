@@ -28,6 +28,7 @@
   "status.previewTooLarge": "<Datei zu groß für die Vorschau>",
   "status.previewFileNotFound": "<Datei nicht gefunden>",
   "status.imageUnsupported": "Bilder werden von diesem Terminal nicht unterstützt",
+  "status.lspSyncFailed": "Synchronisierung mit {server} fehlgeschlagen: {error}",
   "status.lspNoCodeActions": "Kein konfigurierter Sprachserver unterstützt Codeaktionen",
   "status.lspNoDocSymbols": "Kein konfigurierter Sprachserver unterstützt Dokumentsymbole",
   "status.lspNoHighlights": "Kein konfigurierter Sprachserver unterstützt Dokumenthervorhebungen",

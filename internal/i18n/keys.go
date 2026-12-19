@@ -33,4 +33,5 @@ const (
 	StatusReloadFailed         Key = "status.reloadFailed"
 	StatusFileReloaded         Key = "status.fileReloaded"
 	StatusFileWatchUnavailable Key = "status.fileWatchUnavailable"
+	StatusLSPSyncFailed        Key = "status.lspSyncFailed"
 )

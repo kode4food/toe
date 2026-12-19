@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,73 +25,78 @@ import (
 type (
 	processServer struct {
 		protocol.UnimplementedServer
-		exit    chan struct{}
-		folders []protocol.WorkspaceFolder
+		exit         chan struct{}
+		folders      []protocol.WorkspaceFolder
+		rejectSearch atomic.Bool
 	}
 
 	stdioConn struct{}
 )
 
-const testServerEnv = "TOE_LSP_TEST_SERVER"
-const testServerDidOpenFileEnv = "TOE_LSP_DID_OPEN_FILE"
-const testServerCompletionEnv = "TOE_LSP_COMPLETION"
-const testServerSignatureEnv = "TOE_LSP_SIGNATURE"
-const testServerExitOnCompletionEnv = "TOE_LSP_EXIT_ON_COMPLETION"
-const testServerSilentExitOnCompletionEnv = "TOE_LSP_SILENT_EXIT"
-const testServerStaleCompletionEnv = "TOE_LSP_STALE_COMPLETION"
-const testServerWorkspaceFoldersEnv = "TOE_LSP_WORKSPACE_FOLDERS"
-const testServerInitializationOptionsEnv = "TOE_LSP_INITIALIZATION_OPTIONS"
-const testServerNavigationEnv = "TOE_LSP_NAVIGATION"
-const testServerNavigationTargetEnv = "TOE_LSP_NAVIGATION_TARGET"
-const testServerSymbolsEnv = "TOE_LSP_SYMBOLS"
-const testServerWorkspaceSymbolsEnv = "TOE_LSP_WORKSPACE_SYMBOLS"
-const testServerRenameEnv = "TOE_LSP_RENAME"
-const testServerCodeActionEnv = "TOE_LSP_CODE_ACTION"
-const testServerHoverContentEnv = "TOE_LSP_HOVER_CONTENT"
-const testServerCallbacksEnv = "TOE_LSP_CALLBACKS"
-const testServerNavLinksEnv = "TOE_LSP_NAV_LINKS"
-const testServerMultiCodeActionEnv = "TOE_LSP_MULTI_CODE_ACTION"
-const testServerPullDiagnosticsEnv = "TOE_LSP_PULL_DIAGNOSTICS"
-const testServerSymbolSliceEnv = "TOE_LSP_SYMBOL_SLICE"
-const testServerManySymbolsEnv = "TOE_LSP_MANY_SYMBOLS"
-const testServerManyCompletionsEnv = "TOE_LSP_MANY_COMPLETIONS"
-const testServerFormatEnv = "TOE_LSP_FORMAT"
-const testServerHighlightEnv = "TOE_LSP_HIGHLIGHT"
-const testServerHighlightMultiEnv = "TOE_LSP_HIGHLIGHT_MULTI"
-const testServerDocumentLinkEnv = "TOE_LSP_DOCUMENT_LINK"
-const testServerDocumentLinkResolveEnv = "TOE_LSP_DOCUMENT_LINK_RESOLVE"
-const testServerRenameDefaultBehaviorEnv = "TOE_LSP_RENAME_DEFAULT_BEHAVIOR"
-const testServerRenameRangeEnv = "TOE_LSP_RENAME_RANGE"
-const testServerDiagCodeActionEnv = "TOE_LSP_DIAG_CODE_ACTION"
-const testServerSignatureOffsetEnv = "TOE_LSP_SIGNATURE_OFFSET"
-const testServerProgressEnv = "TOE_LSP_PROGRESS"
-const testServerFileWatchEnv = "TOE_LSP_FILE_WATCH"
-const testServerFileWatchNotifyEnv = "TOE_LSP_FILE_WATCH_NOTIFY"
-const testServerFileWatchNestedEnv = "TOE_LSP_FILE_WATCH_NESTED"
-const testServerInlayHintsEnv = "TOE_LSP_INLAY_HINTS"
-const testServerDocumentColorEnv = "TOE_LSP_DOCUMENT_COLOR"
-const testServerWsEditCodeActionEnv = "TOE_LSP_WS_EDIT_CODE_ACTION"
-const testServerWsEditOldPathEnv = "TOE_LSP_WS_EDIT_OLD_PATH"
-const testServerWsEditNewPathEnv = "TOE_LSP_WS_EDIT_NEW_PATH"
-const testServerAltCompletionEnv = "TOE_LSP_ALT_COMPLETION"
-const testServerCompletionListEnv = "TOE_LSP_COMPLETION_LIST"
-const testServerNavLocationSliceEnv = "TOE_LSP_NAV_LOCATION_SLICE"
-const testServerDiagnosticUnchangedEnv = "TOE_LSP_DIAGNOSTIC_UNCHANGED"
-const testServerDiagRegOptionsEnv = "TOE_LSP_DIAG_REG_OPTIONS"
-const testServerDiagnosticErrorEnv = "TOE_LSP_DIAGNOSTIC_ERROR"
-const testServerAllErrorEnv = "TOE_LSP_ALL_ERROR"
-const testServerFileOperationsEnv = "TOE_LSP_FILE_OPERATIONS"
-const testServerFileOpFolderEnv = "TOE_LSP_FILE_OP_FOLDER"
-const testServerWatchRegEdgeEnv = "TOE_LSP_WATCH_REG_EDGE"
-const testServerNoResolveEnv = "TOE_LSP_NO_RESOLVE"
-const testServerCAResolveEnv = "TOE_LSP_CA_RESOLVE"
-const testServerFileOpWillEditEnv = "TOE_LSP_FILE_OP_WILL_EDIT"
-const testServerSignatureHelpActiveEnv = "TOE_LSP_SIGNATURE_HELP_ACTIVE"
-const testServerSignatureNoParamsEnv = "TOE_LSP_SIGNATURE_NO_PARAMS"
-const testServerSignatureMissingLabelEnv = "TOE_LSP_SIGNATURE_MISSING_LABEL"
-const testServerSignatureActiveOutEnv = "TOE_LSP_SIGNATURE_ACTIVE_OUT"
-const testServerStartMarkerEnv = "TOE_LSP_START_MARKER"
-const testServerInitDelayMsEnv = "TOE_LSP_INIT_DELAY_MS"
+const (
+	testServerRejectSearchEnv           = "TOE_LSP_REJECT_SEARCH"
+	testServerEnv                       = "TOE_LSP_TEST_SERVER"
+	testServerDidOpenFileEnv            = "TOE_LSP_DID_OPEN_FILE"
+	testServerCompletionEnv             = "TOE_LSP_COMPLETION"
+	testServerSignatureEnv              = "TOE_LSP_SIGNATURE"
+	testServerExitOnCompletionEnv       = "TOE_LSP_EXIT_ON_COMPLETION"
+	testServerSilentExitOnCompletionEnv = "TOE_LSP_SILENT_EXIT"
+	testServerStaleCompletionEnv        = "TOE_LSP_STALE_COMPLETION"
+	testServerWorkspaceFoldersEnv       = "TOE_LSP_WORKSPACE_FOLDERS"
+	testServerInitializationOptionsEnv  = "TOE_LSP_INITIALIZATION_OPTIONS"
+	testServerNavigationEnv             = "TOE_LSP_NAVIGATION"
+	testServerNavigationTargetEnv       = "TOE_LSP_NAVIGATION_TARGET"
+	testServerSymbolsEnv                = "TOE_LSP_SYMBOLS"
+	testServerWorkspaceSymbolsEnv       = "TOE_LSP_WORKSPACE_SYMBOLS"
+	testServerRenameEnv                 = "TOE_LSP_RENAME"
+	testServerCodeActionEnv             = "TOE_LSP_CODE_ACTION"
+	testServerHoverContentEnv           = "TOE_LSP_HOVER_CONTENT"
+	testServerCallbacksEnv              = "TOE_LSP_CALLBACKS"
+	testServerNavLinksEnv               = "TOE_LSP_NAV_LINKS"
+	testServerMultiCodeActionEnv        = "TOE_LSP_MULTI_CODE_ACTION"
+	testServerPullDiagnosticsEnv        = "TOE_LSP_PULL_DIAGNOSTICS"
+	testServerSymbolSliceEnv            = "TOE_LSP_SYMBOL_SLICE"
+	testServerManySymbolsEnv            = "TOE_LSP_MANY_SYMBOLS"
+	testServerManyCompletionsEnv        = "TOE_LSP_MANY_COMPLETIONS"
+	testServerFormatEnv                 = "TOE_LSP_FORMAT"
+	testServerHighlightEnv              = "TOE_LSP_HIGHLIGHT"
+	testServerHighlightMultiEnv         = "TOE_LSP_HIGHLIGHT_MULTI"
+	testServerDocumentLinkEnv           = "TOE_LSP_DOCUMENT_LINK"
+	testServerDocumentLinkResolveEnv    = "TOE_LSP_DOCUMENT_LINK_RESOLVE"
+	testServerRenameDefaultBehaviorEnv  = "TOE_LSP_RENAME_DEFAULT_BEHAVIOR"
+	testServerRenameRangeEnv            = "TOE_LSP_RENAME_RANGE"
+	testServerDiagCodeActionEnv         = "TOE_LSP_DIAG_CODE_ACTION"
+	testServerSignatureOffsetEnv        = "TOE_LSP_SIGNATURE_OFFSET"
+	testServerProgressEnv               = "TOE_LSP_PROGRESS"
+	testServerFileWatchEnv              = "TOE_LSP_FILE_WATCH"
+	testServerFileWatchNotifyEnv        = "TOE_LSP_FILE_WATCH_NOTIFY"
+	testServerFileWatchNestedEnv        = "TOE_LSP_FILE_WATCH_NESTED"
+	testServerInlayHintsEnv             = "TOE_LSP_INLAY_HINTS"
+	testServerDocumentColorEnv          = "TOE_LSP_DOCUMENT_COLOR"
+	testServerWSEditCodeActionEnv       = "TOE_LSP_WS_EDIT_CODE_ACTION"
+	testServerWSEditOldPathEnv          = "TOE_LSP_WS_EDIT_OLD_PATH"
+	testServerWSEditNewPathEnv          = "TOE_LSP_WS_EDIT_NEW_PATH"
+	testServerAltCompletionEnv          = "TOE_LSP_ALT_COMPLETION"
+	testServerCompletionListEnv         = "TOE_LSP_COMPLETION_LIST"
+	testServerNavLocationSliceEnv       = "TOE_LSP_NAV_LOCATION_SLICE"
+	testServerDiagnosticUnchangedEnv    = "TOE_LSP_DIAGNOSTIC_UNCHANGED"
+	testServerDiagRegOptionsEnv         = "TOE_LSP_DIAG_REG_OPTIONS"
+	testServerDiagnosticErrorEnv        = "TOE_LSP_DIAGNOSTIC_ERROR"
+	testServerAllErrorEnv               = "TOE_LSP_ALL_ERROR"
+	testServerFileOperationsEnv         = "TOE_LSP_FILE_OPERATIONS"
+	testServerFileOpFolderEnv           = "TOE_LSP_FILE_OP_FOLDER"
+	testServerWatchRegEdgeEnv           = "TOE_LSP_WATCH_REG_EDGE"
+	testServerNoResolveEnv              = "TOE_LSP_NO_RESOLVE"
+	testServerCAResolveEnv              = "TOE_LSP_CA_RESOLVE"
+	testServerFileOpWillEditEnv         = "TOE_LSP_FILE_OP_WILL_EDIT"
+	testServerSignatureHelpActiveEnv    = "TOE_LSP_SIGNATURE_HELP_ACTIVE"
+	testServerSignatureNoParamsEnv      = "TOE_LSP_SIGNATURE_NO_PARAMS"
+	testServerSignatureMissingLabelEnv  = "TOE_LSP_SIGNATURE_MISSING_LABEL"
+	testServerSignatureActiveOutEnv     = "TOE_LSP_SIGNATURE_ACTIVE_OUT"
+	testServerStartMarkerEnv            = "TOE_LSP_START_MARKER"
+	testServerInitDelayMSEnv            = "TOE_LSP_INIT_DELAY_MS"
+	testServerExitCode                  = 7
+)
 
 var _ io.ReadWriteCloser = stdioConn{}
 
@@ -144,6 +151,7 @@ func TestLSPServerProcess(t *testing.T) {
 	}
 	ctx := context.Background()
 	server := &processServer{exit: make(chan struct{})}
+	server.rejectSearch.Store(os.Getenv(testServerRejectSearchEnv) == "1")
 	_, conn, _ := protocol.NewServer(ctx, server, jsonrpc2.NewHeaderStream(stdioConn{}))
 	<-server.exit
 	_ = conn.Close()
@@ -153,7 +161,7 @@ func (s *processServer) Initialize(
 	ctx context.Context, params *protocol.InitializeParams,
 ) (*protocol.InitializeResult, error) {
 	client, _ := protocol.ClientFromContext(ctx)
-	if ms, err := strconv.Atoi(os.Getenv(testServerInitDelayMsEnv)); err == nil {
+	if ms, err := strconv.Atoi(os.Getenv(testServerInitDelayMSEnv)); err == nil {
 		time.Sleep(time.Duration(ms) * time.Millisecond)
 	}
 	if path := os.Getenv(testServerInitializationOptionsEnv); path != "" {
@@ -495,19 +503,18 @@ func (*processServer) Initialized(ctx context.Context, _ *protocol.InitializedPa
 
 // DidChangeWatchedFiles records receipt of a watch notification
 func (*processServer) DidChangeWatchedFiles(
-	_ context.Context, _ *protocol.DidChangeWatchedFilesParams,
+	_ context.Context, p *protocol.DidChangeWatchedFilesParams,
 ) error {
 	path := os.Getenv(testServerFileWatchNotifyEnv)
 	if path == "" {
 		return nil
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		return nil
+	var events strings.Builder
+	for _, change := range p.Changes {
+		name := filepath.Base(change.URI.FsPath())
+		fmt.Fprintf(&events, "%s=%d ", name, change.Type)
 	}
-	_, _ = f.WriteString("watched\n")
-	_ = f.Close()
-	return nil
+	return appendMarker(path, events.String())
 }
 
 // InlayHint returns the configured inlay hints
@@ -573,13 +580,31 @@ func (*processServer) DocumentColor(
 	}, nil
 }
 
-// DidChange accepts document edits without retaining their text
-func (*processServer) DidChange(_ context.Context, _ *protocol.DidChangeTextDocumentParams) error {
-	return nil
+// DidChange records each edit version
+func (*processServer) DidChange(_ context.Context, p *protocol.DidChangeTextDocumentParams) error {
+	dir := os.Getenv(testServerDidOpenFileEnv)
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return nil
+	}
+	return appendMarker(filepath.Join(dir, "changes"), p.TextDocument.Version)
 }
 
+// DidClose records the closed file
+func (*processServer) DidClose(_ context.Context, p *protocol.DidCloseTextDocumentParams) error {
+	dir := os.Getenv(testServerDidOpenFileEnv)
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return nil
+	}
+	name := filepath.Base(p.TextDocument.URI.FsPath())
+	return os.WriteFile(filepath.Join(dir, name+".closed"), nil, 0o600)
+}
+
+// DidOpen records the opened text
 func (s *processServer) DidOpen(_ context.Context, p *protocol.DidOpenTextDocumentParams) error {
 	path := os.Getenv(testServerDidOpenFileEnv)
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return recordOpen(path, p)
+	}
 	if path == "" {
 		return nil
 	}
@@ -600,10 +625,10 @@ func (*processServer) Completion(
 	}
 	if os.Getenv(testServerExitOnCompletionEnv) == "1" {
 		_, _ = fmt.Fprintln(os.Stderr, "completion process exited")
-		os.Exit(7)
+		os.Exit(testServerExitCode)
 	}
 	if os.Getenv(testServerSilentExitOnCompletionEnv) == "1" {
-		os.Exit(7)
+		os.Exit(testServerExitCode)
 	}
 	if os.Getenv(testServerManyCompletionsEnv) == "1" {
 		return manyCompletionItems(), nil
@@ -1047,9 +1072,13 @@ func manyDocumentSymbols() protocol.DocumentSymbolSlice {
 	return out
 }
 
+// Symbols simulates a workspace symbol search
 func (s *processServer) Symbols(
 	_ context.Context, params *protocol.WorkspaceSymbolParams,
 ) (protocol.WorkspaceSymbolResult, error) {
+	if s.rejectSearch.Swap(false) {
+		return nil, errors.New("workspace unavailable")
+	}
 	if os.Getenv(testServerAllErrorEnv) == "1" {
 		return nil, errors.New("symbols error")
 	}
@@ -1506,9 +1535,9 @@ func (*processServer) CodeAction(
 			Kind:  &kind,
 		})
 	}
-	if os.Getenv(testServerWsEditCodeActionEnv) == "1" {
-		oldPath := os.Getenv(testServerWsEditOldPathEnv)
-		newPath := os.Getenv(testServerWsEditNewPathEnv)
+	if os.Getenv(testServerWSEditCodeActionEnv) == "1" {
+		oldPath := os.Getenv(testServerWSEditOldPathEnv)
+		newPath := os.Getenv(testServerWSEditNewPathEnv)
 		actions = append(actions, &protocol.CodeAction{
 			Title: "Create file",
 			Kind:  new(protocol.CodeActionKindQuickFix),
@@ -1718,5 +1747,25 @@ func (stdioConn) Write(b []byte) (int, error) {
 }
 
 func (stdioConn) Close() error {
+	return nil
+}
+
+func appendMarker(path string, value any) error {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(f, value)
+	return errors.Join(err, f.Close())
+}
+
+func recordOpen(dir string, p *protocol.DidOpenTextDocumentParams) error {
+	file := filepath.Join(dir, filepath.Base(p.TextDocument.URI.FsPath()))
+	if err := os.WriteFile(file, []byte(p.TextDocument.Text), 0o600); err != nil {
+		return err
+	}
+	if os.Remove(filepath.Join(dir, "exit")) == nil {
+		os.Exit(testServerExitCode)
+	}
 	return nil
 }

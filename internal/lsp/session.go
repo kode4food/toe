@@ -36,8 +36,6 @@ type (
 		name    string
 	}
 
-	documentNotifier func(*Client, context.Context, DocumentSnapshot) (bool, error)
-
 	refreshKey struct {
 		doc  view.DocumentId
 		view view.Id
@@ -65,10 +63,12 @@ var (
 	ErrLanguageServerRequest   = errors.New("language server request failed")
 )
 
-var _ view.DocumentObserver = (*Session)(nil)
-var _ view.FileOperationController = (*Session)(nil)
-var _ view.LanguageServerController = (*Session)(nil)
-var _ protocol.Client = (*clientHandler)(nil)
+var (
+	_ view.DocumentObserver         = (*Session)(nil)
+	_ view.FileOperationController  = (*Session)(nil)
+	_ view.LanguageServerController = (*Session)(nil)
+	_ protocol.Client               = (*clientHandler)(nil)
+)
 
 // NewSession creates an LSP session for the editor from language configuration
 func NewSession(ctx context.Context, e *view.Editor) *Session {
@@ -85,8 +85,8 @@ func NewSession(ctx context.Context, e *view.Editor) *Session {
 			roots:     map[string]string{},
 		},
 		docs: docState{
-			serverNames: map[view.DocumentId][]string{},
-			opened:      set.Set[view.DocumentId]{},
+			tracked:     map[view.DocumentId]*view.Document{},
+			closed:      set.Set[view.DocumentId]{},
 			pendingOpen: set.Set[view.DocumentId]{},
 			diagIDs:     map[view.DocumentId]map[string]string{},
 		},
@@ -115,9 +115,10 @@ func Attach(ctx context.Context, e *view.Editor) *Session {
 	go func() {
 		for _, doc := range docs {
 			if !s.docs.consumePendingOpen(doc.ID()) {
-				continue // closed before its startup open ran
+				continue
 			}
-			s.DocumentOpened(doc)
+			// A close during startup must win over this delayed attachment
+			s.attachDocument(doc)
 		}
 		s.ensureWorkspaceServers()
 	}()

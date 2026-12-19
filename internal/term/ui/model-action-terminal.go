@@ -11,7 +11,7 @@ import (
 const promptScrollbackSearchKey i18n.Key = "prompt.scrollbackSearch"
 
 // TerminalAction opens the user's shell in the focused pane
-func (m Model) TerminalAction(e *view.Editor) {
+func (Model) TerminalAction(e *view.Editor) {
 	if _, ok := e.Tree().Get(e.Tree().Focus()).(view.Displaceable); !ok {
 		return
 	}

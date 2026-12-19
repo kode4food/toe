@@ -363,7 +363,8 @@ func (s *processServer) Initialize(
 	}, nil
 }
 
-func (s *processServer) Initialized(ctx context.Context, _ *protocol.InitializedParams) error {
+// Initialized sends the configured startup notifications
+func (*processServer) Initialized(ctx context.Context, _ *protocol.InitializedParams) error {
 	client, _ := protocol.ClientFromContext(ctx)
 	if os.Getenv(testServerProgressEnv) == "1" {
 		tok := protocol.String("test-progress")
@@ -492,7 +493,8 @@ func (s *processServer) Initialized(ctx context.Context, _ *protocol.Initialized
 	return nil
 }
 
-func (s *processServer) DidChangeWatchedFiles(
+// DidChangeWatchedFiles records receipt of a watch notification
+func (*processServer) DidChangeWatchedFiles(
 	_ context.Context, _ *protocol.DidChangeWatchedFilesParams,
 ) error {
 	path := os.Getenv(testServerFileWatchNotifyEnv)
@@ -508,7 +510,8 @@ func (s *processServer) DidChangeWatchedFiles(
 	return nil
 }
 
-func (s *processServer) InlayHint(
+// InlayHint returns the configured inlay hints
+func (*processServer) InlayHint(
 	_ context.Context, _ *protocol.InlayHintParams,
 ) ([]protocol.InlayHint, error) {
 	if os.Getenv(testServerInlayHintsEnv) != "1" {
@@ -539,7 +542,8 @@ func (s *processServer) InlayHint(
 	}, nil
 }
 
-func (s *processServer) DocumentColor(
+// DocumentColor supplies color ranges for the current test
+func (*processServer) DocumentColor(
 	_ context.Context, _ *protocol.DocumentColorParams,
 ) ([]protocol.ColorInformation, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -569,9 +573,8 @@ func (s *processServer) DocumentColor(
 	}, nil
 }
 
-func (s *processServer) DidChange(
-	_ context.Context, _ *protocol.DidChangeTextDocumentParams,
-) error {
+// DidChange accepts document edits without retaining their text
+func (*processServer) DidChange(_ context.Context, _ *protocol.DidChangeTextDocumentParams) error {
 	return nil
 }
 
@@ -588,7 +591,8 @@ func (s *processServer) DidOpen(_ context.Context, p *protocol.DidOpenTextDocume
 	return os.WriteFile(path, []byte(text.String()), 0o644)
 }
 
-func (s *processServer) Completion(
+// Completion returns the requested completion fixture
+func (*processServer) Completion(
 	context.Context, *protocol.CompletionParams,
 ) (protocol.CompletionResult, error) {
 	if os.Getenv(testServerCompletionEnv) != "1" {
@@ -658,7 +662,8 @@ func (s *processServer) Completion(
 	}, nil
 }
 
-func (s *processServer) CompletionResolve(
+// CompletionResolve supplies details for a completion item
+func (*processServer) CompletionResolve(
 	_ context.Context, item *protocol.CompletionItem,
 ) (*protocol.CompletionItem, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -669,7 +674,8 @@ func (s *processServer) CompletionResolve(
 	return item, nil
 }
 
-func (s *processServer) Hover(context.Context, *protocol.HoverParams) (*protocol.Hover, error) {
+// Hover returns the configured hover response
+func (*processServer) Hover(context.Context, *protocol.HoverParams) (*protocol.Hover, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
 		return nil, errors.New("hover error")
 	}
@@ -702,7 +708,8 @@ func (s *processServer) Hover(context.Context, *protocol.HoverParams) (*protocol
 	}
 }
 
-func (s *processServer) SignatureHelp(
+// SignatureHelp supplies signatures for the current test
+func (*processServer) SignatureHelp(
 	context.Context, *protocol.SignatureHelpParams,
 ) (*protocol.SignatureHelp, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -851,7 +858,8 @@ func (s *processServer) References(
 	return []protocol.Location{*loc}, nil
 }
 
-func (s *processServer) DocumentSymbol(
+// DocumentSymbol returns the configured document symbols
+func (*processServer) DocumentSymbol(
 	context.Context, *protocol.DocumentSymbolParams,
 ) (protocol.DocumentSymbolResult, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1074,7 +1082,8 @@ func (s *processServer) Symbols(
 	}, nil
 }
 
-func (s *processServer) PrepareRename(
+// PrepareRename reports the range eligible for renaming
+func (*processServer) PrepareRename(
 	context.Context, *protocol.PrepareRenameParams,
 ) (protocol.PrepareRenameResult, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1116,7 +1125,8 @@ func (s *processServer) PrepareRename(
 	}, nil
 }
 
-func (s *processServer) Rename(
+// Rename supplies the workspace edit for a rename
+func (*processServer) Rename(
 	_ context.Context, params *protocol.RenameParams,
 ) (*protocol.WorkspaceEdit, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1140,7 +1150,8 @@ func (s *processServer) Rename(
 	}, nil
 }
 
-func (s *processServer) DocumentHighlight(
+// DocumentHighlight supplies the configured highlight ranges
+func (*processServer) DocumentHighlight(
 	_ context.Context, params *protocol.DocumentHighlightParams,
 ) ([]protocol.DocumentHighlight, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1210,7 +1221,8 @@ func (s *processServer) DocumentHighlight(
 	}, nil
 }
 
-func (s *processServer) Formatting(
+// Formatting returns edits for the whole document
+func (*processServer) Formatting(
 	_ context.Context, _ *protocol.DocumentFormattingParams,
 ) ([]protocol.TextEdit, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1236,7 +1248,8 @@ func (s *processServer) Formatting(
 	}, nil
 }
 
-func (s *processServer) RangeFormatting(
+// RangeFormatting returns edits for the selected range
+func (*processServer) RangeFormatting(
 	_ context.Context, _ *protocol.DocumentRangeFormattingParams,
 ) ([]protocol.TextEdit, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1262,7 +1275,8 @@ func (s *processServer) RangeFormatting(
 	}, nil
 }
 
-func (s *processServer) Diagnostic(
+// Diagnostic serves the configured pull diagnostics
+func (*processServer) Diagnostic(
 	_ context.Context, _ *protocol.DocumentDiagnosticParams,
 ) (protocol.DocumentDiagnosticReport, error) {
 	if os.Getenv(testServerPullDiagnosticsEnv) != "1" {
@@ -1320,13 +1334,15 @@ func (s *processServer) Diagnostic(
 	}, nil
 }
 
-func (s *processServer) ExecuteCommand(
+// ExecuteCommand accepts commands without producing a result
+func (*processServer) ExecuteCommand(
 	_ context.Context, _ *protocol.ExecuteCommandParams,
 ) (protocol.LSPAny, error) {
 	return nil, nil
 }
 
-func (s *processServer) DocumentLink(
+// DocumentLink returns links for the test document
+func (*processServer) DocumentLink(
 	_ context.Context, _ *protocol.DocumentLinkParams,
 ) ([]protocol.DocumentLink, error) {
 	if os.Getenv(testServerDocumentLinkEnv) != "1" {
@@ -1365,7 +1381,8 @@ func (s *processServer) DocumentLink(
 	return []protocol.DocumentLink{link, empty}, nil
 }
 
-func (s *processServer) DocumentLinkResolve(
+// DocumentLinkResolve supplies a target for a document link
+func (*processServer) DocumentLinkResolve(
 	_ context.Context, link *protocol.DocumentLink,
 ) (*protocol.DocumentLink, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1375,7 +1392,8 @@ func (s *processServer) DocumentLinkResolve(
 	return link, nil
 }
 
-func (s *processServer) CodeAction(
+// CodeAction lists the configured code actions
+func (*processServer) CodeAction(
 	_ context.Context, params *protocol.CodeActionParams,
 ) ([]protocol.CommandOrCodeAction, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1537,7 +1555,8 @@ func (s *processServer) CodeAction(
 	return actions, nil
 }
 
-func (s *processServer) CodeActionResolve(
+// CodeActionResolve supplies the selected action's edits
+func (*processServer) CodeActionResolve(
 	_ context.Context, act *protocol.CodeAction,
 ) (*protocol.CodeAction, error) {
 	switch os.Getenv(testServerCAResolveEnv) {
@@ -1549,7 +1568,7 @@ func (s *processServer) CodeActionResolve(
 	return act, nil
 }
 
-func (s *processServer) navigationLocation() *protocol.Location {
+func (*processServer) navigationLocation() *protocol.Location {
 	path := os.Getenv(testServerNavigationTargetEnv)
 	if path == "" {
 		return nil
@@ -1577,7 +1596,7 @@ func (s *processServer) navigationLocationSlice() protocol.LocationSlice {
 	return protocol.LocationSlice{*loc}
 }
 
-func (s *processServer) navigationLinkSlice() protocol.DeclarationLinkSlice {
+func (*processServer) navigationLinkSlice() protocol.DeclarationLinkSlice {
 	path := os.Getenv(testServerNavigationTargetEnv)
 	if path == "" {
 		return nil
@@ -1600,7 +1619,7 @@ func (s *processServer) navigationLinkSlice() protocol.DeclarationLinkSlice {
 	return protocol.DeclarationLinkSlice{protocol.DeclarationLink(link)}
 }
 
-func (s *processServer) navigationDefLinkSlice() protocol.DefinitionLinkSlice {
+func (*processServer) navigationDefLinkSlice() protocol.DefinitionLinkSlice {
 	path := os.Getenv(testServerNavigationTargetEnv)
 	if path == "" {
 		return nil
@@ -1623,7 +1642,8 @@ func (s *processServer) navigationDefLinkSlice() protocol.DefinitionLinkSlice {
 	return protocol.DefinitionLinkSlice{protocol.DefinitionLink(link)}
 }
 
-func (s *processServer) WillCreateFiles(
+// WillCreateFiles simulates the server response before file creation
+func (*processServer) WillCreateFiles(
 	_ context.Context, _ *protocol.CreateFilesParams,
 ) (*protocol.WorkspaceEdit, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1635,14 +1655,16 @@ func (s *processServer) WillCreateFiles(
 	return nil, nil
 }
 
-func (s *processServer) DidCreateFiles(_ context.Context, _ *protocol.CreateFilesParams) error {
+// DidCreateFiles acknowledges file creation or returns the configured error
+func (*processServer) DidCreateFiles(_ context.Context, _ *protocol.CreateFilesParams) error {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
 		return errors.New("did create error")
 	}
 	return nil
 }
 
-func (s *processServer) WillRenameFiles(
+// WillRenameFiles checks whether the server permits the rename
+func (*processServer) WillRenameFiles(
 	_ context.Context, _ *protocol.RenameFilesParams,
 ) (*protocol.WorkspaceEdit, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1651,14 +1673,16 @@ func (s *processServer) WillRenameFiles(
 	return nil, nil
 }
 
-func (s *processServer) DidRenameFiles(_ context.Context, _ *protocol.RenameFilesParams) error {
+// DidRenameFiles acknowledges a rename or returns the configured error
+func (*processServer) DidRenameFiles(_ context.Context, _ *protocol.RenameFilesParams) error {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
 		return errors.New("did rename error")
 	}
 	return nil
 }
 
-func (s *processServer) WillDeleteFiles(
+// WillDeleteFiles checks whether the server permits deletion
+func (*processServer) WillDeleteFiles(
 	_ context.Context, _ *protocol.DeleteFilesParams,
 ) (*protocol.WorkspaceEdit, error) {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
@@ -1667,14 +1691,16 @@ func (s *processServer) WillDeleteFiles(
 	return nil, nil
 }
 
-func (s *processServer) DidDeleteFiles(_ context.Context, _ *protocol.DeleteFilesParams) error {
+// DidDeleteFiles acknowledges deletion or returns the configured error
+func (*processServer) DidDeleteFiles(_ context.Context, _ *protocol.DeleteFilesParams) error {
 	if os.Getenv(testServerAllErrorEnv) == "1" {
 		return errors.New("did delete error")
 	}
 	return nil
 }
 
-func (s *processServer) Shutdown(context.Context) error {
+// Shutdown acknowledges shutdown without stopping the test process
+func (*processServer) Shutdown(context.Context) error {
 	return nil
 }
 

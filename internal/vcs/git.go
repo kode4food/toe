@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -44,16 +45,18 @@ const (
 	detachedHead = "HEAD"
 
 	gitIndexName = "index"
-	repoDirLines = 2
+
+	gitScanDepth = 2
+	repoDirLines = 3
 )
 
 var (
+	_ Provider = (*Git)(nil)
+
 	ErrGitCommand   = errors.New("git command failed")
 	ErrGitBadStatus = errors.New("unparsable git status output")
 	ErrGitBadBatch  = errors.New("unparsable git cat-file output")
 )
-
-var _ Provider = (*Git)(nil)
 
 // DiffBase returns the HEAD contents of path. No eol/ident smudge filtering is applied. A
 // .gitattributes eol conversion may cause phantom diffs
@@ -71,7 +74,7 @@ func (g *Git) DiffBase(path string) ([]byte, error) {
 }
 
 // HeadName returns the current branch name, or a short commit hash when the head is detached
-func (g *Git) HeadName(path string) (string, error) {
+func (*Git) HeadName(path string) (string, error) {
 	dir := filepath.Dir(path)
 	out, err := runGit(dir, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
@@ -88,12 +91,53 @@ func (g *Git) HeadName(path string) (string, error) {
 }
 
 // HeadID returns the full current HEAD revision
-func (g *Git) HeadID(path string) (string, error) {
+func (*Git) HeadID(path string) (string, error) {
 	out, err := runGit(filepath.Dir(path), "rev-parse", "HEAD")
 	if err != nil {
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// Repos lists the repository roots a workspace spans: cwd's own repository when it is inside one,
+// otherwise the repositories found within gitScanDepth levels below it
+func (g *Git) Repos(cwd string) ([]string, error) {
+	repo, err := g.repo(cwd)
+	if err == nil {
+		return []string{repo.root}, nil
+	}
+	found := scanRepos(cwd, gitScanDepth)
+	roots := make([]string, 0, len(found))
+	seen := set.Set[string]{}
+	for _, dir := range found {
+		if repo, err := g.repo(dir); err == nil && !seen.Contains(repo.root) {
+			seen.Add(repo.root)
+			roots = append(roots, repo.root)
+		}
+	}
+	if len(roots) == 0 {
+		return nil, err
+	}
+	return roots, nil
+}
+
+// WatchRepos returns the private and shared Git directories for each workspace repository
+func (g *Git) WatchRepos(cwd string) []view.Repository {
+	roots, err := g.Repos(cwd)
+	if err != nil {
+		return nil
+	}
+	var out []view.Repository
+	for _, root := range roots {
+		if repo, err := g.repo(root); err == nil {
+			out = append(out, view.Repository{
+				Root:     root,
+				Metadata: filepath.Dir(repo.index),
+				Common:   repo.common,
+			})
+		}
+	}
+	return out
 }
 
 // ChangedFiles reports working-tree changes in cwd's repository, as absolute paths
@@ -116,36 +160,44 @@ func (g *Git) ChangedFiles(cwd string) ([]view.FileChange, error) {
 
 // Stage adds the working-tree state of path to the staging area, recording an added, modified, or
 // deleted file alike
-func (g *Git) Stage(cwd, path string) error {
-	_, err := runGit(cwd, "add", "--", path)
+func (*Git) Stage(cwd WorkingDir, path string) error {
+	_, err := runGit(string(cwd), "--literal-pathspecs", "add", "--", path)
 	return err
 }
 
 // Unstage drops path from the staging area, leaving the working tree alone
-func (g *Git) Unstage(cwd, path string) error {
-	if _, err := runGit(cwd, "restore", "--staged", "--", path); err == nil {
+func (*Git) Unstage(cwd WorkingDir, path string) error {
+	dir := string(cwd)
+	_, err := runGit(dir, "--literal-pathspecs", "restore", "--staged", "--", path)
+	if err == nil {
 		return nil
 	}
-	// a repository without a first commit has no HEAD to restore from, so the index entry itself is
-	// dropped
-	_, err := runGit(cwd, "rm", "--cached", "-q", "--", path)
+	// Only an unborn branch needs a fallback for the missing HEAD
+	if _, headErr := runGit(dir, "rev-parse", "--verify", "HEAD"); headErr == nil {
+		return err
+	}
+	_, err = runGit(dir, "--literal-pathspecs", "rm", "--cached", "-q", "--", path)
 	return err
 }
 
 // Discard restores the working-tree state of path from the index. An untracked file has no index
 // state to restore, so it is deleted instead
-func (g *Git) Discard(cwd, path string) error {
-	if !tracked(cwd, path) {
+func (g *Git) Discard(cwd WorkingDir, path string) error {
+	tracked, err := g.Tracked(cwd, path)
+	if err != nil {
+		return err
+	}
+	if !tracked {
 		return os.Remove(path)
 	}
-	_, err := runGit(cwd, "restore", "--worktree", "--", path)
+	_, err = runGit(string(cwd), "--literal-pathspecs", "restore", "--worktree", "--", path)
 	return err
 }
 
 // Ignore appends path to the repository's root .gitignore, anchored so it names that one file
 // rather than every file sharing its name
-func (g *Git) Ignore(cwd, path string) error {
-	repo, err := g.repo(cwd)
+func (g *Git) Ignore(cwd WorkingDir, path string) error {
+	repo, err := g.repo(string(cwd))
 	if err != nil {
 		return err
 	}
@@ -157,14 +209,15 @@ func (g *Git) Ignore(cwd, path string) error {
 }
 
 // Tracked reports whether the repository containing cwd has path in its index
-func (g *Git) Tracked(cwd, path string) bool {
-	return tracked(cwd, path)
+func (*Git) Tracked(cwd WorkingDir, path string) (bool, error) {
+	out, err := runGit(string(cwd), "--literal-pathspecs", "ls-files", "-z", "--", path)
+	return len(out) != 0, err
 }
 
 // IndexText returns the staged blob for path, erroring when the file has no entry in the index
-func (g *Git) IndexText(cwd, path string) ([]byte, error) {
+func (g *Git) IndexText(cwd WorkingDir, path string) ([]byte, error) {
 	path = g.realPath(path)
-	repo, err := g.repo(cwd)
+	repo, err := g.repo(string(cwd))
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +245,10 @@ func (g *Git) repo(dir string) (*gitRepo, error) {
 	if r, ok := g.dirs[dir]; ok {
 		return r, nil
 	}
-	out, err := runGit(dir, "rev-parse", "--show-toplevel", "--absolute-git-dir")
+	out, err := runGit(
+		dir, "rev-parse", "--show-toplevel", "--absolute-git-dir", "--path-format=absolute",
+		"--git-common-dir",
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -207,9 +263,10 @@ func (g *Git) repo(dir string) (*gitRepo, error) {
 	r, ok := g.repos[lines[0]]
 	if !ok {
 		r = &gitRepo{
-			root:  lines[0],
-			index: filepath.Join(lines[1], gitIndexName),
-			blobs: map[string][]byte{},
+			root:   lines[0],
+			common: lines[2],
+			index:  filepath.Join(lines[1], gitIndexName),
+			blobs:  map[string][]byte{},
 		}
 		g.repos[r.root] = r
 	}
@@ -269,6 +326,7 @@ func parseGitStatus(args parseGitStatusArgs) ([]view.FileChange, error) {
 		})
 		fc := view.FileChange{
 			Path: filepath.Join(root, filepath.FromSlash(entry[3:])),
+			Repo: root,
 		}
 		if renamed(st) {
 			if i+1 >= len(fields) {
@@ -367,9 +425,27 @@ func appendIgnore(file, pattern string) error {
 	return os.WriteFile(file, []byte(out+pattern+"\n"), 0o644)
 }
 
-func tracked(cwd, path string) bool {
-	_, err := runGit(cwd, "ls-files", "--error-unmatch", "--", path)
-	return err == nil
+func scanRepos(dir string, depth int) []string {
+	if depth <= 0 {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		sub := filepath.Join(dir, e.Name())
+		if _, err := os.Lstat(filepath.Join(sub, ".git")); err == nil {
+			out = append(out, sub)
+			continue
+		}
+		out = append(out, scanRepos(sub, depth-1)...)
+	}
+	return out
 }
 
 func runGit(dir string, args ...string) ([]byte, error) {

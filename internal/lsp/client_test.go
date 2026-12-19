@@ -137,7 +137,8 @@ func (s *lifecycleServer) Initialized(context.Context, *protocol.InitializedPara
 	return nil
 }
 
-func (s *lifecycleServer) Shutdown(context.Context) error {
+// Shutdown acknowledges shutdown without stopping the test process
+func (*lifecycleServer) Shutdown(context.Context) error {
 	return nil
 }
 

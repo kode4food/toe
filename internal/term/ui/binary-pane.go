@@ -125,21 +125,21 @@ func (p *BinaryPane) ContinueDrag(_ *Context, at geom.Point) tea.Cmd {
 }
 
 // EndDrag finishes a scrollbar drag
-func (p *BinaryPane) EndDrag(*Context, geom.Point) tea.Cmd {
+func (*BinaryPane) EndDrag(*Context, geom.Point) tea.Cmd {
 	return nil
 }
 
 // CancelDrag abandons a scrollbar drag
-func (p *BinaryPane) CancelDrag() {
+func (*BinaryPane) CancelDrag() {
 }
 
 // DragTick reports that a scrollbar drag never auto-scrolls
-func (p *BinaryPane) DragTick(*Context, int, bool) tea.Cmd {
+func (*BinaryPane) DragTick(*Context, int, bool) tea.Cmd {
 	return nil
 }
 
 // Cursor reports that a binary pane has no text cursor
-func (p *BinaryPane) Cursor(*Context) (tea.Cursor, bool) {
+func (*BinaryPane) Cursor(*Context) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
 }
 
@@ -185,7 +185,7 @@ func (p *BinaryPane) ConsumeDirty() bool {
 }
 
 // Mode reports binary dump mode
-func (p *BinaryPane) Mode() view.Mode {
+func (*BinaryPane) Mode() view.Mode {
 	return view.ModeBinary
 }
 
@@ -214,19 +214,19 @@ func (p *BinaryPane) Split() (view.Pane, error) {
 }
 
 // OnDisplace leaves the dump ready to restore
-func (p *BinaryPane) OnDisplace() {
+func (*BinaryPane) OnDisplace() {
 }
 
 // OnRevert keeps the saved byte offset
-func (p *BinaryPane) OnRevert() {
+func (*BinaryPane) OnRevert() {
 }
 
 // Discard releases this displaced binary pane
-func (p *BinaryPane) Discard() {
+func (*BinaryPane) Discard() {
 }
 
 // Shutdown releases external resources owned by this pane
-func (p *BinaryPane) Shutdown() {
+func (*BinaryPane) Shutdown() {
 }
 
 func (p *BinaryPane) preferredWidth(opts *view.Options) int {

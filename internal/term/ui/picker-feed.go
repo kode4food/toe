@@ -167,10 +167,7 @@ func handlePickerMessage(msg tea.Msg) (*Picker, tea.Cmd) {
 	case pickerRelocateMsg:
 		return msg.picker, msg.picker.handleRelocate(msg)
 	case pickerSnapshotRefreshMsg:
-		if msg.generation == msg.picker.load.refreshGen {
-			msg.picker.applySnapshot(msg.rows)
-			return msg.picker, nil
-		}
+		return msg.picker, msg.picker.handleSnapshot(msg)
 	}
 	return nil, nil
 }

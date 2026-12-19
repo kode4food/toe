@@ -18,6 +18,7 @@ type (
 		Source    string          `json:"source"`
 		Query     string          `json:"query,omitempty"`
 		Selected  PickerTarget    `json:"selected"`
+		Collapsed set.Set[string] `json:"collapsed,omitempty"`
 		Branches  set.Set[string] `json:"branches"`
 		Locations []view.Location `json:"locations,omitempty"`
 		Symbols   []view.Symbol   `json:"symbols,omitempty"`
@@ -192,10 +193,11 @@ func (p *Picker) session() *pickerSession {
 	target := p.selectedTarget().PickerTarget
 	target.ID = view.InvalidDocumentId
 	s := &pickerSession{
-		Source:   p.source.ID(),
-		Query:    p.list.query,
-		Selected: target,
-		Branches: set.Set[string]{},
+		Source:    p.source.ID(),
+		Query:     p.list.query,
+		Selected:  target,
+		Branches:  set.Set[string]{},
+		Collapsed: maps.Clone(p.list.collapsed),
 	}
 	if rooted, ok := p.source.(pickerSnapshotRooter); ok {
 		s.root = rooted.SnapshotRoot()
@@ -206,8 +208,9 @@ func (p *Picker) session() *pickerSession {
 		}
 	}
 	for _, section := range p.list.sections {
-		if section.Collapsible && !p.list.collapsed.Contains(section.Group) {
-			s.Branches.Add(strconv.Itoa(section.Group))
+		if section.Collapsible && section.Key == "" &&
+			!p.list.collapsed.Contains(sectionKey(section)) {
+			s.Branches.Add(sectionKey(section))
 		}
 	}
 	switch source := p.source.(type) {
@@ -225,6 +228,7 @@ func (p *Picker) session() *pickerSession {
 
 func (p *Picker) applySession(s *pickerSession) tea.Cmd {
 	p.restoreSessionBranches(p.list.items, s.Branches)
+	p.list.collapsed = maps.Clone(s.Collapsed)
 	p.load.wantBranches = s.Branches
 	p.restoreSections()
 	if len(p.list.branches) > 0 || !p.list.collapsed.IsEmpty() {
@@ -244,13 +248,14 @@ func (p *Picker) restoreSections() {
 		return
 	}
 	for _, section := range p.list.sections {
-		if !section.Collapsible || p.load.wantBranches.Contains(strconv.Itoa(section.Group)) {
+		if !section.Collapsible || section.Key != "" ||
+			p.load.wantBranches.Contains(sectionKey(section)) {
 			continue
 		}
 		if p.list.collapsed == nil {
-			p.list.collapsed = set.Set[int]{}
+			p.list.collapsed = set.Set[string]{}
 		}
-		p.list.collapsed.Add(section.Group)
+		p.list.collapsed.Add(sectionKey(section))
 	}
 	p.load.wantBranches = nil
 }
@@ -276,4 +281,11 @@ func (p *Picker) restoreSessionBranches(items []*PickerItem, saved set.Set[strin
 		p.list.branchItems += len(branch.items)
 		p.restoreSessionBranches(branch.items, saved)
 	}
+}
+
+func sectionKey(section *PickerItem) string {
+	if section.Key != "" {
+		return section.Key
+	}
+	return strconv.Itoa(section.Group)
 }

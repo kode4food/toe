@@ -268,7 +268,8 @@ func (c *fakeLanguageServerController) ExecuteWorkspaceCommand(
 	return c.err
 }
 
-func (c *fakeLanguageServerController) WorkspaceCommands(*view.Document) []string {
+// WorkspaceCommands offers the test command
+func (*fakeLanguageServerController) WorkspaceCommands(*view.Document) []string {
 	return []string{"test"}
 }
 

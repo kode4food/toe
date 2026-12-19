@@ -89,6 +89,10 @@ func newPickerComponent(cx *Context, p *Picker) *PickerComponent {
 // HandleEvent drives filtering, selection, and acceptance
 func (p *PickerComponent) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea.Cmd) {
 	switch msg := msg.(type) {
+	case pickerSnapshotRefreshMsg:
+		if msg.picker == p.state && msg.split {
+			return p.resumeKeys()
+		}
 	case externalFileChangedMsg:
 		return p.handleExternalFileChange(msg)
 	case tea.WindowSizeMsg:
@@ -153,6 +157,9 @@ func (p *PickerComponent) Cursor(cx *Context, _ geom.Size) (cur tea.Cursor, ok b
 }
 
 func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
+	if _, ok := p.source.(SplitSnapshotPickerSource); ok && c.fileWatcher != nil {
+		c.fileWatcher.gitCwd = ""
+	}
 	key := pickerStateKey(p.source)
 	var refresh tea.Cmd
 	var restore *pickerSession
@@ -187,10 +194,9 @@ func (c *Context) refreshSavedPicker(p *Picker) tea.Cmd {
 	if _, ok := p.source.(SnapshotPickerSource); ok {
 		if len(p.list.branches) > 0 {
 			p.load.refreshGen++
-			return p.refreshItemsCmd(nil)
+			return p.refreshItemsCmd(nil, true)
 		}
-		p.refreshItems(false)
-		return nil
+		return p.refreshSnapshot()
 	}
 	if _, ok := p.source.(FileBackedPickerSource); !ok || c.Editor.Options().FileWatch {
 		return nil
@@ -198,7 +204,8 @@ func (c *Context) refreshSavedPicker(p *Picker) tea.Cmd {
 	return p.reload()
 }
 
-func (c *Context) savePickerState(p *Picker) {
+func (*Context) savePickerState(p *Picker) {
+	p.load.queued = nil
 	p.clearPreviewCache()
 	if pickerStateKey(p.source) == "" {
 		p.stop()
@@ -362,7 +369,7 @@ func (p *PickerComponent) handleExternalFileChange(
 	if pickerStateKey(ps.source) != "" {
 		return ignored(), nil
 	}
-	return ignored(), ps.scheduleFileRefresh(msg.paths...)
+	return ignored(), ps.scheduleFileRefresh(msg)
 }
 
 func (p *PickerComponent) handleMouseClick(

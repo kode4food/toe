@@ -46,15 +46,18 @@ var gotoActionCases = []gotoActionCase{
 	{"GotoImplementationAction", ui.Model.GotoImplementationAction},
 }
 
-func (c *locationController) RestartLanguageServers(*view.Document, []string) ([]string, error) {
+// RestartLanguageServers reports no restarted servers
+func (*locationController) RestartLanguageServers(*view.Document, []string) ([]string, error) {
 	return nil, nil
 }
 
-func (c *locationController) StopLanguageServers(*view.Document, []string) ([]string, error) {
+// StopLanguageServers reports no stopped servers
+func (*locationController) StopLanguageServers(*view.Document, []string) ([]string, error) {
 	return nil, nil
 }
 
-func (c *locationController) ExecuteWorkspaceCommand(*view.Document, string, []string) error {
+// ExecuteWorkspaceCommand accepts a command without running it
+func (*locationController) ExecuteWorkspaceCommand(*view.Document, string, []string) error {
 	return nil
 }
 
@@ -62,31 +65,37 @@ func (c *locationController) WorkspaceCommands(*view.Document) []string {
 	return c.commands
 }
 
-func (c *locationController) LanguageServerNames(*view.Document) []string {
+// LanguageServerNames reports no active servers
+func (*locationController) LanguageServerNames(*view.Document) []string {
 	return nil
 }
 
-func (c *locationController) Completions(*view.Document, view.Id) (view.CompletionResult, error) {
+// Completions reports no completion candidates
+func (*locationController) Completions(*view.Document, view.Id) (view.CompletionResult, error) {
 	return view.CompletionResult{}, nil
 }
 
-func (c *locationController) TriggerCompletions(
+// TriggerCompletions reports no automatic completions
+func (*locationController) TriggerCompletions(
 	*view.Document, view.Id,
 ) (view.CompletionResult, error) {
 	return view.CompletionResult{}, nil
 }
 
-func (c *locationController) ResolveCompletion(
+// ResolveCompletion returns the item unchanged
+func (*locationController) ResolveCompletion(
 	_ *view.Document, _ view.Id, item *view.CompletionItem,
 ) (*view.CompletionItem, error) {
 	return item, nil
 }
 
-func (c *locationController) ApplyCompletion(*view.Document, view.Id, *view.CompletionItem) error {
+// ApplyCompletion leaves the document unchanged
+func (*locationController) ApplyCompletion(*view.Document, view.Id, *view.CompletionItem) error {
 	return nil
 }
 
-func (c *locationController) Hover(*view.Document, view.Id) (string, error) {
+// Hover returns no hover text
+func (*locationController) Hover(*view.Document, view.Id) (string, error) {
 	return "", nil
 }
 
@@ -94,7 +103,8 @@ func (c *locationController) SignatureHelp(*view.Document, view.Id) (view.Signat
 	return c.signatureHelp, nil
 }
 
-func (c *locationController) TriggerSignatureHelp(
+// TriggerSignatureHelp suppresses automatic signature help
+func (*locationController) TriggerSignatureHelp(
 	*view.Document, view.Id,
 ) (view.SignatureHelp, error) {
 	return view.SignatureHelp{}, nil
@@ -135,9 +145,8 @@ func (c *locationController) GotoReference(*view.Document, view.Id) ([]view.Loca
 	return c.locations, nil
 }
 
-func (c *locationController) RenameSymbolPrefill(
-	doc *view.Document, viewID view.Id,
-) (string, error) {
+// RenameSymbolPrefill returns the word under the cursor
+func (*locationController) RenameSymbolPrefill(doc *view.Document, viewID view.Id) (string, error) {
 	sel := doc.SelectionFor(viewID)
 	r := core.TextObjectWord(doc.Text(), sel.Primary(), core.TextObjectInside, false)
 	return r.Fragment(doc.Text())
@@ -171,21 +180,25 @@ func (c *locationController) DocumentHighlights(
 	return c.highlights, nil
 }
 
-func (c *locationController) DocumentLinks(*view.Document) ([]view.DocumentLink, error) {
+// DocumentLinks returns no links
+func (*locationController) DocumentLinks(*view.Document) ([]view.DocumentLink, error) {
 	return nil, nil
 }
 
-func (c *locationController) ResolveDocumentLink(
+// ResolveDocumentLink returns the link unchanged
+func (*locationController) ResolveDocumentLink(
 	_ *view.Document, link view.DocumentLink,
 ) (view.DocumentLink, error) {
 	return link, nil
 }
 
-func (c *locationController) FormatDocument(*view.Document, view.Id) error {
+// FormatDocument leaves the document unchanged
+func (*locationController) FormatDocument(*view.Document, view.Id) error {
 	return nil
 }
 
-func (c *locationController) FormatSelection(*view.Document, view.Id) error {
+// FormatSelection leaves the selection unchanged
+func (*locationController) FormatSelection(*view.Document, view.Id) error {
 	return nil
 }
 
@@ -203,7 +216,8 @@ func (c *locationController) WorkspaceSymbols(*view.Document, string) ([]view.Sy
 	return c.symbols, nil
 }
 
-func (c *locationController) Busy() bool {
+// Busy reports an idle controller
+func (*locationController) Busy() bool {
 	return false
 }
 

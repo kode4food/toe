@@ -40,27 +40,33 @@ const (
 	diffWorkingVariant = 1
 )
 
-func (p *pathPickerSource) ID() string {
+// ID identifies the picker in saved state
+func (*pathPickerSource) ID() string {
 	return "test"
 }
 
-func (p *pathPickerSource) Title() string {
+// Title supplies the picker caption
+func (*pathPickerSource) Title() string {
 	return "Test"
 }
 
-func (p *pathPickerSource) Columns() []string {
+// Columns returns the single column heading
+func (*pathPickerSource) Columns() []string {
 	return []string{"name"}
 }
 
-func (p *pathPickerSource) MatchColumn() int {
+// MatchColumn selects the first column for filtering
+func (*pathPickerSource) MatchColumn() int {
 	return 0
 }
 
-func (p *pathPickerSource) ColumnProportions() []int {
+// ColumnProportions gives the only column the entire row
+func (*pathPickerSource) ColumnProportions() []int {
 	return []int{1}
 }
 
-func (p *pathPickerSource) Accept(*ui.PickerItem, ui.PickerAcceptAction) {
+// Accept leaves the editor unchanged
+func (*pathPickerSource) Accept(*ui.PickerItem, ui.PickerAcceptAction) {
 }
 
 func (p *pathPickerSource) Load() ui.PickerLoad {
@@ -84,7 +90,8 @@ func (d *diffPickerSource) Load() ui.PickerLoad {
 	return load
 }
 
-func (p *pathPickerSource) PrepareMatcher(string) ui.PickerMatcher {
+// PrepareMatcher accepts every preview candidate
+func (*pathPickerSource) PrepareMatcher(string) ui.PickerMatcher {
 	return func(*ui.PickerItem) (ui.MatchResult, bool) {
 		return ui.MatchResult{}, true
 	}

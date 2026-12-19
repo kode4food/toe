@@ -7,7 +7,7 @@ import (
 )
 
 // ResizeViewAction starts interactive split resizing
-func (m Model) ResizeViewAction(e *view.Editor) command.Continuation {
+func (Model) ResizeViewAction(e *view.Editor) command.Continuation {
 	e.Tree().Unmaximize()
 	var cont command.Continuation
 	cont = func(e *view.Editor, k command.KeyEvent) (command.Continuation, command.Transition) {

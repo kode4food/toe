@@ -35,13 +35,18 @@ func (p *Picker) collectBranches(items []*PickerItem, reachable map[PickerTarget
 	}
 }
 
-func (p *Picker) applySnapshot(rows map[PickerTarget][]*PickerItem) {
-	p.load.pending = nil
+func (p *Picker) applySnapshot(rows map[PickerTarget][]*PickerItem, keepFile bool) {
 	if len(rows) == 0 {
 		return
 	}
+	action := p.load.action
+	p.load.action = false
+	if action {
+		p.clearPreviewCache()
+	}
 	target := p.selectedTarget()
-	target.keepFile = true
+	section := p.cursorSection()
+	target.keepFile = keepFile && !action
 	for key, items := range rows {
 		if b, ok := p.list.branches[key]; ok {
 			b.items = items
@@ -53,7 +58,13 @@ func (p *Picker) applySnapshot(rows map[PickerTarget][]*PickerItem) {
 	} else {
 		p.pruneBranches()
 	}
+	if section != nil && section.Key != "" {
+		target.group = p.sectionGroup(section.Key)
+	}
 	p.rematchPreservingSelection(target)
+	if action || !keepFile {
+		p.ensureCursorVisible()
+	}
 }
 
 func (p *Picker) appendBranchMatches(

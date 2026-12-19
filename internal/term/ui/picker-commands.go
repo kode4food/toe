@@ -87,7 +87,7 @@ func (c *commandPaletteSource) Accept(item *PickerItem, _ PickerAcceptAction) {
 }
 
 // SkipPreview leaves the palette without a preview pane
-func (c *commandPaletteSource) SkipPreview() {}
+func (*commandPaletteSource) SkipPreview() {}
 
 func commandTakesArgs(sig command.Signature) bool {
 	return sig.Positionals.Max != 0 || sig.RawAfter > 0 || len(sig.Flags) > 0

@@ -17,27 +17,33 @@ type fileOpController struct {
 	view.LanguageServerController
 }
 
-func (c *fileOpController) WillCreateFile(string, bool) error {
+// WillCreateFile permits file creation
+func (*fileOpController) WillCreateFile(string, bool) error {
 	return nil
 }
 
-func (c *fileOpController) DidCreateFile(string, bool) error {
+// DidCreateFile acknowledges file creation
+func (*fileOpController) DidCreateFile(string, bool) error {
 	return nil
 }
 
-func (c *fileOpController) WillRenameFile(view.FileRename, bool) error {
+// WillRenameFile permits renaming
+func (*fileOpController) WillRenameFile(view.FileRename, bool) error {
 	return nil
 }
 
-func (c *fileOpController) DidRenameFile(view.FileRename, bool) error {
+// DidRenameFile acknowledges the rename
+func (*fileOpController) DidRenameFile(view.FileRename, bool) error {
 	return nil
 }
 
-func (c *fileOpController) WillDeleteFile(string, bool) error {
+// WillDeleteFile permits deletion
+func (*fileOpController) WillDeleteFile(string, bool) error {
 	return nil
 }
 
-func (c *fileOpController) DidDeleteFile(string, bool) error {
+// DidDeleteFile acknowledges deletion
+func (*fileOpController) DidDeleteFile(string, bool) error {
 	return nil
 }
 
@@ -60,6 +66,36 @@ func TestNewEditor(t *testing.T) {
 		d := e.FocusedDocument()
 		assert.NotNil(t, d)
 		assert.NotNil(t, d)
+	})
+}
+
+// TestEditorUnsavedBuffers checks which document texts enter a snapshot
+func TestEditorUnsavedBuffers(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.txt")
+	testutil.WriteFile(t, path, []byte("one\n"))
+	e := view.NewEditor(dir)
+	e.ResizeTree(geom.Size{
+		Width:  80,
+		Height: 24,
+	})
+	_, err := e.OpenFile(path)
+	assert.NoError(t, err)
+
+	t.Run("saved buffers are left out", func(t *testing.T) {
+		assert.Empty(t, e.UnsavedBuffers())
+	})
+
+	t.Run("edited buffer carries its text", func(t *testing.T) {
+		testutil.SetEditorText(t, e, "two\n")
+		buffers := e.UnsavedBuffers()
+		if !assert.Len(t, buffers, 1) {
+			return
+		}
+		doc := e.FocusedDocument()
+		assert.Equal(t, doc.Path(), buffers[0].Path)
+		assert.Equal(t, doc.Text().String(), buffers[0].Text.String())
+		assert.Contains(t, buffers[0].Text.String(), "two\n")
 	})
 }
 

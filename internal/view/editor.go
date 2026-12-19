@@ -321,6 +321,20 @@ func (e *Editor) Cwd() string {
 	return e.workspace.cwd
 }
 
+// UnsavedBuffers returns the path and current text of every open file with unsaved edits
+func (e *Editor) UnsavedBuffers() []BufferText {
+	var out []BufferText
+	for _, d := range e.documents.byID {
+		if path := d.Path(); path != "" && d.Modified() {
+			out = append(out, BufferText{
+				Path: path,
+				Text: d.Text(),
+			})
+		}
+	}
+	return out
+}
+
 // AllDocuments returns all open documents
 func (e *Editor) AllDocuments() []*Document {
 	out := make([]*Document, 0, len(e.documents.byID))

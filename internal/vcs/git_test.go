@@ -73,7 +73,7 @@ func TestGit(t *testing.T) {
 		assert.NoError(t, err)
 		assert.Equal(t, "one\n", string(base))
 
-		text, err := g.IndexText(repo, filepath.Join(link, "b.txt"))
+		text, err := g.IndexText(vcs.WorkingDir(repo), filepath.Join(link, "b.txt"))
 		assert.NoError(t, err)
 		assert.Equal(t, "two\n", string(text))
 	})
@@ -84,7 +84,7 @@ func TestGit(t *testing.T) {
 		link := filepath.Join(t.TempDir(), "link.txt")
 		assert.NoError(t, os.Symlink(path, link))
 
-		text, err := new(vcs.Git).IndexText(repo, link)
+		text, err := new(vcs.Git).IndexText(vcs.WorkingDir(repo), link)
 		assert.NoError(t, err)
 		assert.Equal(t, "one\n", string(text))
 	})
@@ -170,9 +170,9 @@ func TestGit(t *testing.T) {
 		repo := testutil.GitRepo(t)
 		path := testutil.GitCommitFile(t, repo, "a.txt", []byte("one\n"))
 		testutil.WriteFile(t, path, []byte("two\n"))
-		assert.NoError(t, new(vcs.Git).Stage(repo, path))
+		assert.NoError(t, new(vcs.Git).Stage(vcs.WorkingDir(repo), path))
 
-		assert.NoError(t, new(vcs.Git).Unstage(repo, path))
+		assert.NoError(t, new(vcs.Git).Unstage(vcs.WorkingDir(repo), path))
 
 		changes, err := new(vcs.Git).ChangedFiles(repo)
 		assert.NoError(t, err)
@@ -187,10 +187,10 @@ func TestGit(t *testing.T) {
 		repo := testutil.GitRepo(t)
 		path := filepath.Join(repo, "a.txt")
 		testutil.WriteFile(t, path, []byte("one\n"))
-		assert.NoError(t, new(vcs.Git).Stage(repo, path))
+		assert.NoError(t, new(vcs.Git).Stage(vcs.WorkingDir(repo), path))
 
 		// no HEAD to restore from, so the index entry is dropped instead
-		assert.NoError(t, new(vcs.Git).Unstage(repo, path))
+		assert.NoError(t, new(vcs.Git).Unstage(vcs.WorkingDir(repo), path))
 
 		changes, err := new(vcs.Git).ChangedFiles(repo)
 		assert.NoError(t, err)
@@ -201,12 +201,39 @@ func TestGit(t *testing.T) {
 		assert.Equal(t, "one\n", string(data))
 	})
 
+	t.Run("discard preserves files on index error", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		path := testutil.GitCommitFile(t, repo, "a.txt", []byte("one\n"))
+		testutil.WriteFile(t, path, []byte("unsaved\n"))
+		testutil.WriteFile(t, filepath.Join(repo, ".git", "index"), []byte("bad index"))
+
+		err := new(vcs.Git).Discard(vcs.WorkingDir(repo), path)
+		assert.True(t, errors.Is(err, vcs.ErrGitCommand))
+		data, err := os.ReadFile(path)
+		assert.NoError(t, err)
+		assert.Equal(t, "unsaved\n", string(data))
+	})
+
+	t.Run("discard treats brackets literally", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		other := testutil.GitCommitFile(t, repo, "a.txt", []byte("one\n"))
+		testutil.WriteFile(t, other, []byte("keep\n"))
+		path := filepath.Join(repo, "[a].txt")
+		testutil.WriteFile(t, path, []byte("new\n"))
+
+		assert.NoError(t, new(vcs.Git).Discard(vcs.WorkingDir(repo), path))
+		assert.NoFileExists(t, path)
+		data, err := os.ReadFile(other)
+		assert.NoError(t, err)
+		assert.Equal(t, "keep\n", string(data))
+	})
+
 	t.Run("discard restores a tracked file", func(t *testing.T) {
 		repo := testutil.GitRepo(t)
 		path := testutil.GitCommitFile(t, repo, "a.txt", []byte("one\n"))
 		testutil.WriteFile(t, path, []byte("two\n"))
 
-		assert.NoError(t, new(vcs.Git).Discard(repo, path))
+		assert.NoError(t, new(vcs.Git).Discard(vcs.WorkingDir(repo), path))
 
 		data, err := os.ReadFile(path)
 		assert.NoError(t, err)
@@ -219,7 +246,7 @@ func TestGit(t *testing.T) {
 		path := filepath.Join(repo, "new.txt")
 		testutil.WriteFile(t, path, []byte("new\n"))
 
-		assert.NoError(t, new(vcs.Git).Discard(repo, path))
+		assert.NoError(t, new(vcs.Git).Discard(vcs.WorkingDir(repo), path))
 
 		_, err := os.Stat(path)
 		assert.True(t, os.IsNotExist(err))
@@ -229,15 +256,66 @@ func TestGit(t *testing.T) {
 		repo := testutil.GitRepo(t)
 		path := testutil.GitCommitFile(t, repo, "a.txt", []byte("one\n"))
 		testutil.WriteFile(t, path, []byte("two\n"))
-		assert.NoError(t, new(vcs.Git).Stage(repo, path))
+		assert.NoError(t, new(vcs.Git).Stage(vcs.WorkingDir(repo), path))
 		testutil.WriteFile(t, path, []byte("three\n"))
 
-		assert.NoError(t, new(vcs.Git).Discard(repo, path))
+		assert.NoError(t, new(vcs.Git).Discard(vcs.WorkingDir(repo), path))
 
 		// the index is the base a discard restores from, not the head
 		data, err := os.ReadFile(path)
 		assert.NoError(t, err)
 		assert.Equal(t, "two\n", string(data))
+	})
+
+	t.Run("repos finds workspace children", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: shells out to git")
+		}
+		root, err := filepath.EvalSymlinks(t.TempDir())
+		assert.NoError(t, err)
+		for _, name := range []string{"a", "a/nested", "team/b", "deep/team/c"} {
+			dir := filepath.Join(root, name)
+			assert.NoError(t, os.MkdirAll(dir, 0o755))
+			testutil.RunGit(t, dir, "init", "-b", "main")
+		}
+		repos, err := new(vcs.Git).Repos(root)
+		assert.NoError(t, err)
+		assert.Equal(t, []string{filepath.Join(root, "a"), filepath.Join(root, "team/b")}, repos)
+	})
+
+	t.Run("linked worktree watch paths", func(t *testing.T) {
+		repo, err := filepath.EvalSymlinks(testutil.GitRepo(t))
+		assert.NoError(t, err)
+		testutil.GitCommitFile(t, repo, "a.txt", []byte("one\n"))
+		root, err := filepath.EvalSymlinks(t.TempDir())
+		assert.NoError(t, err)
+		linked := filepath.Join(root, "linked")
+		testutil.RunGit(t, repo, "worktree", "add", "-b", "other", linked)
+		assert.Equal(t, []view.Repository{{
+			Root:     linked,
+			Metadata: filepath.Join(repo, ".git", "worktrees", "linked"),
+			Common:   filepath.Join(repo, ".git"),
+		}}, new(vcs.Git).WatchRepos(root))
+	})
+
+	t.Run("inside a repository", func(t *testing.T) {
+		repo := testutil.GitRepo(t)
+		sub := filepath.Join(repo, "sub")
+		assert.NoError(t, os.MkdirAll(sub, 0o755))
+
+		repos, err := new(vcs.Git).Repos(sub)
+		assert.NoError(t, err)
+		root, err := filepath.EvalSymlinks(repo)
+		assert.NoError(t, err)
+		assert.Equal(t, []string{root}, repos)
+	})
+
+	t.Run("no repository", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: shells out to git")
+		}
+		_, err := new(vcs.Git).Repos(t.TempDir())
+		assert.Error(t, err)
 	})
 
 	t.Run("ignore anchors the path it names", func(t *testing.T) {
@@ -247,7 +325,7 @@ func TestGit(t *testing.T) {
 		assert.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
 		testutil.WriteFile(t, path, []byte("new\n"))
 
-		assert.NoError(t, new(vcs.Git).Ignore(repo, path))
+		assert.NoError(t, new(vcs.Git).Ignore(vcs.WorkingDir(repo), path))
 
 		data, err := os.ReadFile(filepath.Join(repo, ".gitignore"))
 		assert.NoError(t, err)
@@ -265,8 +343,8 @@ func TestGit(t *testing.T) {
 		path := filepath.Join(repo, "new.txt")
 		testutil.WriteFile(t, path, []byte("new\n"))
 
-		assert.NoError(t, new(vcs.Git).Ignore(repo, path))
-		assert.NoError(t, new(vcs.Git).Ignore(repo, path))
+		assert.NoError(t, new(vcs.Git).Ignore(vcs.WorkingDir(repo), path))
+		assert.NoError(t, new(vcs.Git).Ignore(vcs.WorkingDir(repo), path))
 
 		// the existing line had no newline of its own, and the second call finds its pattern
 		// already there

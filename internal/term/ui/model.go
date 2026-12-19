@@ -168,9 +168,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = tea.Batch(
 			cmd, feedCmd, m.restorePinnedPicker(), m.pushNextLayer(), cx.relocatePinnedCmd(),
 		)
+		discover := cx.fileWatcher.discover(cx.Editor, msg)
 		cx.fileWatcher.sync(cx.Editor)
 		return m, tea.Batch(
-			cmd, m.component.autoSizeCmd(), m.imageDisplayFrameCmd(), cellSizeQueryCmd(msg),
+			cmd, discover, m.component.autoSizeCmd(), m.imageDisplayFrameCmd(),
+			cellSizeQueryCmd(msg),
 		)
 	}
 }

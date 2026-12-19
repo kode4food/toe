@@ -2,8 +2,10 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -11,6 +13,8 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -19,18 +23,31 @@ type (
 	changedFilePickerSource struct {
 		PickerBase
 		warmGen atomic.Uint64
+		// the next fetch is a load's first fill, the one fetch whose hunks are warmed
+		warm bool
 	}
 
 	changedFileScan struct {
 		vcs     view.VersionControl
 		changes []view.FileChange
 		cwd     string
-		err     error
 		nerd    bool
+		roots   []string
+		open    map[string]core.Rope
+	}
+
+	changedFileRepo struct {
+		index int
+		root  string
 	}
 )
 
 const (
+	// git reports the index first, so staged rows lead the list
+	changedFileStaged = iota
+	changedFileUnstaged
+	changedFileKinds
+
 	changedFilesPickerID = "changed-files"
 
 	fileModifiedIcon  = "\uf459" // '' - nf-oct-diff_modified
@@ -39,22 +56,16 @@ const (
 	fileRenamedIcon   = "\uf45a" // '' - nf-oct-diff_renamed
 	fileUntrackedIcon = "\uf420" // '' - nf-oct-question
 	fileConflictIcon  = "\uf421" // '' - nf-oct-alert
-)
 
-const (
 	changedFilesTitle       i18n.Key = "title.changedFiles"
 	statusPickerStagedKey   i18n.Key = "status.pickerStaged"
 	statusPickerUnstagedKey i18n.Key = "status.pickerUnstaged"
 	statusPickerDiscardKey  i18n.Key = "status.pickerDiscard"
 )
 
-// git reports the index first, so staged rows lead the list
-const (
-	changedFileStaged = iota
-	changedFileUnstaged
-)
-
 var (
+	_ SplitSnapshotPickerSource = (*changedFilePickerSource)(nil)
+
 	changedFileScopes = [...]string{
 		view.FileChangeUntracked: "diff.plus",
 		view.FileChangeAdded:     "diff.plus",
@@ -95,56 +106,29 @@ func NewChangedFilePicker(e *view.Editor) *Picker {
 	})
 }
 
-// Load lists the files changed against version control
+// Load defers the initial Git scan to the background
 func (c *changedFilePickerSource) Load() PickerLoad {
-	scan, ok := c.scan()
-	if !ok {
-		return PickerLoad{Stop: func() {}}
-	}
-	if scan.err != nil {
-		c.Editor.SetStatusMsg(i18n.ErrorText(scan.err))
-		return PickerLoad{Stop: func() {}}
-	}
-
-	feed := make(chan *PickerItem)
-	done := make(chan struct{})
-	gen := c.warmGen.Add(1)
-	go func() {
-		rows := scan.rows()
-		for _, item := range rows {
-			select {
-			case feed <- item:
-			case <-done:
-				close(feed)
-				return
-			}
-		}
-		close(feed)
-		c.warmHunks(rows, gen)
-	}()
-	stop := func() {
-		// a closed picker has nothing left to warm for
-		c.warmGen.Add(1)
-		select {
-		case <-done:
-		default:
-			close(done)
-		}
-	}
+	c.warm = true
+	c.warmGen.Add(1)
 	return PickerLoad{
-		Feed: feed,
-		Stop: stop,
+		Stop: func() { c.warmGen.Add(1) },
 	}
 }
 
-// Items returns the whole row set at once; unlike Load it must not warm hunks, since a file-watch
-// burst would re-diff every row and peg the CPU
+// Items refreshes the list without computing every diff on each file watch event
 func (c *changedFilePickerSource) Items() ([]*PickerItem, bool) {
-	scan, ok := c.scan()
-	if !ok || scan.err != nil {
-		return nil, false
+	if fetch := c.fetch(false); fetch != nil {
+		items, err := fetch()
+		return items, err == nil
 	}
-	return scan.rows(), true
+	return nil, false
+}
+
+// FetchItems snapshots open buffers for a background Git scan
+func (c *changedFilePickerSource) FetchItems() PickerFetch {
+	warm := c.warm
+	c.warm = false
+	return c.fetch(warm)
 }
 
 // Accept opens the chosen file
@@ -155,7 +139,7 @@ func (c *changedFilePickerSource) Accept(item *PickerItem, action PickerAcceptAc
 // HandleKey stages the selected file with ctrl+a, ignores an untracked one with ctrl+g, and reverts
 // a row with ctrl+r, which unstages a staged row and discards the changes of an unstaged one
 func (c *changedFilePickerSource) HandleKey(
-	item *PickerItem, k command.KeyEvent,
+	item *PickerItem, k command.KeyEvent, discarded func(PickerTarget) tea.Cmd,
 ) (BufferOverlayComponent, bool) {
 	e := c.Editor
 	vc := e.VersionControl()
@@ -176,9 +160,65 @@ func (c *changedFilePickerSource) HandleKey(
 		applyToRow(e, item, vc.Unstage)
 	default:
 		// discarding a working-tree change cannot be undone
-		return confirmDiscard(item), true
+		return confirmDiscard(e, item, discarded), true
 	}
 	return nil, true
+}
+
+func (c *changedFilePickerSource) fetch(warm bool) PickerFetch {
+	scan, ok := c.startScan()
+	if !ok {
+		return nil
+	}
+	cwd := c.Editor.Cwd()
+	buffers := c.Editor.UnsavedBuffers()
+	var docs []view.BufferText
+	for _, doc := range c.Editor.AllDocuments() {
+		if path := doc.Path(); path != "" {
+			docs = append(docs, view.BufferText{
+				Path: path,
+				Text: doc.Text(),
+			})
+		}
+	}
+	gen := c.warmGen.Load()
+	return func() ([]*PickerItem, error) {
+		ws, err := scan.vcs.ChangedFiles(cwd, buffers)
+		if err != nil {
+			return nil, err
+		}
+		scan.open = make(map[string]core.Rope, len(docs))
+		for _, doc := range docs {
+			scan.open[loader.CanonicalPath(doc.Path)] = doc.Text
+		}
+		scan.changes = ws.Files
+		scan.roots = ws.Repos
+		rows := scan.rows()
+		if warm {
+			// the picker compacts the rows slice in place once it lands, so warming walks a copy
+			go c.warmHunks(slices.Clone(rows), gen)
+		}
+		return rows, nil
+	}
+}
+
+// providers report symlink-resolved paths, so the workspace root resolves the same way and names
+// relativize cleanly
+func (c *changedFilePickerSource) startScan() (*changedFileScan, bool) {
+	e := c.Editor
+	vc := e.VersionControl()
+	if vc == nil {
+		return nil, false
+	}
+	cwd := e.Cwd()
+	if resolved, err := filepath.EvalSymlinks(cwd); err == nil {
+		cwd = resolved
+	}
+	return &changedFileScan{
+		vcs:  vc,
+		cwd:  cwd,
+		nerd: e.Options().NerdFonts,
+	}, true
 }
 
 // hunks read version control per row, so they are computed off the UI thread rather than on the
@@ -193,24 +233,89 @@ func (c *changedFilePickerSource) warmHunks(items []*PickerItem, gen uint64) {
 }
 
 func (c *changedFileScan) rows() []*PickerItem {
-	out := changedFileSections()
+	repos := c.repos()
+	multi := len(repos) > 1
+	changed := set.Set[string]{}
+	for _, fc := range c.changes {
+		changed.Add(fc.Repo)
+	}
+	var out []*PickerItem
+	for root, repo := range repos {
+		if !multi || changed.Contains(root) {
+			out = append(out, c.sections(repo, multi)...)
+		}
+	}
 	var slab PickerItemSlab
 	for _, fc := range c.changes {
-		out = append(out, c.item(&slab, fc))
+		repo := repos[fc.Repo]
+		out = append(out, c.item(&slab, fc, repo.index, multi))
 	}
 	return out
 }
 
-func (c *changedFileScan) item(slab *PickerItemSlab, fc view.FileChange) *PickerItem {
+// Clean repositories still count when deciding whether to show headings
+func (c *changedFileScan) repos() map[string]changedFileRepo {
+	out := map[string]changedFileRepo{}
+	add := func(root string) {
+		if _, ok := out[root]; !ok {
+			out[root] = changedFileRepo{
+				index: len(out),
+				root:  root,
+			}
+		}
+	}
+	for _, root := range c.roots {
+		add(root)
+	}
+	for _, fc := range c.changes {
+		add(fc.Repo)
+	}
+	return out
+}
+
+func (c *changedFileScan) sections(repo changedFileRepo, multi bool) []*PickerItem {
+	out := changedFileSections(repo.index)
+	var heading *PickerItem
+	if multi {
+		heading = c.heading(repo)
+	}
+	for kind, section := range out {
+		section.Heading = heading
+		// a repository's index shifts as others come and go, its root does not
+		section.Key = fmt.Sprintf("%s:%d", repo.root, kind)
+	}
+	return out
+}
+
+func (c *changedFileScan) heading(repo changedFileRepo) *PickerItem {
+	name, err := filepath.Rel(c.cwd, repo.root)
+	if err != nil || name == "." {
+		name = filepath.Base(repo.root)
+	}
+	return &PickerItem{
+		Display: name,
+		Group:   -1 - repo.index,
+		Section: true,
+	}
+}
+
+func (c *changedFileScan) item(
+	slab *PickerItemSlab, fc view.FileChange, index int, multi bool,
+) *PickerItem {
+	baseDir := c.cwd
+	if multi {
+		baseDir = fc.Repo
+	}
 	display := view.DocumentRelativeName(view.DocumentRelativeNameArgs{
 		Path:    fc.Path,
-		BaseDir: c.cwd,
+		BaseDir: baseDir,
 	})
 	// a rename shows only its destination, the source is in the diff preview
 	lbl, sec := PickerNamePath(display)
 	vc := c.vcs
+	open := c.open
 	hunks := sync.OnceValue(func() []view.DiffHunk {
-		return changedFileHunks(vc, fc)
+		return changedFileHunks(vc, fc, open)
 	})
 	basePath := fc.Path
 	if fc.Kind == view.FileChangeRenamed {
@@ -222,7 +327,7 @@ func (c *changedFileScan) item(slab *PickerItemSlab, fc view.FileChange) *Picker
 	}
 	item := PickerItem{
 		Display:     display,
-		Group:       group,
+		Group:       index*changedFileKinds + group,
 		Columns:     []string{changedFileIcon(fc.Kind, c.nerd), lbl},
 		StyleScopes: []string{changedFileScope(fc.Kind), ""},
 		Content:     display,
@@ -238,37 +343,18 @@ func (c *changedFileScan) item(slab *PickerItemSlab, fc view.FileChange) *Picker
 			},
 		},
 	}
-	if slab != nil {
-		return slab.Add(item)
-	}
-	return &item
+	return slab.Add(item)
 }
 
-// providers report symlink-resolved paths, so the workspace root resolves the same way and names
-// relativize cleanly
-func (c *changedFilePickerSource) scan() (*changedFileScan, bool) {
-	e := c.Editor
-	vc := e.VersionControl()
-	if vc == nil {
-		return nil, false
-	}
-	cwd := e.Cwd()
-	if resolved, err := filepath.EvalSymlinks(cwd); err == nil {
-		cwd = resolved
-	}
-	changes, err := vc.ChangedFiles()
-	return &changedFileScan{
-		vcs:     vc,
-		changes: changes,
-		cwd:     cwd,
-		nerd:    e.Options().NerdFonts,
-		err:     err,
-	}, true
-}
-
-func confirmDiscard(item *PickerItem) BufferOverlayComponent {
+func confirmDiscard(
+	e *view.Editor, item *PickerItem, discarded func(PickerTarget) tea.Cmd,
+) BufferOverlayComponent {
+	name := view.DocumentRelativeName(view.DocumentRelativeNameArgs{
+		Path:    item.Location.Target.Path,
+		BaseDir: loader.CanonicalPath(e.Cwd()),
+	})
 	question := i18n.Text(statusPickerDiscardKey, i18n.Vars{
-		"file": item.Display,
+		"file": name,
 	})
 	return newConfirmation(question, func(e *view.Editor) tea.Cmd {
 		vc := e.VersionControl()
@@ -276,7 +362,7 @@ func confirmDiscard(item *PickerItem) BufferOverlayComponent {
 			return nil
 		}
 		reloadRow(e, item)
-		return nil
+		return discarded(item.Location.Target)
 	}, true)
 }
 
@@ -313,24 +399,27 @@ func rowPaths(item *PickerItem) []string {
 	return paths
 }
 
-func changedFileSections() []*PickerItem {
+func changedFileSections(repo int) []*PickerItem {
+	base := repo * changedFileKinds
 	return []*PickerItem{
 		{
 			Display:     i18n.Text(statusPickerStagedKey),
-			Group:       changedFileStaged,
+			Group:       base + changedFileStaged,
 			Section:     true,
 			Collapsible: true,
 		},
 		{
 			Display:     i18n.Text(statusPickerUnstagedKey),
-			Group:       changedFileUnstaged,
+			Group:       base + changedFileUnstaged,
 			Section:     true,
 			Collapsible: true,
 		},
 	}
 }
 
-func changedFileHunks(vc view.VersionControl, fc view.FileChange) []view.DiffHunk {
+func changedFileHunks(
+	vc view.VersionControl, fc view.FileChange, open map[string]core.Rope,
+) []view.DiffHunk {
 	switch fc.Kind {
 	case view.FileChangeUntracked, view.FileChangeAdded,
 		view.FileChangeDeleted:
@@ -340,7 +429,7 @@ func changedFileHunks(vc view.VersionControl, fc view.FileChange) []view.DiffHun
 		if fc.Staged {
 			return vc.StagedDiffHunks(fc.Path)
 		}
-		return vc.UnstagedDiffHunks(fc.Path)
+		return vc.UnstagedDiffHunks(fc.Path, open)
 	}
 }
 

@@ -120,10 +120,10 @@ func (ec *EditorComponent) handleExternalFileChanged(
 	ec.syncEditorMessages()
 	cmds := []tea.Cmd{cx.fileWatcher.nextCmd(cx.Editor)}
 	if p := cx.pinnedPicker(); p != nil && pickerStateKey(p.component.state.source) == "" {
-		cmds = append(cmds, p.component.state.scheduleFileRefresh(msg.paths...))
+		cmds = append(cmds, p.component.state.scheduleFileRefresh(msg))
 	}
 	for _, p := range cx.picker.saved {
-		cmds = append(cmds, p.scheduleFileRefresh(msg.paths...))
+		cmds = append(cmds, p.scheduleFileRefresh(msg))
 	}
 	return consumed(), tea.Batch(cmds...)
 }

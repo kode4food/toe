@@ -37,13 +37,13 @@ func TestGitBatch(t *testing.T) {
 		git := new(vcs.Git)
 		t.Cleanup(git.Close)
 
-		text, err := git.IndexText(repo, path)
+		text, err := git.IndexText(vcs.WorkingDir(repo), path)
 		assert.NoError(t, err)
 		assert.Equal(t, "one\n", string(text))
 
 		testutil.WriteFile(t, path, []byte("two\n"))
-		assert.NoError(t, git.Stage(repo, path))
-		text, err = git.IndexText(repo, path)
+		assert.NoError(t, git.Stage(vcs.WorkingDir(repo), path))
+		text, err = git.IndexText(vcs.WorkingDir(repo), path)
 		assert.NoError(t, err)
 		assert.Equal(t, "two\n", string(text))
 	})
@@ -56,9 +56,9 @@ func TestGitBatch(t *testing.T) {
 		git := new(vcs.Git)
 		t.Cleanup(git.Close)
 
-		_, err := git.IndexText(repo, path)
+		_, err := git.IndexText(vcs.WorkingDir(repo), path)
 		assert.True(t, errors.Is(err, vcs.ErrGitCommand))
-		_, err = git.IndexText(repo, filepath.Join(repo, "a.txt"))
+		_, err = git.IndexText(vcs.WorkingDir(repo), filepath.Join(repo, "a.txt"))
 		assert.NoError(t, err)
 	})
 

@@ -132,7 +132,7 @@ func (s *Session) pullAllDiagnosticsAsync() {
 	}
 }
 
-func (s *Session) convertDiagnostics(
+func (*Session) convertDiagnostics(
 	provider string, doc *view.Document, diags []protocol.Diagnostic,
 	encoding protocol.PositionEncodingKind,
 ) []view.Diagnostic {

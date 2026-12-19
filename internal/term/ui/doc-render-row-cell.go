@@ -55,7 +55,7 @@ type rowFillArgs struct {
 	style tui.Style
 }
 
-func (r *renderedRow) writeFillToBuffer(args rowFillArgs) {
+func (*renderedRow) writeFillToBuffer(args rowFillArgs) {
 	if args.width <= 0 {
 		return
 	}

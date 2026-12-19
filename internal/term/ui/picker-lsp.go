@@ -96,7 +96,7 @@ func newLSPWorkspaceSymbolPicker(e *view.Editor) *Picker {
 }
 
 // PickerStateKey starts each location request with fresh picker state
-func (l *lspLocationSource) PickerStateKey() string {
+func (*lspLocationSource) PickerStateKey() string {
 	return ""
 }
 
@@ -165,7 +165,7 @@ func (l *lspLocationSource) Accept(item *PickerItem, action PickerAcceptAction) 
 }
 
 // Relocate moves the location with the edits to its document
-func (l *lspLocationSource) Relocate(item *PickerItem, edit *PickerEdit) {
+func (*lspLocationSource) Relocate(item *PickerItem, edit *PickerEdit) {
 	if _, ok := relocateLocation(item, edit); ok {
 		item.RelabelPathLine()
 	}
@@ -205,7 +205,7 @@ func (l *lspSymbolSource) Accept(item *PickerItem, action PickerAcceptAction) {
 }
 
 // Relocate moves the symbol with the edits to its document
-func (l *lspSymbolSource) Relocate(item *PickerItem, edit *PickerEdit) {
+func (*lspSymbolSource) Relocate(item *PickerItem, edit *PickerEdit) {
 	relocateLocation(item, edit)
 }
 

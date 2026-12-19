@@ -123,13 +123,19 @@ func (p *Picker) insertSections() {
 	out := make([]pickerMatch, 0, len(p.list.matched)+len(p.list.sections))
 	group := 0
 	var label *PickerItem
+	var heading *PickerItem
 	for i, m := range p.list.matched {
 		newGroup := m.depth == 0 && (i == 0 || m.item.Group != group)
 		if newGroup {
 			group = m.item.Group
 			label = p.sectionFor(group)
 		}
+		if newGroup && label != nil && label.Heading != nil && label.Heading != heading {
+			out = append(out, pickerMatch{item: label.Heading})
+			p.list.matchedSections++
+		}
 		if newGroup && label != nil {
+			heading = label.Heading
 			out = append(out, pickerMatch{item: label})
 			p.list.matchedSections++
 		}
@@ -182,6 +188,15 @@ func (p *Picker) sectionGlyph(expanded bool) string {
 	}
 }
 
+func (p *Picker) sectionGroup(key string) int {
+	for _, section := range p.list.sections {
+		if section.Key == key {
+			return section.Group
+		}
+	}
+	return -1
+}
+
 func (p *Picker) sectionFor(group int) *PickerItem {
 	for _, section := range p.list.sections {
 		if section.Group == group {
@@ -199,7 +214,8 @@ func (p *Picker) countInGroup(group int) {
 }
 
 func (p *Picker) isFolded(section *PickerItem) bool {
-	return section.Collapsible && p.list.query == "" && p.list.collapsed.Contains(section.Group)
+	return section.Collapsible && p.list.query == "" &&
+		p.list.collapsed.Contains(sectionKey(section))
 }
 
 func (p *Picker) cursorSection() *PickerItem {
@@ -256,12 +272,12 @@ func (p *Picker) foldSection(section *PickerItem, folded bool) {
 		return
 	}
 	if !folded {
-		p.list.collapsed.Remove(section.Group)
+		p.list.collapsed.Remove(sectionKey(section))
 	} else {
 		if p.list.collapsed == nil {
-			p.list.collapsed = set.Set[int]{}
+			p.list.collapsed = set.Set[string]{}
 		}
-		p.list.collapsed.Add(section.Group)
+		p.list.collapsed.Add(sectionKey(section))
 	}
 	p.rebuildMatches()
 	p.selectSection(section.Group)

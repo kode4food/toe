@@ -124,7 +124,8 @@ language-servers = ["session-test"]
 	t.Setenv("XDG_CONFIG_HOME", root)
 }
 
-func (s *watchServer) Initialize(
+// Initialize selects UTF-8 document positions
+func (*watchServer) Initialize(
 	context.Context, *protocol.InitializeParams,
 ) (*protocol.InitializeResult, error) {
 	return &protocol.InitializeResult{

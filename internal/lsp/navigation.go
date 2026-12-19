@@ -220,7 +220,7 @@ func (s *Session) viewLocations(client *Client, locations []protocol.Location) [
 	return out
 }
 
-func (s *Session) viewLocation(client *Client, loc protocol.Location) (view.Location, bool) {
+func (*Session) viewLocation(client *Client, loc protocol.Location) (view.Location, bool) {
 	if !loc.URI.IsFile() {
 		return view.Location{}, false
 	}

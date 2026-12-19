@@ -17,6 +17,7 @@ type (
 	// blobs are keyed by object id, which addresses content, so cached blobs never go stale
 	gitRepo struct {
 		root      string
+		common    string
 		index     string
 		stat      os.FileInfo
 		batch     *catFile

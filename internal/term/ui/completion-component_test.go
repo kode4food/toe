@@ -40,23 +40,28 @@ type completionController struct {
 	triggerEmpty        bool
 }
 
-func (c *completionController) RestartLanguageServers(*view.Document, []string) ([]string, error) {
+// RestartLanguageServers reports no restarted servers
+func (*completionController) RestartLanguageServers(*view.Document, []string) ([]string, error) {
 	return nil, nil
 }
 
-func (c *completionController) StopLanguageServers(*view.Document, []string) ([]string, error) {
+// StopLanguageServers reports no stopped servers
+func (*completionController) StopLanguageServers(*view.Document, []string) ([]string, error) {
 	return nil, nil
 }
 
-func (c *completionController) ExecuteWorkspaceCommand(*view.Document, string, []string) error {
+// ExecuteWorkspaceCommand accepts a command without running it
+func (*completionController) ExecuteWorkspaceCommand(*view.Document, string, []string) error {
 	return nil
 }
 
-func (c *completionController) WorkspaceCommands(*view.Document) []string {
+// WorkspaceCommands reports no available commands
+func (*completionController) WorkspaceCommands(*view.Document) []string {
 	return nil
 }
 
-func (c *completionController) LanguageServerNames(*view.Document) []string {
+// LanguageServerNames reports no active servers
+func (*completionController) LanguageServerNames(*view.Document) []string {
 	return nil
 }
 
@@ -176,75 +181,87 @@ func (c *completionController) TriggerSignatureHelp(
 	return c.SignatureHelp(doc, viewID)
 }
 
-func (c *completionController) GotoDeclaration(*view.Document, view.Id) ([]view.Location, error) {
+// GotoDeclaration returns no declaration locations
+func (*completionController) GotoDeclaration(*view.Document, view.Id) ([]view.Location, error) {
 	return nil, nil
 }
 
-func (c *completionController) GotoDefinition(*view.Document, view.Id) ([]view.Location, error) {
+// GotoDefinition returns no definition locations
+func (*completionController) GotoDefinition(*view.Document, view.Id) ([]view.Location, error) {
 	return nil, nil
 }
 
-func (c *completionController) GotoTypeDefinition(
-	*view.Document, view.Id,
-) ([]view.Location, error) {
+// GotoTypeDefinition returns no type locations
+func (*completionController) GotoTypeDefinition(*view.Document, view.Id) ([]view.Location, error) {
 	return nil, nil
 }
 
-func (c *completionController) GotoImplementation(
-	*view.Document, view.Id,
-) ([]view.Location, error) {
+// GotoImplementation returns no implementation locations
+func (*completionController) GotoImplementation(*view.Document, view.Id) ([]view.Location, error) {
 	return nil, nil
 }
 
-func (c *completionController) GotoReference(*view.Document, view.Id) ([]view.Location, error) {
+// GotoReference returns no references
+func (*completionController) GotoReference(*view.Document, view.Id) ([]view.Location, error) {
 	return nil, nil
 }
 
-func (c *completionController) RenameSymbolPrefill(*view.Document, view.Id) (string, error) {
+// RenameSymbolPrefill leaves the rename prompt empty
+func (*completionController) RenameSymbolPrefill(*view.Document, view.Id) (string, error) {
 	return "", nil
 }
 
-func (c *completionController) RenameSymbol(*view.Document, view.Id, string) error {
+// RenameSymbol accepts a rename without editing the document
+func (*completionController) RenameSymbol(*view.Document, view.Id, string) error {
 	return nil
 }
 
-func (c *completionController) CodeActions(*view.Document, view.Id) ([]view.CodeAction, error) {
+// CodeActions returns no available actions
+func (*completionController) CodeActions(*view.Document, view.Id) ([]view.CodeAction, error) {
 	return nil, nil
 }
 
-func (c *completionController) ApplyCodeAction(*view.Document, view.Id, view.CodeAction) error {
+// ApplyCodeAction accepts an action without editing the document
+func (*completionController) ApplyCodeAction(*view.Document, view.Id, view.CodeAction) error {
 	return nil
 }
 
-func (c *completionController) DocumentHighlights(
+// DocumentHighlights returns no highlighted ranges
+func (*completionController) DocumentHighlights(
 	*view.Document, view.Id,
 ) ([]view.DocumentHighlight, error) {
 	return nil, nil
 }
 
-func (c *completionController) DocumentLinks(*view.Document) ([]view.DocumentLink, error) {
+// DocumentLinks returns no links
+func (*completionController) DocumentLinks(*view.Document) ([]view.DocumentLink, error) {
 	return nil, nil
 }
 
-func (c *completionController) ResolveDocumentLink(
+// ResolveDocumentLink returns the link unchanged
+func (*completionController) ResolveDocumentLink(
 	_ *view.Document, link view.DocumentLink,
 ) (view.DocumentLink, error) {
 	return link, nil
 }
 
-func (c *completionController) FormatDocument(*view.Document, view.Id) error {
+// FormatDocument leaves the document unchanged
+func (*completionController) FormatDocument(*view.Document, view.Id) error {
 	return nil
 }
 
-func (c *completionController) FormatSelection(*view.Document, view.Id) error {
+// FormatSelection leaves the selection unchanged
+func (*completionController) FormatSelection(*view.Document, view.Id) error {
 	return nil
 }
 
-func (c *completionController) DocumentSymbols(*view.Document) ([]view.Symbol, error) {
+// DocumentSymbols returns no document symbols
+func (*completionController) DocumentSymbols(*view.Document) ([]view.Symbol, error) {
 	return nil, nil
 }
 
-func (c *completionController) WorkspaceSymbols(*view.Document, string) ([]view.Symbol, error) {
+// WorkspaceSymbols returns no workspace symbols
+func (*completionController) WorkspaceSymbols(*view.Document, string) ([]view.Symbol, error) {
 	return nil, nil
 }
 

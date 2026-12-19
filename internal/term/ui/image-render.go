@@ -138,7 +138,7 @@ func (r *renderPass) renderImageLoading(buf *tui.Buffer, area geom.Area, th *the
 	r.renderImageMessage(buf, area, i18n.StatusImageLoading, th)
 }
 
-func (r *renderPass) renderImageMessage(
+func (*renderPass) renderImageMessage(
 	buf *tui.Buffer, area geom.Area, key i18n.Key, th *theme.Theme,
 ) {
 	style := th.Get("ui.text")

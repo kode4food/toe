@@ -84,7 +84,7 @@ func (m *listMenu) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea.Cmd) 
 }
 
 // Cursor leaves the cursor to the layer below
-func (m *listMenu) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
+func (*listMenu) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
 }
 
@@ -255,7 +255,7 @@ func (m *listMenu) scrollbarImageCmd(cx *Context) tea.Cmd {
 	return m.bar.rendered.displayCmd(cx.images, m.barPlacement(cx).id)
 }
 
-func (m *listMenu) barPlacement(cx *Context) scrollbarPlacement {
+func (*listMenu) barPlacement(cx *Context) scrollbarPlacement {
 	return scrollbarPlacement{
 		images: cx.images,
 		redraw: cx.Editor.Tree(),

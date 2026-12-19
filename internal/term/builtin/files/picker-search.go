@@ -83,7 +83,7 @@ func (g *globalSearchSource) Accept(item *ui.PickerItem, action ui.PickerAcceptA
 }
 
 // Relocate relabels the match with its line after edits to its file
-func (g *globalSearchSource) Relocate(item *ui.PickerItem, _ *ui.PickerEdit) {
+func (*globalSearchSource) Relocate(item *ui.PickerItem, _ *ui.PickerEdit) {
 	item.RelabelPathLine()
 }
 

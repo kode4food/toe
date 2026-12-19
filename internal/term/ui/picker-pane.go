@@ -31,7 +31,7 @@ var (
 func (p *pickerPane) ID() view.Id { return p.id }
 
 // Path returns the pane's document path, which is empty for a picker
-func (p *pickerPane) Path() string { return "" }
+func (*pickerPane) Path() string { return "" }
 
 // SetID assigns the pane's split tree identity
 func (p *pickerPane) SetID(id view.Id) { p.id = id }
@@ -50,7 +50,7 @@ func (p *pickerPane) MarkDirty() {
 }
 
 // Mode returns the picker pane's mode
-func (p *pickerPane) Mode() view.Mode { return view.ModePicker }
+func (*pickerPane) Mode() view.Mode { return view.ModePicker }
 
 // SaveSession stores the pinned picker
 func (p *pickerPane) SaveSession(w *view.SessionWriter) {
@@ -60,7 +60,7 @@ func (p *pickerPane) SaveSession(w *view.SessionWriter) {
 }
 
 // Split returns an error because a pinned picker occupies a single pane
-func (p *pickerPane) Split() (view.Pane, error) { return nil, view.ErrCannotSplit }
+func (*pickerPane) Split() (view.Pane, error) { return nil, view.ErrCannotSplit }
 
 // Discard saves the pinned picker's state and releases its file watcher
 func (p *pickerPane) Discard() {
@@ -219,6 +219,8 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 		return ignored(), nil
 	}
 	switch msg := msg.(type) {
+	case pickerSnapshotRefreshMsg:
+		return p.component.HandleEvent(cx, msg)
 	case tea.KeyPressMsg:
 		k := FromTeaKey(msg)
 		prefix := k.Mods == command.ModCtrl && (k.Code.Char == 'w' || k.Code.Char == '\\')

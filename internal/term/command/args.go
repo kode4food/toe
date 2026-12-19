@@ -253,7 +253,7 @@ func (p *ParseError) Error() string {
 }
 
 // Is matches the shared command-line parse sentinel
-func (p *ParseError) Is(target error) bool {
+func (*ParseError) Is(target error) bool {
 	return target == ErrCommandLineParse
 }
 

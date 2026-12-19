@@ -16,6 +16,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/loader"
 	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/command"
@@ -44,7 +45,7 @@ type (
 		sections        []*PickerItem
 		matched         []pickerMatch
 		matchedSections int
-		collapsed       set.Set[int]
+		collapsed       set.Set[string]
 		groupCounts     map[int]int
 		sectionLabels   map[int]string
 		hidden          int
@@ -71,7 +72,17 @@ type (
 		dynamicGen  int
 		dynamicStop StopFunc
 		refreshGen  int
+		splitGen    int
+		stopped     bool
+		stale       bool
+		queued      []command.KeyEvent
 		pending     set.Set[string]
+		// a source action's refresh is in flight; whichever refresh lands next moves the selection
+		action bool
+		// a split refresh runs one fetch at a time; requests made meanwhile collapse into one more
+		fetching     bool
+		refetch      bool
+		refetchMoves bool
 
 		wantTarget   PickerTarget
 		wantSet      bool
@@ -83,6 +94,17 @@ type (
 		PickerSource
 		Items() ([]*PickerItem, bool)
 	}
+
+	// SplitSnapshotPickerSource refreshes in the background without reading editor state there:
+	// FetchItems captures that state on the UI thread and returns the fetch that builds the rows.
+	// It has no branches
+	SplitSnapshotPickerSource interface {
+		SnapshotPickerSource
+		FetchItems() PickerFetch
+	}
+
+	// PickerFetch builds a split refresh's rows off the UI thread
+	PickerFetch func() ([]*PickerItem, error)
 
 	// PickerFunc constructs a Picker from the editor
 	PickerFunc func(e *view.Editor) *Picker
@@ -153,9 +175,11 @@ type (
 	// picker's own keys and before a typable key extends the query
 	PickerKeySource interface {
 		PickerSource
-		// HandleKey acts on a key, reporting whether it did. Any overlay it returns is pushed above
-		// the picker, such as a confirmation
-		HandleKey(*PickerItem, command.KeyEvent) (BufferOverlayComponent, bool)
+		// HandleKey reports whether it acted. A confirmation reports the removed target
+		// only after a successful discard
+		HandleKey(
+			*PickerItem, command.KeyEvent, func(PickerTarget) tea.Cmd,
+		) (BufferOverlayComponent, bool)
 	}
 
 	// NavigablePickerSource can replace the current picker from a selected row
@@ -164,8 +188,9 @@ type (
 		Navigate(*PickerItem) PickerFunc
 	}
 
-	// PickerItem is a single row shown in the picker list. A Section row labels the group its Group
-	// ordinal names. It never matches a query, and the cursor skips it unless it is Collapsible
+	// PickerItem is a single row shown in the picker list. A Section row labels its Group,
+	// never matches and is skipped unless Collapsible. Its Heading is drawn above it
+	// whenever it differs from the previous section's
 	PickerItem struct {
 		Display     string
 		Columns     []string
@@ -176,6 +201,8 @@ type (
 		Group       int
 		Section     bool
 		Collapsible bool
+		Heading     *PickerItem
+		Key         string // a section's session identity when its Group shifts between loads
 		Directory   bool
 
 		LoadChildren func() ([]*PickerItem, bool)
@@ -281,16 +308,19 @@ type (
 	pickerSnapshotRefreshMsg struct {
 		picker     *Picker
 		rows       map[PickerTarget][]*PickerItem
+		err        error
 		generation int
+		keepFile   bool
+		split      bool
 	}
 )
-
-const pickerDynamicDelay = 275 * time.Millisecond
 
 const (
 	PickerAcceptReplace PickerAcceptAction = iota
 	PickerAcceptHorizontalSplit
 	PickerAcceptVerticalSplit
+
+	pickerDynamicDelay = 275 * time.Millisecond
 )
 
 // NewPicker constructs a Picker for the given source, triggering Load immediately. The returned
@@ -423,6 +453,14 @@ func (p *Picker) initLoad() {
 
 func (p *Picker) stop() {
 	p.load.dynamicGen++
+	p.load.refreshGen++
+	p.load.splitGen++
+	p.load.stopped = true
+	p.load.refetch = false
+	p.load.refetchMoves = false
+	p.load.fetching = false
+	p.load.pending = nil
+	p.finishSplit()
 	if p.load.cancel != nil {
 		p.load.cancel()
 	}
@@ -454,6 +492,11 @@ func (p *Picker) loadItems() tea.Cmd {
 	} else {
 		p.resetMatchesFromItems()
 	}
+	if split, ok := p.source.(SplitSnapshotPickerSource); ok && feed == nil {
+		cmd := p.splitRefreshCmd(split, false)
+		p.load.loading = cmd != nil || p.load.fetching
+		return cmd
+	}
 	if feed == nil {
 		p.load.loading = false
 		return nil
@@ -467,6 +510,10 @@ func (p *Picker) loadItems() tea.Cmd {
 }
 
 func (p *Picker) reload() tea.Cmd {
+	p.load.splitGen++
+	p.load.refreshGen++
+	p.load.pending = nil
+	p.finishSplit()
 	p.load.cancel()
 	// a reload landing mid-refill would otherwise capture whatever row the half-filled list is
 	// sitting on, losing the row the user chose
@@ -496,17 +543,25 @@ func (p *Picker) selectTarget(target PickerTarget) bool {
 	return false
 }
 
-func (p *Picker) scheduleFileRefresh(paths ...string) tea.Cmd {
+func (p *Picker) scheduleFileRefresh(msg externalFileChangedMsg) tea.Cmd {
 	switch p.source.(type) {
 	case FileBackedPickerSource, SnapshotPickerSource:
 	default:
 		return nil
 	}
-	if p.load.pending == nil {
+	scheduled := p.load.pending != nil
+	if !scheduled {
 		p.load.pending = set.Set[string]{}
 	}
-	for _, path := range paths {
+	if msg.git {
+		p.clearPreviewCache()
+	}
+	for _, path := range msg.paths {
 		p.load.pending.Add(path)
+	}
+	// A continuous stream of writes must still let a split picker start its next scan
+	if _, ok := p.source.(SplitSnapshotPickerSource); ok && scheduled {
+		return nil
 	}
 	p.load.refreshGen++
 	gen := p.load.refreshGen
@@ -521,12 +576,15 @@ func (p *Picker) scheduleFileRefresh(paths ...string) tea.Cmd {
 
 func (p *Picker) flushFileChanges() tea.Cmd {
 	pending := p.load.pending
+	if _, ok := p.source.(SplitSnapshotPickerSource); ok {
+		p.load.pending = nil
+	}
 	for path := range pending {
 		p.preview.cache.invalidatePath(path)
 	}
 	src, ok := p.source.(FileBackedPickerSource)
 	if !ok {
-		return p.refreshItemsCmd(pending)
+		return p.refreshItemsCmd(pending, true)
 	}
 	p.load.pending = nil
 	for path := range pending {
@@ -545,7 +603,10 @@ func (p *Picker) flushFileChanges() tea.Cmd {
 	return nil
 }
 
-func (p *Picker) refreshItemsCmd(paths set.Set[string]) tea.Cmd {
+func (p *Picker) refreshItemsCmd(paths set.Set[string], keepFile bool) tea.Cmd {
+	if split, ok := p.source.(SplitSnapshotPickerSource); ok {
+		return p.splitRefreshCmd(split, keepFile)
+	}
 	src, ok := p.source.(SnapshotPickerSource)
 	if !ok {
 		return nil
@@ -568,8 +629,104 @@ func (p *Picker) refreshItemsCmd(paths set.Set[string]) tea.Cmd {
 			picker:     p,
 			rows:       loadPickerRows(loads),
 			generation: gen,
+			keepFile:   keepFile,
 		}
 	}
+}
+
+func (p *Picker) splitRefreshCmd(src SplitSnapshotPickerSource, keepFile bool) tea.Cmd {
+	if p.load.stopped {
+		return nil
+	}
+	if p.load.fetching {
+		p.load.refetch = true
+		p.load.refetchMoves = p.load.refetchMoves || !keepFile
+		return nil
+	}
+	fetch := src.FetchItems()
+	if fetch == nil {
+		p.finishSplit()
+		p.load.stale = true
+		return nil
+	}
+	p.load.fetching = true
+	gen := p.load.splitGen
+	return func() tea.Msg {
+		rows := map[PickerTarget][]*PickerItem{}
+		items, err := fetch()
+		if err == nil {
+			rows[PickerTarget{}] = items
+		}
+		return pickerSnapshotRefreshMsg{
+			picker:     p,
+			rows:       rows,
+			err:        err,
+			generation: gen,
+			keepFile:   keepFile,
+			split:      true,
+		}
+	}
+}
+
+func (p *Picker) handleSnapshot(msg pickerSnapshotRefreshMsg) tea.Cmd {
+	if !msg.split && msg.generation == p.load.refreshGen {
+		p.load.pending = nil
+		p.applySnapshot(msg.rows, msg.keepFile)
+	}
+	if !msg.split || p.load.stopped {
+		return nil
+	}
+	p.load.fetching = false
+	if msg.generation == p.load.splitGen {
+		p.completeSplit(&msg)
+	}
+	if !p.load.refetch {
+		return nil
+	}
+	keepFile := !p.load.refetchMoves
+	p.load.refetch = false
+	p.load.refetchMoves = false
+	return p.refreshItemsCmd(nil, keepFile)
+}
+
+func (p *Picker) completeSplit(msg *pickerSnapshotRefreshMsg) {
+	p.load.stale = msg.err != nil
+	if msg.err != nil {
+		p.finishSplit()
+		p.editor.SetStatusMsg(i18n.ErrorText(msg.err))
+		return
+	}
+	p.load.loading = false
+	p.applySnapshot(msg.rows, msg.keepFile)
+}
+
+func (p *Picker) finishSplit() {
+	p.load.loading = false
+	p.load.action = false
+	p.load.queued = nil
+}
+
+func (p *Picker) refreshAfterAction() tea.Cmd {
+	if _, ok := p.source.(SplitSnapshotPickerSource); ok {
+		p.load.action = true
+		p.load.splitGen++
+		return p.refreshItemsCmd(nil, false)
+	}
+	p.clearPreviewCache()
+	p.refreshItems(false)
+	p.ensureCursorVisible()
+	return nil
+}
+
+func (p *Picker) refreshSnapshot() tea.Cmd {
+	if _, ok := p.source.(SplitSnapshotPickerSource); ok {
+		p.load.splitGen++
+		p.load.loading = true
+		p.load.stale = false
+		return p.refreshItemsCmd(nil, false)
+	}
+	p.refreshItems(false)
+	return nil
 }
 
 func (p *Picker) refreshItems(keepFile bool) {

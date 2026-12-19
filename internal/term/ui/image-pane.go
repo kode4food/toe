@@ -174,7 +174,7 @@ func (p *ImagePane) HandleEvent(cx *Context, msg tea.Msg) (EventResult, bool) {
 }
 
 // Cursor reports that an image pane shows no text cursor
-func (p *ImagePane) Cursor(*Context) (tea.Cursor, bool) {
+func (*ImagePane) Cursor(*Context) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
 }
 
@@ -214,7 +214,7 @@ func (p *ImagePane) ConsumeDirty() bool {
 }
 
 // Mode reports image mode
-func (p *ImagePane) Mode() view.Mode {
+func (*ImagePane) Mode() view.Mode {
 	return view.ModeImage
 }
 
@@ -316,11 +316,11 @@ func (p *ImagePane) Split() (view.Pane, error) {
 }
 
 // Discard releases this displaced image pane
-func (p *ImagePane) Discard() {
+func (*ImagePane) Discard() {
 }
 
 // Shutdown releases external resources owned by this pane
-func (p *ImagePane) Shutdown() {
+func (*ImagePane) Shutdown() {
 }
 
 func (p *ImagePane) wheelZoom(button tea.MouseButton) (EventResult, bool) {

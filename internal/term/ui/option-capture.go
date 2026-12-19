@@ -106,7 +106,7 @@ func (o *optionCapture) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea.
 }
 
 // Cursor leaves the cursor to the layer below
-func (o *optionCapture) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
+func (*optionCapture) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
 }
 
@@ -172,7 +172,7 @@ func (o *optionCapture) handleKey(cx *Context, k command.KeyEvent) (EventResult,
 	return consumed(), nil
 }
 
-func (o *optionCapture) answer(cx *Context, opt captureOption) (EventResult, tea.Cmd) {
+func (*optionCapture) answer(cx *Context, opt captureOption) (EventResult, tea.Cmd) {
 	if opt.choose == nil {
 		return consumedWith(popLayer), nil
 	}

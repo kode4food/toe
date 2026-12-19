@@ -106,7 +106,7 @@ func (o *overlayBuf) markDirty() {
 	o.dirty = true
 }
 
-func (o *dismissibleOverlay) dismissOverlay() (EventResult, tea.Cmd) {
+func (*dismissibleOverlay) dismissOverlay() (EventResult, tea.Cmd) {
 	return ignoredWith(popLayer), nil
 }
 

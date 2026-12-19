@@ -35,7 +35,7 @@ func newHoverComponent(ec *EditorComponent, anchor hoverAnchor, text string) *ho
 }
 
 // HandleEvent dismisses the popup on any key or click
-func (h *hoverComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.Cmd) {
+func (*hoverComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.Cmd) {
 	key, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return ignored(), nil
@@ -49,7 +49,7 @@ func (h *hoverComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.
 }
 
 // Cursor leaves the cursor to the layer below
-func (h *hoverComponent) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
+func (*hoverComponent) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
 }
 

@@ -111,7 +111,7 @@ func (s *SyntaxError) Error() string {
 }
 
 // Is matches the shared command-line parse sentinel
-func (s *SyntaxError) Is(target error) bool {
+func (*SyntaxError) Is(target error) bool {
 	return target == ErrCommandLineParse
 }
 

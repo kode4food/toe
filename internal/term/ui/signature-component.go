@@ -79,7 +79,7 @@ func (s *signatureHelpComponent) HandleEvent(cx *Context, msg tea.Msg) (EventRes
 }
 
 // Cursor leaves the cursor to the layer below
-func (s *signatureHelpComponent) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
+func (*signatureHelpComponent) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
 }
 

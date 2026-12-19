@@ -89,7 +89,8 @@ func TestSession(t *testing.T) {
 		s := vcs.Attach(e)
 		defer s.Close()
 
-		changes, err := s.ChangedFiles()
+		ws, err := s.ChangedFiles(e.Cwd(), e.UnsavedBuffers())
+		changes := ws.Files
 		assert.NoError(t, err)
 		assert.Len(t, changes, 1)
 		assert.Equal(t, view.FileChangeUntracked, changes[0].Kind)
@@ -198,7 +199,8 @@ func TestSession(t *testing.T) {
 				assert.True(t, doc.Modified())
 			}
 
-			changes, err := s.ChangedFiles()
+			ws, err := s.ChangedFiles(e.Cwd(), e.UnsavedBuffers())
+			changes := ws.Files
 			assert.NoError(t, err)
 			staged := 0
 			unstaged := 0
@@ -215,6 +217,75 @@ func TestSession(t *testing.T) {
 			assert.Equal(t, tc.wantUnstaged, unstaged)
 		})
 	}
+
+	t.Run("buffer edit in a sub-repo", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: creates Git repositories")
+		}
+		root, err := filepath.EvalSymlinks(t.TempDir())
+		assert.NoError(t, err)
+		var path string
+		for _, name := range []string{"alpha", "beta"} {
+			dir := filepath.Join(root, name)
+			assert.NoError(t, os.MkdirAll(dir, 0o755))
+			testutil.RunGit(t, dir, "init", "-b", "main")
+			testutil.RunGit(t, dir, "config", "user.email", "toe@example.com")
+			testutil.RunGit(t, dir, "config", "user.name", "toe")
+			testutil.RunGit(t, dir, "config", "commit.gpgsign", "false")
+			path = testutil.GitCommitFile(t, dir, "a.txt", []byte("base\n"))
+		}
+
+		e := view.NewEditor(root)
+		s := vcs.Attach(e)
+		defer s.Close()
+		_, err = e.OpenFile(path)
+		assert.NoError(t, err)
+		doc := e.FocusedDocument()
+		assert.NotNil(t, doc)
+		rope := doc.Text()
+		assert.NoError(t,
+			e.Apply(core.NewTransaction(rope).WithChanges(mustChangeSet(t, rope, "edit\n"))),
+		)
+
+		ws, err := s.ChangedFiles(e.Cwd(), e.UnsavedBuffers())
+		assert.NoError(t, err)
+		assert.Len(t, ws.Repos, 2)
+		if !assert.Len(t, ws.Files, 1) {
+			return
+		}
+		assert.Equal(t, path, ws.Files[0].Path)
+		assert.Equal(t, filepath.Join(root, "beta"), ws.Files[0].Repo)
+	})
+
+	t.Run("sub-repo diffs against its index", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: creates Git repositories")
+		}
+		root, err := filepath.EvalSymlinks(t.TempDir())
+		assert.NoError(t, err)
+		var path string
+		for _, name := range []string{"alpha", "beta"} {
+			dir := filepath.Join(root, name)
+			assert.NoError(t, os.MkdirAll(dir, 0o755))
+			testutil.RunGit(t, dir, "init", "-b", "main")
+			testutil.RunGit(t, dir, "config", "user.email", "toe@example.com")
+			testutil.RunGit(t, dir, "config", "user.name", "toe")
+			testutil.RunGit(t, dir, "config", "commit.gpgsign", "false")
+			path = testutil.GitCommitFile(t, dir, "a.txt", []byte("one\n"))
+		}
+		testutil.WriteFile(t, path, []byte("two\n"))
+		testutil.RunGit(t, filepath.Dir(path), "add", "a.txt")
+
+		e := view.NewEditor(root)
+		s := vcs.Attach(e)
+		defer s.Close()
+
+		// staged and working copies match, so only a head-based diff would find hunks
+		assert.Empty(t, s.UnstagedDiffHunks(path, nil))
+		open := map[string]core.Rope{path: core.NewRope("three\n")}
+		assert.NotEmpty(t, s.UnstagedDiffHunks(path, open))
+		assert.NotEmpty(t, s.StagedDiffHunks(path))
+	})
 
 	t.Run("ignored file stays out", func(t *testing.T) {
 		repo, err := filepath.EvalSymlinks(testutil.GitRepo(t))
@@ -236,7 +307,8 @@ func TestSession(t *testing.T) {
 			e.Apply(core.NewTransaction(rope).WithChanges(mustChangeSet(t, rope, "two\n"))),
 		)
 
-		changes, err := s.ChangedFiles()
+		ws, err := s.ChangedFiles(e.Cwd(), e.UnsavedBuffers())
+		changes := ws.Files
 		assert.NoError(t, err)
 		assert.Empty(t, changes)
 	})
@@ -261,7 +333,8 @@ func TestSession(t *testing.T) {
 		assert.NoError(t, e.Apply(tx))
 		waitHunks(t, s, doc)
 
-		changes, err := s.ChangedFiles()
+		ws, err := s.ChangedFiles(e.Cwd(), e.UnsavedBuffers())
+		changes := ws.Files
 		assert.NoError(t, err)
 		assert.Empty(t, changes)
 	})
@@ -374,10 +447,10 @@ func TestSession(t *testing.T) {
 
 		assert.Equal(t, []view.DiffHunk{
 			{BaseFrom: 1, BaseTo: 2, From: 1, To: 2},
-		}, s.UnstagedDiffHunks(path))
+		}, s.UnstagedDiffHunks(path, nil))
 		assert.NoError(t, os.Remove(path))
-		assert.Nil(t, s.UnstagedDiffHunks(path))
-		assert.Nil(t, s.UnstagedDiffHunks(filepath.Join(repo, "nope.txt")))
+		assert.Nil(t, s.UnstagedDiffHunks(path, nil))
+		assert.Nil(t, s.UnstagedDiffHunks(filepath.Join(repo, "nope.txt"), nil))
 	})
 
 	t.Run("serves base text for unopened paths", func(t *testing.T) {
@@ -401,7 +474,7 @@ func TestSession(t *testing.T) {
 		e := view.NewEditor(t.TempDir())
 		s := vcs.Attach(e)
 		defer s.Close()
-		_, err := s.ChangedFiles()
+		_, err := s.ChangedFiles(e.Cwd(), e.UnsavedBuffers())
 		assert.Error(t, err)
 	})
 }

@@ -34,6 +34,10 @@ The same changes are marked on the scrollbar, including the ones scrolled off sc
 
 Use `Space+g` or `:changed-file-picker` to list changed workspace files and preview their diffs.
 
+If the workspace is inside a Git repository, toe lists that repository’s changes. Otherwise it looks for repositories up to two folders below the workspace, skipping hidden folders and stopping at each repository.
+
+When toe finds multiple repositories, each one with changes gets a heading. You can collapse Staged Changes and Changes independently for each repository. Saved sessions remember those choices by repository path.
+
 Each entry carries its change status. With `nerd-fonts` disabled, the short label in the second column is shown instead of the glyph:
 
 | Status | Plain | Meaning |

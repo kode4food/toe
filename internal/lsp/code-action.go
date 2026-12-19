@@ -167,7 +167,7 @@ func (s *Session) resolveCodeAction(
 	return resolved, nil
 }
 
-func (s *Session) codeActionDiagnostics(
+func (*Session) codeActionDiagnostics(
 	doc *view.Document, r core.Range, enc protocol.PositionEncodingKind,
 ) []protocol.Diagnostic {
 	var out []protocol.Diagnostic

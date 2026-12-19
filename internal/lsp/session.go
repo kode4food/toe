@@ -160,7 +160,7 @@ func (s *Session) PublishDiagnostics(
 }
 
 // Configuration answers the server's request for settings
-func (h *clientHandler) Configuration(
+func (*clientHandler) Configuration(
 	_ context.Context, params *protocol.ConfigurationParams,
 ) ([]protocol.LSPAny, error) {
 	out := make([]protocol.LSPAny, len(params.Items))
@@ -205,36 +205,36 @@ func (h *clientHandler) Progress(_ context.Context, params *protocol.ProgressPar
 }
 
 // LogTrace receives a server trace message
-func (h *clientHandler) LogTrace(context.Context, *protocol.LogTraceParams) error {
+func (*clientHandler) LogTrace(context.Context, *protocol.LogTraceParams) error {
 	return nil
 }
 
 // ShowMessage receives a message the server wants displayed
-func (h *clientHandler) ShowMessage(context.Context, *protocol.ShowMessageParams) error {
+func (*clientHandler) ShowMessage(context.Context, *protocol.ShowMessageParams) error {
 	return nil
 }
 
 // ShowMessageRequest receives a message the server wants answered
-func (h *clientHandler) ShowMessageRequest(
+func (*clientHandler) ShowMessageRequest(
 	context.Context, *protocol.ShowMessageRequestParams,
 ) (*protocol.MessageActionItem, error) {
 	return nil, nil
 }
 
 // LogMessage receives a message the server wants logged
-func (h *clientHandler) LogMessage(context.Context, *protocol.LogMessageParams) error {
+func (*clientHandler) LogMessage(context.Context, *protocol.LogMessageParams) error {
 	return nil
 }
 
 // ShowDocument receives the server's request to open a document
-func (h *clientHandler) ShowDocument(
+func (*clientHandler) ShowDocument(
 	context.Context, *protocol.ShowDocumentParams,
 ) (*protocol.ShowDocumentResult, error) {
 	return &protocol.ShowDocumentResult{}, nil
 }
 
 // Telemetry discards the server's telemetry events
-func (h *clientHandler) Telemetry(context.Context, protocol.LSPAny) error {
+func (*clientHandler) Telemetry(context.Context, protocol.LSPAny) error {
 	return nil
 }
 

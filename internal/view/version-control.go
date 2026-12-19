@@ -1,6 +1,10 @@
 package view
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/kode4food/toe/internal/core"
+)
 
 type (
 	// VersionControl exposes version-control state to commands, pickers, and rendering.
@@ -17,9 +21,8 @@ type (
 		// workspace file
 		StagedDiffHunks(path string) []DiffHunk
 
-		// UnstagedDiffHunks computes hunks between the staged and current contents of a workspace
-		// file
-		UnstagedDiffHunks(path string) []DiffHunk
+		// UnstagedDiffHunks compares the index to a captured buffer or the file on disk
+		UnstagedDiffHunks(path string, open map[string]core.Rope) []DiffHunk
 
 		// HeadText returns the head text of an arbitrary workspace file, empty when it has none.
 		// It returns ErrVCSBlobTooLarge when the snapshot exceeds the read limit
@@ -33,8 +36,12 @@ type (
 		// the document
 		HeadName(*Document) (string, bool)
 
-		// ChangedFiles lists workspace files that differ from the head
-		ChangedFiles() ([]FileChange, error)
+		// Repos returns watch locations for cwd without consulting the editor
+		Repos(cwd string) []Repository
+
+		// ChangedFiles lists workspace changes including unsaved buffers, without reading editor
+		// state
+		ChangedFiles(cwd string, buffers []BufferText) (WorkspaceChanges, error)
 
 		// Stage adds the working-tree state of path to the staging area
 		Stage(path string) error
@@ -65,12 +72,33 @@ type (
 		To       int
 	}
 
+	// Repository identifies a working tree and its private and shared metadata directories
+	Repository struct {
+		Root     string
+		Metadata string
+		Common   string
+	}
+
+	// BufferText is an open document's path and its current, possibly unsaved, text
+	BufferText struct {
+		Path string
+		Text core.Rope
+	}
+
+	// WorkspaceChanges is every repository root the workspace spans, changed or not, and the file
+	// changes found in them
+	WorkspaceChanges struct {
+		Repos []string
+		Files []FileChange
+	}
+
 	// FileChange describes one change to one file reported by version control. A file edited both
 	// in the index and the working tree yields two changes, one per stage
 	FileChange struct {
 		Kind     FileChangeKind
 		Path     string
-		FromPath string // original path, set only for FileChangeRenamed
+		FromPath string
+		Repo     string
 		Staged   bool
 	}
 

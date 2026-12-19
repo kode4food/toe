@@ -195,7 +195,7 @@ type makeDirItemArgs struct {
 	path    string
 }
 
-func (f *fileExplorerSource) makeDirItem(args makeDirItemArgs) *ui.PickerItem {
+func (*fileExplorerSource) makeDirItem(args makeDirItemArgs) *ui.PickerItem {
 	return args.slab.Add(ui.PickerItem{
 		Display:     args.display,
 		Columns:     []string{args.display},
@@ -208,7 +208,7 @@ func (f *fileExplorerSource) makeDirItem(args makeDirItemArgs) *ui.PickerItem {
 	})
 }
 
-func (f *fileExplorerSource) makeFileItem(slab *ui.PickerItemSlab, path string) *ui.PickerItem {
+func (*fileExplorerSource) makeFileItem(slab *ui.PickerItemSlab, path string) *ui.PickerItem {
 	name := filepath.Base(path)
 	return slab.Add(ui.PickerItem{
 		Display:  name,

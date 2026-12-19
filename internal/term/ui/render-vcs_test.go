@@ -116,11 +116,64 @@ func TestVersionControlFileWatch(t *testing.T) {
 
 		// the watcher must already be registered before the external change happens, exactly as it
 		// would in a running editor
-		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)
+		m := updateAndFeed(ui.New(e, command.NewKeymaps()), tea.WindowSizeMsg{
+			Width:  80,
+			Height: 24,
+		})
+		t.Cleanup(m.Close)
 		m2, _ := m.Update(tea.BlurMsg{})
 		m = m2.(ui.Model)
 
 		testutil.RunGit(t, repo, "commit", "-m", "external")
+		drainFileWatch(t, m)
+
+		assert.Eventually(t, func() bool {
+			base, ok := s.DiffBase(doc)
+			return ok && base == "two\n"
+		}, time.Second, 5*time.Millisecond)
+	})
+
+	t.Run("refreshes on a sub-repo ref move", func(t *testing.T) {
+		root := resolvedTempDir(t)
+		var path string
+		for _, name := range []string{"alpha", "beta"} {
+			dir := filepath.Join(root, name)
+			assert.NoError(t, os.MkdirAll(dir, 0o755))
+			testutil.RunGit(t, dir, "init", "-b", "main")
+			testutil.RunGit(t, dir, "config", "user.email", "toe@example.com")
+			testutil.RunGit(t, dir, "config", "user.name", "toe")
+			testutil.RunGit(t, dir, "config", "commit.gpgsign", "false")
+			path = testutil.GitCommitFile(t, dir, "a.txt", []byte("one\n"))
+		}
+		beta := filepath.Dir(path)
+		testutil.WriteFile(t, path, []byte("two\n"))
+		testutil.RunGit(t, beta, "add", "a.txt")
+		testutil.RunGit(t, beta, "commit", "-m", "second")
+		testutil.RunGit(t, beta, "branch", "saved")
+		testutil.RunGit(t, beta, "update-ref", "refs/heads/main", "HEAD~1")
+		e := view.NewEditor(root)
+		e.Options().FileWatch = false
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		s := vcs.Attach(e)
+		defer s.Close()
+		doc := e.FocusedDocument()
+		assert.NotNil(t, doc)
+		assert.Eventually(t, func() bool {
+			base, ok := s.DiffBase(doc)
+			return ok && base == "one\n"
+		}, time.Second, 5*time.Millisecond)
+
+		// the workspace root is no repository, so only a watch on beta's own .git sees this
+		m := updateAndFeed(ui.New(e, command.NewKeymaps()), tea.WindowSizeMsg{
+			Width:  80,
+			Height: 24,
+		})
+		t.Cleanup(m.Close)
+		m2, _ := m.Update(tea.BlurMsg{})
+		m = m2.(ui.Model)
+
+		testutil.RunGit(t, beta, "update-ref", "refs/heads/main", "saved")
 		drainFileWatch(t, m)
 
 		assert.Eventually(t, func() bool {
@@ -1118,6 +1171,7 @@ func changedFilePicker(t *testing.T, repo string) ui.Model {
 	s := vcs.Attach(e)
 	t.Cleanup(s.Close)
 	m := ui.New(e, command.NewKeymaps()).WithInitialPicker(ui.NewChangedFilePicker)
+	t.Cleanup(m.Close)
 	return updateAndFeed(m, tea.WindowSizeMsg{
 		Width:  120,
 		Height: 24,

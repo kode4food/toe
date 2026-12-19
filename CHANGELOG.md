@@ -11,6 +11,8 @@ Notable changes to toe.
 - The code action menu and the picker list take the completion popup's keys, adding `Home` and `End`
 - Key bindings are simplified to one way to do each thing. Many duplicate keys are gone, so check the Key Bindings page for the current set
 - A restored session brings back every picker's opened folders and closed sections
+- Changed Files works in a folder of several Git repositories, giving each repository with changes its own heading
+- Changed Files loads and refreshes in the background, so a large workspace never stalls typing
 
 ## 0.5.0
 

@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"slices"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/kode4food/toe/internal/term/command"
@@ -79,6 +81,9 @@ func (p *PickerComponent) acceptItem(
 	cx *Context, action PickerAcceptAction, jump GotoSelector,
 ) (EventResult, tea.Cmd) {
 	ps := p.state
+	if _, ok := ps.source.(SplitSnapshotPickerSource); ok && ps.splitBusy() {
+		return consumed(), nil
+	}
 	ps.relocate()
 	item := ps.selection()
 	if item == nil {
@@ -138,7 +143,39 @@ func (p *PickerComponent) sourceKey(k command.KeyEvent) (EventResult, tea.Cmd, b
 	if !ok {
 		return EventResult{}, nil, false
 	}
-	overlay, handled := src.HandleKey(ps.selection(), k)
+	_, split := ps.source.(SplitSnapshotPickerSource)
+	if split && k.Mods == command.ModCtrl && ps.load.stale {
+		return consumed(), ps.refreshSnapshot(), true
+	}
+	if split && k.Mods == command.ModCtrl && ps.splitBusy() {
+		ps.load.queued = append(ps.load.queued, k)
+		return consumed(), nil, true
+	}
+	return p.applySourceKey(src, k)
+}
+
+func (p *PickerComponent) resumeKeys() (EventResult, tea.Cmd) {
+	ps := p.state
+	for len(ps.load.queued) > 0 && !ps.splitBusy() {
+		key := ps.load.queued[0]
+		ps.load.queued = ps.load.queued[1:]
+		res, cmd, handled := p.sourceKey(key)
+		if !handled {
+			continue
+		}
+		if res.Callback != nil {
+			ps.load.queued = nil
+		}
+		return res, cmd
+	}
+	return ignored(), nil
+}
+
+func (p *PickerComponent) applySourceKey(
+	src PickerKeySource, k command.KeyEvent,
+) (EventResult, tea.Cmd, bool) {
+	ps := p.state
+	overlay, handled := src.HandleKey(ps.selection(), k, p.afterDiscard)
 	switch {
 	case !handled:
 		return EventResult{}, nil, false
@@ -148,10 +185,25 @@ func (p *PickerComponent) sourceKey(k command.KeyEvent) (EventResult, tea.Cmd, b
 			return nil
 		}), nil, true
 	}
+	return consumed(), ps.refreshAfterAction(), true
+}
+
+func (p *PickerComponent) afterDiscard(target PickerTarget) tea.Cmd {
+	ps := p.state
+	selected := ps.selectedTarget()
+	// A staged deletion can share its path with the untracked file just removed
+	ps.list.items = slices.DeleteFunc(ps.list.items, func(item *PickerItem) bool {
+		return item.Location.Target == target
+	})
 	ps.clearPreviewCache()
-	ps.refreshItems(false)
+	ps.rematchPreservingSelection(selected)
 	ps.ensureCursorVisible()
-	return consumed(), nil, true
+	p.markDirty()
+	return ps.refreshAfterAction()
+}
+
+func (p *Picker) splitBusy() bool {
+	return p.load.action || p.load.loading || p.load.stale
 }
 
 func alignAcceptedItem(e *view.Editor, item *PickerItem, jump GotoSelector) {

@@ -38,7 +38,7 @@ const (
 var _ BufferOverlayComponent = (*aboutComponent)(nil)
 
 // HandleEvent dismisses the popup on any key or click
-func (a *aboutComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.Cmd) {
+func (*aboutComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		switch msg.Code {
@@ -56,7 +56,7 @@ func (a *aboutComponent) HandleEvent(_ *Context, msg tea.Msg) (EventResult, tea.
 }
 
 // Cursor leaves the cursor to the layer below
-func (a *aboutComponent) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
+func (*aboutComponent) Cursor(*Context, geom.Size) (tea.Cursor, bool) {
 	return tea.Cursor{}, false
 }
 

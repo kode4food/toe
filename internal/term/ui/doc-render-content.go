@@ -148,7 +148,7 @@ func (c *contentRenderState) scrollbarSlot(args scrollbarSlotArgs) int {
 	return min(start+offset*(end-start)/max(length, 1), max(start, end-1))
 }
 
-func (r *renderPass) paintContentOverlays(st *contentRenderState) {
+func (*renderPass) paintContentOverlays(st *contentRenderState) {
 	buf := st.buf
 	contentX := st.contentX
 	format := st.row.format

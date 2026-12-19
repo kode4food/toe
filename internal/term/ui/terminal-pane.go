@@ -202,7 +202,7 @@ func (t *TerminalPane) SetRedraw(fn func()) {
 }
 
 // Mode reports [view.ModeTerminal], since a terminal pane has no insert/select/normal distinction
-func (t *TerminalPane) Mode() view.Mode {
+func (*TerminalPane) Mode() view.Mode {
 	return view.ModeTerminal
 }
 
@@ -401,7 +401,7 @@ func (t *TerminalPane) ConsumeNotifications() []string {
 	return notes
 }
 
-func (t *TerminalPane) preferredWidth(*view.Options) int {
+func (*TerminalPane) preferredWidth(*view.Options) int {
 	return terminalAutoWidth
 }
 

@@ -32,7 +32,8 @@ func (s *stubVC) StagedDiffHunks(string) []view.DiffHunk {
 	return s.hunks
 }
 
-func (s *stubVC) UnstagedDiffHunks(string) []view.DiffHunk {
+// UnstagedDiffHunks returns the configured hunks
+func (s *stubVC) UnstagedDiffHunks(string, map[string]core.Rope) []view.DiffHunk {
 	return s.hunks
 }
 
@@ -44,33 +45,46 @@ func (s *stubVC) IndexText(string) (string, error) {
 	return s.base, nil
 }
 
-func (s *stubVC) HeadName(*view.Document) (string, bool) {
+// HeadName reports no current branch
+func (*stubVC) HeadName(*view.Document) (string, bool) {
 	return "", false
 }
 
-func (s *stubVC) ChangedFiles() ([]view.FileChange, error) {
-	return nil, nil
-}
-
-func (s *stubVC) Discard(string) error {
+// Repos reports no repositories to watch
+func (*stubVC) Repos(string) []view.Repository {
 	return nil
 }
 
-func (s *stubVC) Ignore(string) error {
+// ChangedFiles returns an empty workspace
+func (*stubVC) ChangedFiles(string, []view.BufferText) (view.WorkspaceChanges, error) {
+	return view.WorkspaceChanges{}, nil
+}
+
+// Discard leaves the working tree untouched
+func (*stubVC) Discard(string) error {
 	return nil
 }
 
-func (s *stubVC) Stage(string) error {
+// Ignore leaves ignore rules unchanged
+func (*stubVC) Ignore(string) error {
 	return nil
 }
 
-func (s *stubVC) Unstage(string) error {
+// Stage accepts a staging request without changing the index
+func (*stubVC) Stage(string) error {
 	return nil
 }
 
-func (s *stubVC) Refresh() {}
+// Unstage accepts an unstaging request without changing the index
+func (*stubVC) Unstage(string) error {
+	return nil
+}
 
-func (s *stubVC) Updates() <-chan struct{} {
+// Refresh leaves the configured changes intact
+func (*stubVC) Refresh() {}
+
+// Updates disables asynchronous notifications
+func (*stubVC) Updates() <-chan struct{} {
 	return nil
 }
 

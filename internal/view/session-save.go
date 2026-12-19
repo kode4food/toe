@@ -83,7 +83,7 @@ func (w *SessionWriter) SaveValue(key string, value any) {
 	w.node.Values[key] = value
 }
 
-func (e *Editor) sessionDocument(d *Document, base string) sessDocument {
+func (*Editor) sessionDocument(d *Document, base string) sessDocument {
 	if d.Path() == "" {
 		return sessDocument{
 			Scratch:   true,

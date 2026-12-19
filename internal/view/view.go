@@ -163,15 +163,15 @@ func (v *View) Discard() {
 }
 
 // Shutdown releases external resources owned by this view
-func (v *View) Shutdown() {
+func (*View) Shutdown() {
 }
 
 // OnDisplace marks this view as stashed behind another pane. A view holds no heavy resources of its
 // own, so there is nothing to release
-func (v *View) OnDisplace() {}
+func (*View) OnDisplace() {}
 
 // OnRevert marks this view as returned to the foreground. Nothing to reacquire
-func (v *View) OnRevert() {}
+func (*View) OnRevert() {}
 
 // ContentHeight returns the view's rows for text, excluding its status line
 func (v *View) ContentHeight() int {

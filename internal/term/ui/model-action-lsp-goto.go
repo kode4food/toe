@@ -55,7 +55,7 @@ func (m Model) GotoReferenceAction(e *view.Editor) {
 }
 
 // SelectReferencesAction selects every reference to the symbol at the cursor
-func (m Model) SelectReferencesAction(e *view.Editor) {
+func (Model) SelectReferencesAction(e *view.Editor) {
 	doc := e.FocusedDocument()
 	if doc == nil {
 		return

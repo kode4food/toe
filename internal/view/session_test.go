@@ -1292,10 +1292,12 @@ func (p *fakePane) Split() (view.Pane, error) {
 	return &fakePane{editor: p.editor}, nil
 }
 
-func (p *fakePane) Discard() {
+// Discard leaves the test pane intact
+func (*fakePane) Discard() {
 }
 
-func (p *fakePane) Shutdown() {
+// Shutdown leaves the test pane intact
+func (*fakePane) Shutdown() {
 }
 
 func (p *fakePane) Area() geom.Area {
@@ -1321,14 +1323,18 @@ func (p *fakePane) ConsumeDirty() bool {
 	return d
 }
 
-func (p *fakePane) SaveSession(w *view.SessionWriter) {
+// SaveSession records the pane as a terminal
+func (*fakePane) SaveSession(w *view.SessionWriter) {
 	w.SaveSlot(view.SessionKindTerminal, "")
 }
-func (p *fakePane) Path() string {
+
+// Path reports that the pane has no backing file
+func (*fakePane) Path() string {
 	return ""
 }
 
-func (p *fakePane) Mode() view.Mode {
+// Mode selects terminal mode
+func (*fakePane) Mode() view.Mode {
 	return view.ModeTerminal
 }
 

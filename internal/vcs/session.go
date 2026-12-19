@@ -5,6 +5,7 @@ package vcs
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -45,32 +46,41 @@ type (
 		// HeadID returns the exact current head revision
 		HeadID(path string) (string, error)
 
+		// Repos lists the roots of the repositories the workspace at cwd spans
+		Repos(cwd string) ([]string, error)
+
+		// WatchRepos lists working trees and the metadata directories to watch
+		WatchRepos(cwd string) []view.Repository
+
 		// ChangedFiles lists workspace files that differ from the head
 		ChangedFiles(cwd string) ([]view.FileChange, error)
 
 		// IndexText returns the staged contents of path
-		IndexText(cwd, path string) ([]byte, error)
+		IndexText(cwd WorkingDir, path string) ([]byte, error)
 
 		// Stage adds the working-tree state of path to the staging area of the repository
 		// containing cwd
-		Stage(cwd, path string) error
+		Stage(cwd WorkingDir, path string) error
 
 		// Unstage drops path from that staging area, leaving the working tree
-		Unstage(cwd, path string) error
+		Unstage(cwd WorkingDir, path string) error
 
 		// Discard restores the working-tree state of path from the staging area, deleting the file
 		// when it is untracked
-		Discard(cwd, path string) error
+		Discard(cwd WorkingDir, path string) error
 
 		// Ignore adds path to the ignore list of its repository
-		Ignore(cwd, path string) error
+		Ignore(cwd WorkingDir, path string) error
 
 		// Tracked reports whether the repository containing cwd tracks path
-		Tracked(cwd, path string) bool
+		Tracked(cwd WorkingDir, path string) (bool, error)
 
 		// Close releases any processes the provider keeps running
 		Close()
 	}
+
+	// WorkingDir identifies the directory that selects the repository for a file operation
+	WorkingDir string
 )
 
 const reloadDelay = 50 * time.Millisecond
@@ -141,27 +151,16 @@ func (s *Session) StagedDiffHunks(path string) []view.DiffHunk {
 	})
 }
 
-// UnstagedDiffHunks computes hunks between the staged and current contents of a workspace file,
-// preferring its open document over the copy on disk
-func (s *Session) UnstagedDiffHunks(path string) []view.DiffHunk {
-	index, err := s.IndexText(path)
-	if err != nil || core.LooksBinary([]byte(index)) {
-		return nil
-	}
-	if doc, ok := s.editor.DocumentByPath(path); ok {
-		return view.Diff(view.DiffSides{
-			Base: core.NewRope(index),
-			Doc:  doc.Text(),
-		})
+// UnstagedDiffHunks compares the index to a captured document or the file on disk
+func (s *Session) UnstagedDiffHunks(path string, open map[string]core.Rope) []view.DiffHunk {
+	if text, ok := open[path]; ok {
+		return s.indexDiff(path, text)
 	}
 	data, err := core.LoadText(path)
 	if err != nil {
 		return nil
 	}
-	return view.Diff(view.DiffSides{
-		Base: core.NewRope(index),
-		Doc:  baseRope(data),
-	})
+	return s.indexDiff(path, baseRope(data))
 }
 
 // HeadText returns the head text of an arbitrary workspace file. It reads from the provider on
@@ -177,7 +176,7 @@ func (s *Session) HeadText(path string) (string, error) {
 // IndexText returns the staged text of an arbitrary workspace file, falling back to its head text
 // when the file has no entry in the index
 func (s *Session) IndexText(path string) (string, error) {
-	data, err := s.provider.IndexText(s.editor.Cwd(), path)
+	data, err := s.provider.IndexText(existingDir(path), path)
 	if errors.Is(err, view.ErrVCSBlobTooLarge) {
 		return "", err
 	}
@@ -195,12 +194,27 @@ func (s *Session) HeadName(doc *view.Document) (string, bool) {
 	return name, ok
 }
 
-// ChangedFiles lists workspace files that differ from the head, including an open document with
-// unsaved changes
-func (s *Session) ChangedFiles() ([]view.FileChange, error) {
-	changes, err := s.provider.ChangedFiles(s.editor.Cwd())
+// Repos returns the workspace's repositories and their watch locations
+func (s *Session) Repos(cwd string) []view.Repository {
+	return s.provider.WatchRepos(cwd)
+}
+
+// ChangedFiles lists the repositories the workspace at cwd spans and their files that differ from
+// the head, counting unsaved buffers. It reads git and the given texts alone, never editor state
+func (s *Session) ChangedFiles(
+	cwd string, buffers []view.BufferText,
+) (view.WorkspaceChanges, error) {
+	repos, err := s.provider.Repos(cwd)
 	if err != nil {
-		return nil, err
+		return view.WorkspaceChanges{}, err
+	}
+	var changes []view.FileChange
+	for _, repo := range repos {
+		repoChanges, err := s.provider.ChangedFiles(repo)
+		if err != nil {
+			return view.WorkspaceChanges{}, err
+		}
+		changes = append(changes, repoChanges...)
 	}
 	unstaged := make(set.Set[string], len(changes))
 	for _, fc := range changes {
@@ -208,53 +222,61 @@ func (s *Session) ChangedFiles() ([]view.FileChange, error) {
 			unstaged.Add(loader.CanonicalPath(fc.Path))
 		}
 	}
-	cwd := loader.CanonicalPath(s.editor.Cwd())
-	for _, doc := range s.editor.AllDocuments() {
-		path := doc.Path()
-		if path == "" || !doc.Modified() {
-			continue
-		}
-		canon := loader.CanonicalPath(path)
+	root := loader.CanonicalPath(cwd)
+	for _, buf := range buffers {
+		canon := loader.CanonicalPath(buf.Path)
 		if unstaged.Contains(canon) {
 			continue
 		}
-		rel, err := filepath.Rel(cwd, canon)
-		if err != nil || strings.HasPrefix(rel, "..") {
+		rel, err := filepath.Rel(root, canon)
+		if err != nil || !filepath.IsLocal(rel) {
 			continue
 		}
-		if !s.provider.Tracked(cwd, canon) {
+		repo, ok := repoOf(repos, canon)
+		if !ok {
 			continue
 		}
-		if len(s.UnstagedDiffHunks(canon)) == 0 {
+		tracked, err := s.provider.Tracked(WorkingDir(repo), canon)
+		if err != nil {
+			return view.WorkspaceChanges{}, err
+		}
+		if !tracked {
+			continue
+		}
+		if len(s.indexDiff(canon, buf.Text)) == 0 {
 			continue
 		}
 		changes = append(changes, view.FileChange{
 			Kind: view.FileChangeModified,
 			Path: canon,
+			Repo: repo,
 		})
 	}
-	return changes, nil
+	return view.WorkspaceChanges{
+		Repos: repos,
+		Files: changes,
+	}, nil
 }
 
 // Stage adds the working-tree state of path to the staging area
 func (s *Session) Stage(path string) error {
-	return s.provider.Stage(s.editor.Cwd(), path)
+	return s.provider.Stage(existingDir(path), path)
 }
 
 // Unstage drops path from the staging area, leaving the working tree
 func (s *Session) Unstage(path string) error {
-	return s.provider.Unstage(s.editor.Cwd(), path)
+	return s.provider.Unstage(existingDir(path), path)
 }
 
 // Discard restores the working-tree state of path from the staging area, deleting the file when
 // version control does not track it
 func (s *Session) Discard(path string) error {
-	return s.provider.Discard(s.editor.Cwd(), path)
+	return s.provider.Discard(existingDir(path), path)
 }
 
 // Ignore adds path to the ignore list of the repository holding it
 func (s *Session) Ignore(path string) error {
-	return s.provider.Ignore(s.editor.Cwd(), path)
+	return s.provider.Ignore(existingDir(path), path)
 }
 
 // Refresh reloads open document diff bases when their repository head moves. Reading a head forks
@@ -325,6 +347,17 @@ func (s *Session) Close() {
 		delete(s.differs, id)
 	}
 	s.provider.Close()
+}
+
+func (s *Session) indexDiff(path string, text core.Rope) []view.DiffHunk {
+	index, err := s.IndexText(path)
+	if err != nil || core.LooksBinary([]byte(index)) {
+		return nil
+	}
+	return view.Diff(view.DiffSides{
+		Base: core.NewRope(index),
+		Doc:  text,
+	})
 }
 
 func (s *Session) ensureDiffBase(doc *view.Document) {
@@ -419,4 +452,31 @@ func snapshotText(data []byte) string {
 
 func baseRope(data []byte) core.Rope {
 	return core.NewRope(strings.TrimPrefix(string(data), "\ufeff"))
+}
+
+// repoOf returns the innermost repository root containing path
+func repoOf(repos []string, path string) (string, bool) {
+	best := ""
+	longest := 0
+	for _, repo := range repos {
+		root := loader.CanonicalPath(repo)
+		if len(root) > longest && strings.HasPrefix(path, root+string(filepath.Separator)) {
+			best = repo
+			longest = len(root)
+		}
+	}
+	return best, best != ""
+}
+
+// existingDir returns the nearest ancestor of path that exists, since a deleted file's directory
+// may be gone and git needs a real directory inside the repository to run from
+func existingDir(path string) WorkingDir {
+	dir := filepath.Dir(path)
+	for dir != filepath.Dir(dir) {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return WorkingDir(dir)
+		}
+		dir = filepath.Dir(dir)
+	}
+	return WorkingDir(dir)
 }

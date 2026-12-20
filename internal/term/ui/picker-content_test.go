@@ -1,10 +1,13 @@
 package ui_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 
@@ -20,6 +23,10 @@ import (
 type (
 	noPreviewPickerSource struct{}
 
+	manyPickerSource struct {
+		noPreviewPickerSource
+	}
+
 	columnPickerSource struct {
 		outlier bool
 	}
@@ -29,9 +36,34 @@ const (
 	outlierPickerColumn = "an-extraordinarily-long-symbol-kind"
 	narrowColumnWidth   = 29
 	columnPickerHeight  = 12
+	manyPickerItems     = 30
 )
 
 func TestPickerRender(t *testing.T) {
+	t.Run("count stays right aligned with scrollbar", func(t *testing.T) {
+		e := view.NewEditor(t.TempDir())
+		e.Options().Scrollbar = true
+		km := command.NewKeymaps()
+		m := ui.New(e, km)
+		bindNormalTestAction(
+			km, "many_picker",
+			m.PickerAction(func(e *view.Editor) *ui.Picker {
+				return ui.NewPicker(e, manyPickerSource{})
+			}),
+			[]command.KeyEvent{char('p')},
+		)
+		m = resize(m, 100, 12)
+		m = sendKeyAndFeed(m, 'p')
+
+		full := stripANSI(viewContent(m))
+		assert.Contains(t, full, "30/30")
+		m = sendKeyAndFeed(m, 'q')
+		none := stripANSI(viewContent(m))
+		assert.Contains(t, none, "0/30")
+
+		assert.Equal(t, promptCountEnd(t, none), promptCountEnd(t, full))
+	})
+
 	t.Run("file picker preview pane", func(t *testing.T) {
 		tmp := t.TempDir()
 		path := filepath.Join(tmp, "main.go")
@@ -313,6 +345,18 @@ func TestPickerRender(t *testing.T) {
 	})
 }
 
+func promptCountEnd(t *testing.T, out string) int {
+	t.Helper()
+	re := regexp.MustCompile(`[0-9]+/[0-9]+`)
+	for line := range strings.SplitSeq(out, "\n") {
+		if loc := re.FindStringIndex(line); loc != nil {
+			return utf8.RuneCountInString(line[:loc[1]])
+		}
+	}
+	assert.Fail(t, "no prompt count found")
+	return -1
+}
+
 func (noPreviewPickerSource) ID() string {
 	return "Plain"
 }
@@ -338,6 +382,15 @@ func (noPreviewPickerSource) Load() ui.PickerLoad {
 		Items: []*ui.PickerItem{{Display: "plain", Columns: []string{"plain"}}},
 		Stop:  func() {},
 	}
+}
+
+func (manyPickerSource) Load() ui.PickerLoad {
+	items := make([]*ui.PickerItem, manyPickerItems)
+	for i := range items {
+		name := fmt.Sprintf("item-%02d", i)
+		items[i] = &ui.PickerItem{Display: name, Columns: []string{name}}
+	}
+	return ui.PickerLoad{Items: items, Stop: func() {}}
 }
 
 func (noPreviewPickerSource) Accept(*ui.PickerItem, ui.PickerAcceptAction) {

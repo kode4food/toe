@@ -58,12 +58,13 @@ func (p *pickerRender) drawList(area geom.Area) {
 	}
 	rows := area.Height - pickerPromptRows - headerH
 	ps.list.rows = max(rows, minRows)
-	showBar := p.context.Editor.Options().Scrollbar && area.Width > 0 &&
-		rows > 0 && len(ps.list.matched) > rows
+	showBar := p.showScrollbar(area.Width, rows)
+	p.component.caret = p.writePromptRow(area)
+	listArea := area
 	if showBar {
-		area.Width--
+		listArea.Width--
 	}
-	p.width = area.Width
+	p.width = listArea.Width
 	p.inset = overlayPadX
 	if len(ps.list.sections) > 0 || ps.list.hasBranches {
 		p.inset += pickerSectionIndent
@@ -71,13 +72,12 @@ func (p *pickerRender) drawList(area geom.Area) {
 	if len(p.columns) > 1 {
 		p.widths = pickerColumnWidths(ps, max(p.width-p.inset-1, 0))
 	}
-	p.component.caret = p.writePromptRow(area)
-	itemY := area.Y + pickerPromptRows
-	if p.header && itemY < area.Y+area.Height {
+	itemY := listArea.Y + pickerPromptRows
+	if p.header && itemY < listArea.Y+listArea.Height {
 		p.writeHeader(geom.Area{
-			X:      area.X,
+			X:      listArea.X,
 			Y:      itemY,
-			Width:  area.Width,
+			Width:  listArea.Width,
 			Height: 1,
 		})
 		itemY++
@@ -93,30 +93,30 @@ func (p *pickerRender) drawList(area geom.Area) {
 		}
 		p.writeItem(
 			geom.Point{
-				X: area.X,
+				X: listArea.X,
 				Y: itemY + i,
 			}, ps.list.matched[idx], idx == ps.list.cursor,
 		)
 	}
 	if len(ps.list.matched) == 0 {
 		p.writeCenteredHint(geom.Area{
-			X:      area.X,
+			X:      listArea.X,
 			Y:      itemY,
-			Width:  area.Width,
+			Width:  listArea.Width,
 			Height: ps.list.rows,
 		}, pickerEmptyHint(ps))
 	}
 	c := p.component
 	c.list.bounds = geom.Area{
-		X:      area.X,
+		X:      listArea.X,
 		Y:      itemY,
-		Width:  area.Width,
+		Width:  listArea.Width,
 		Height: ps.list.rows,
 	}.Translate(c.bounds.Point)
 	c.list.barBounds = geom.Area{}
 	if showBar {
 		bar := geom.Area{
-			X:      area.X + area.Width,
+			X:      listArea.X + listArea.Width,
 			Y:      itemY,
 			Width:  1,
 			Height: rows,
@@ -124,6 +124,13 @@ func (p *pickerRender) drawList(area geom.Area) {
 		c.drawListScrollbar(p, bar.Point)
 		c.list.barBounds = bar.Translate(c.bounds.Point)
 	}
+}
+
+func (p *pickerRender) showScrollbar(width, rows int) bool {
+	if !p.context.Editor.Options().Scrollbar || width <= 0 || rows <= 0 {
+		return false
+	}
+	return len(p.component.state.list.matched) > rows
 }
 
 func (p *PickerComponent) drawPreview(cx *Context, buf *tui.Buffer, area geom.Area, bg tui.Color) {

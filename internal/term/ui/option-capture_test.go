@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/kode4food/toe/internal/geom"
@@ -91,6 +92,34 @@ func TestOptionCapture(t *testing.T) {
 		assert.Equal(t, " M mod.txt", gitStatus(t, repo))
 	})
 
+	t.Run("clicking Yes takes the answer", func(t *testing.T) {
+		repo, m := discardCapture(t)
+
+		at := popupCell(m, "y Yes")
+		m = updateAndFeed(m, tea.MouseClickMsg{
+			X:      at.X,
+			Y:      at.Y,
+			Button: tea.MouseLeft,
+		})
+
+		assert.NotContains(t, stripANSI(viewContent(m)), "Discard changes")
+		assert.Empty(t, gitStatus(t, repo))
+	})
+
+	t.Run("clicking No declines", func(t *testing.T) {
+		repo, m := discardCapture(t)
+
+		at := popupCell(m, "n No")
+		m = updateAndFeed(m, tea.MouseClickMsg{
+			X:      at.X,
+			Y:      at.Y,
+			Button: tea.MouseLeft,
+		})
+
+		assert.NotContains(t, stripANSI(viewContent(m)), "Discard changes")
+		assert.Equal(t, " M mod.txt", gitStatus(t, repo))
+	})
+
 	t.Run("the wheel leaves the popup up", func(t *testing.T) {
 		_, m := discardCapture(t)
 		before := viewContent(m)
@@ -158,9 +187,10 @@ func discardCapture(t *testing.T) (string, ui.Model) {
 
 func popupCell(m ui.Model, text string) geom.Point {
 	for y, row := range strings.Split(viewContent(m), "\n") {
-		if x := strings.Index(stripANSI(row), text); x >= 0 {
+		row = stripANSI(row)
+		if x := strings.Index(row, text); x >= 0 {
 			return geom.Point{
-				X: x,
+				X: runewidth.StringWidth(row[:x]),
 				Y: y,
 			}
 		}

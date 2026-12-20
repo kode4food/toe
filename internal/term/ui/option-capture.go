@@ -23,6 +23,7 @@ type (
 		lines    []popupLine
 		cursor   int
 		danger   bool
+		area     geom.Area
 	}
 
 	captureOption struct {
@@ -97,6 +98,9 @@ func (o *optionCapture) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea.
 	case tea.KeyPressMsg:
 		return o.handleKey(cx, FromTeaKey(msg))
 	case tea.MouseClickMsg:
+		if i, ok := o.buttonAt(geom.Point{X: msg.X, Y: msg.Y}); ok {
+			return o.answer(cx, o.options[i])
+		}
 		return consumedWith(popLayer), nil
 	case tea.MouseWheelMsg:
 		// swallowed so the layer behind the popup does not scroll
@@ -120,11 +124,12 @@ func (o *optionCapture) Layout(_ *Context, screen geom.Size) (geom.Area, bool) {
 		Width:  min(max(width, 2), screen.Width),
 		Height: min(len(o.lines)+captureChrome, screen.Height),
 	}
-	return geom.Area{
+	o.area = geom.Area{
 		X:    max((screen.Width-size.Width)/2, 0),
 		Y:    max((screen.Height-size.Height)/2, 0),
 		Size: size,
-	}, true
+	}
+	return o.area, true
 }
 
 // PaintBuffer draws the centered question above its row of buttons
@@ -228,6 +233,25 @@ func (o *optionCapture) paintButtons(buf *tui.Buffer, at geom.Point, width int, 
 		)
 		at.X += runewidth.StringWidth(text)
 	}
+}
+
+func (o *optionCapture) buttonAt(pt geom.Point) (int, bool) {
+	inner := popup{padX: overlayPadX}.innerArea(o.area)
+	if pt.Y != inner.Y+len(o.lines)+1 {
+		return 0, false
+	}
+	x := inner.X + max((inner.Width-o.buttonsWidth())/2, 0)
+	for i, opt := range o.options {
+		if i > 0 {
+			x += captureButtonGap
+		}
+		w := captureButtonWidth(opt)
+		if pt.X >= x && pt.X < x+w {
+			return i, true
+		}
+		x += w
+	}
+	return 0, false
 }
 
 func (o *optionCapture) buttonsWidth() int {

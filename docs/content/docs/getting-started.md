@@ -100,14 +100,14 @@ Start typing to filter. `Enter` opens the selection.
 
 Image files open in image panes when the terminal supports the Kitty graphics protocol. File picker previews also show PNG, JPEG, and GIF images in the preview pane. Other non-text files open as a read-only hexadecimal dump.
 
-### Splits
+### Groups
 
 ```
-Ctrl+w s        horizontal split
-Ctrl+w v        vertical split
-Ctrl+w q        close current split
+Ctrl+w s        split down
+Ctrl+w v        split right
+Ctrl+w q        close current pane
 Ctrl+w z        toggle pane maximize
-Shift+arrows    navigate between splits (also Ctrl+w arrows)
+Shift+arrows    navigate between panes (also Ctrl+w arrows)
 ```
 
 ### Command Mode

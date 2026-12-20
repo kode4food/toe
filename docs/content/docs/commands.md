@@ -296,31 +296,31 @@ Clean buffers reload automatically after external changes. Dirty buffers remain 
 | `reflow` |  | Hard-wrap the current selection of lines to a given width |
 | `sort` |  | Sort ranges in selection |
 
-## Windows and Splits
+## Windows and Groups
 
 | Command | Aliases | Description |
 |---------|---------|-------------|
-| `vsplit` | `vs` | Vertical right split. Opens the given files in the split |
-| `hsplit` | `split`, `hs`, `sp` | Horizontal bottom split. Opens the given files in the split |
-| `vsplit-new` | `vnew` | Vertical right split scratch buffer |
-| `hsplit-new` | `hnew` | Horizontal bottom split scratch buffer |
-| `transpose-view` |  | Transpose splits |
+| `vsplit` | `vs` | Split right. Opens the given files in the new pane |
+| `hsplit` | `split`, `hs`, `sp` | Split down. Opens the given files in the new pane |
+| `vsplit-new` | `vnew` | Split right with a new scratch buffer |
+| `hsplit-new` | `hnew` | Split down with a new scratch buffer |
+| `transpose-view` |  | Transpose groups |
 | `wclose` | `wc` | Close window |
 | `wclose!` | `wc!` | Force close window |
 | `wonly` | `wo` | Close windows except current |
 | `rotate-view` |  | Goto next window |
 | `toggle-pane-maximized` |  | Toggle focused pane maximized |
-| `jump-view-left` |  | Jump to left split |
-| `jump-view-down` |  | Jump to split below |
-| `jump-view-up` |  | Jump to split above |
-| `jump-view-right` |  | Jump to right split |
-| `swap-view-left` |  | Swap with left split |
-| `swap-view-down` |  | Swap with split below |
-| `swap-view-up` |  | Swap with split above |
-| `swap-view-right` |  | Swap with right split |
-| `resize-view` |  | Resize split |
+| `jump-view-left` |  | Jump to left pane |
+| `jump-view-down` |  | Jump to pane below |
+| `jump-view-up` |  | Jump to pane above |
+| `jump-view-right` |  | Jump to right pane |
+| `swap-view-left` |  | Swap with left pane |
+| `swap-view-down` |  | Swap with pane below |
+| `swap-view-up` |  | Swap with pane above |
+| `swap-view-right` |  | Swap with right pane |
+| `resize-view` |  | Resize pane |
 
-Splitting a document or image pane creates another view of the same document or image. Splitting a terminal starts a new shell. `Ctrl+w z` temporarily maximizes the focused pane; press it again to restore the preserved split layout.
+Splitting a document or image pane creates another view of the same document or image. Splitting a terminal starts a new shell. `Ctrl+w z` temporarily maximizes the focused pane; press it again to restore the preserved group layout.
 
 ## View and Scroll
 

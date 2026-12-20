@@ -67,27 +67,38 @@ func PickerModule(model ui.Model) command.Module {
 		cfg.Editor.FileExplorer = fileExplorerConfig(DefaultFileExplorerOptions())
 	}
 	reset()
-	model.RegisterPickerRestorer(filePickerID, filePickerTitle,
-		func(e *view.Editor, root string) *ui.Picker {
+	model.RegisterPickerRestorer(ui.PickerRestorerArgs{
+		ID:     filePickerID,
+		Title:  filePickerTitle,
+		Action: actFilePicker,
+		Restore: func(e *view.Editor, root string) *ui.Picker {
 			if root == "" {
 				return NewFilePicker(e)
 			}
 			return NewFilePickerInDir(root)(e)
 		},
-	)
-	model.RegisterPickerRestorer(explorerPickerID, explorerTitle,
-		func(e *view.Editor, root string) *ui.Picker {
+	})
+	model.RegisterPickerRestorer(ui.PickerRestorerArgs{
+		ID:     explorerPickerID,
+		Title:  explorerTitle,
+		Action: actFileExplorer,
+		Restore: func(e *view.Editor, root string) *ui.Picker {
 			opts := FileExplorerOptions(cfg.Editor.FileExplorer)
 			if root == "" {
 				return NewFileExplorer(e, opts)
 			}
 			return ui.NewPicker(e, newFileExplorerSource(e, root, opts))
 		},
-	)
+	})
 	bufferPicker := func(e *view.Editor) *ui.Picker {
 		return NewBufferPicker(e, bufferPickerOptions(cfg.Editor.BufferPicker))
 	}
-	model.RegisterPickerFactory(bufferPickerID, bufferPickerTitle, bufferPicker)
+	model.RegisterPickerFactory(ui.PickerFactoryArgs{
+		ID:     bufferPickerID,
+		Title:  bufferPickerTitle,
+		Action: actBufferPicker,
+		Make:   bufferPicker,
+	})
 
 	return command.Module{
 		Translations: i18n.LoadTranslations(pickerFS),
@@ -166,11 +177,24 @@ func PickerModule(model ui.Model) command.Module {
 // DiagnosticsModule returns diagnostic and workspace search picker commands separately from
 // PickerModule, allowing independent placement in the space-leader menu
 func DiagnosticsModule(model ui.Model) command.Module {
-	model.RegisterPickerFactory(diagnosticPickerID, diagnosticPickerTitle, NewDiagnosticPicker)
-	model.RegisterPickerFactory(
-		workspaceDiagnosticsID, workspaceDiagnosticsTitle, NewWorkspaceDiagnosticPicker,
-	)
-	model.RegisterPickerFactory(globalSearchPickerID, globalSearchTitle, NewGlobalSearchPicker)
+	model.RegisterPickerFactory(ui.PickerFactoryArgs{
+		ID:     diagnosticPickerID,
+		Title:  diagnosticPickerTitle,
+		Action: actDiagnosticPicker,
+		Make:   NewDiagnosticPicker,
+	})
+	model.RegisterPickerFactory(ui.PickerFactoryArgs{
+		ID:     workspaceDiagnosticsID,
+		Title:  workspaceDiagnosticsTitle,
+		Action: actWorkspaceDiagnostics,
+		Make:   NewWorkspaceDiagnosticPicker,
+	})
+	model.RegisterPickerFactory(ui.PickerFactoryArgs{
+		ID:     globalSearchPickerID,
+		Title:  globalSearchTitle,
+		Action: actGlobalSearch,
+		Make:   NewGlobalSearchPicker,
+	})
 	return command.Module{
 		Translations: i18n.LoadTranslations(diagnosticsFS),
 		Commands: []command.Command{

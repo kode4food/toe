@@ -29,7 +29,12 @@ var jumplistFS embed.FS
 // JumplistModule returns the jumplist picker command. It registers apart from CursorModule so
 // its space-leader menu position is independent of the cursor-motion commands
 func JumplistModule(model ui.Model) command.Module {
-	model.RegisterPickerFactory(jumplistPickerID, jumplistTitle, JumplistPicker)
+	model.RegisterPickerFactory(ui.PickerFactoryArgs{
+		ID:     jumplistPickerID,
+		Title:  jumplistTitle,
+		Action: actJumplistPicker,
+		Make:   JumplistPicker,
+	})
 	return command.Module{
 		Translations: i18n.LoadTranslations(jumplistFS),
 		Commands: []command.Command{

@@ -887,7 +887,7 @@ func TestPendingKeyPopup(t *testing.T) {
 		out := stripANSI(viewContent(m))
 
 		assert.Equal(t, "C-w r", popupHead(m))
-		assert.Contains(t, out, "Resize split")
+		assert.Contains(t, out, "Resize pane")
 		assert.Contains(t, out, "resize, esc/enter exits")
 
 		m = sendKey(m, 'h')

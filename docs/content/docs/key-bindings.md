@@ -313,7 +313,7 @@ While the code action menu is open:
 | `Escape` | Close the menu |
 | Click | Apply the clicked action |
 
-Any other key closes the menu and goes to the editor, except `Tab`, which only closes it. The picker list opened from a pinned picker's title works the same way.
+Any other key closes the menu and goes to the editor, except `Tab`, which only closes it. The picker list opened from a pinned picker's title works the same way, and also selects a picker by the leader key shown beside it, such as `e` for the File Explorer.
 
 ### Signature Help Popup
 
@@ -336,7 +336,7 @@ In a document pane, with `mouse` enabled:
 | `Alt` + click | Add a cursor at the click |
 | `Ctrl` + click | Goto definition of the symbol under the click |
 
-## Windows and Splits
+## Windows and Groups
 
 Window management uses the `Ctrl+w` chord in every mode except Insert. `Shift+←/↓/↑/→` jump to the neighboring pane from every pane, Insert mode included.
 
@@ -345,20 +345,20 @@ Window management uses the `Ctrl+w` chord in every mode except Insert. `Shift+�
 | `Ctrl+w n` | Create a new scratch buffer |
 | `Ctrl+w x` | Open a new terminal |
 | `Ctrl+w /` | Search the focused terminal's scrollback |
-| `Ctrl+w v` | Vertical right split |
-| `Ctrl+w s` | Horizontal bottom split |
-| `Ctrl+w t` | Transpose splits |
+| `Ctrl+w v` | Split right |
+| `Ctrl+w s` | Split down |
+| `Ctrl+w t` | Transpose groups |
 | `Ctrl+w q` | Close window |
 | `Ctrl+w o` | Close windows except current |
 | `Ctrl+w w` | Goto next window |
 | `Ctrl+w z` | Toggle focused pane maximized |
-| `Shift+←/↓/↑/→` / `Ctrl+w ←/↓/↑/→` | Jump to left/below/above/right split |
-| `Ctrl+w H/J/K/L` | Swap with left/below/above/right split |
+| `Shift+←/↓/↑/→` / `Ctrl+w ←/↓/↑/→` | Jump to left/below/above/right pane |
+| `Ctrl+w H/J/K/L` | Swap with left/below/above/right pane |
 | `Ctrl+w r` | Enter resize mode |
 
-Splitting a document or image pane opens another view of the same document or image; splitting a terminal starts a new shell. Splits can also be resized by dragging a separator with the mouse.
+Splitting a document or image pane opens another view of the same document or image; splitting a terminal starts a new shell. Panes can also be resized by dragging a separator with the mouse.
 
-`Ctrl+w z` temporarily maximizes the focused pane while preserving the split layout. The status line shows `MAX` while active. Press the key again to restore the layout.
+`Ctrl+w z` temporarily maximizes the focused pane while preserving the group layout. The status line shows `MAX` while active. Press the key again to restore the layout.
 
 ### Resize Mode
 
@@ -379,7 +379,7 @@ Press `Ctrl+\` to open the leader menu from any pane. In Normal and Select modes
 | Key | Action |
 |-----|--------|
 | `Ctrl+\`, then `:` | Open the command prompt in terminals, pinned pickers, and Insert mode |
-| `Space+w` | Open the [Window menu](#windows-and-splits) |
+| `Space+w` | Open the [Window menu](#windows-and-groups) |
 | `Space+z` | Open the [View menu](#view-and-scroll-z) in Normal and Select modes |
 | `Space+Y` | Yank main selection to clipboard |
 | `Space+h` | Select symbol references |
@@ -496,8 +496,8 @@ When any picker is open (file picker, buffer picker, global search, etc.):
 | `Ctrl+\` | Open the leader menu when pinned. Press `:` next to open the command prompt |
 | `Enter` | Open selected item |
 | `Ctrl+Enter` | In the file explorer, make the selected directory the root |
-| `Ctrl+s` | Open in horizontal split |
-| `Ctrl+v` | Open in vertical split |
+| `Ctrl+s` | Open in a new pane below |
+| `Ctrl+v` | Open in a new pane to the right |
 | `Ctrl+t` | Pin the picker on the left or return it to a popup |
 | `Escape` | Close the popup or return focus to the last active editor pane when pinned |
 

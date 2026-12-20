@@ -30,6 +30,7 @@ type (
 	pickerRegistration struct {
 		id      string
 		title   i18n.Key
+		action  string
 		restore pickerRestorer
 	}
 )
@@ -38,38 +39,82 @@ const (
 	pickerSessionKind     view.SessionKind = "picker"
 	pickerSessionStateKey string           = "state"
 	pickerSessionsValue   string           = "pickers"
+
+	// command names whose leader keys select these pickers in the switch menu
+	commandPaletteAction      = "command_palette"
+	changedFilesAction        = "changed_file_picker"
+	lspWorkspaceSymbolsAction = "workspace_symbol_picker"
+	lspWorkspaceCommandAction = "lsp-workspace-command"
 )
+
+// PickerRestorerArgs describes a picker for RegisterPickerRestorer. Action names the command whose
+// leader key selects the picker in the switch menu
+type PickerRestorerArgs struct {
+	ID      string
+	Title   i18n.Key
+	Action  string
+	Restore func(*view.Editor, string) *Picker
+}
 
 // RegisterPickerRestorer registers how to reopen a picker with its saved root. An empty root asks
 // for the picker as its command opens it
-func (m Model) RegisterPickerRestorer(
-	id string, title i18n.Key, restore func(*view.Editor, string) *Picker,
-) {
-	m.context.picker.restorers[id] = pickerRegistration{
-		id:      id,
-		title:   title,
-		restore: restore,
+func (m Model) RegisterPickerRestorer(args PickerRestorerArgs) {
+	m.context.picker.restorers[args.ID] = pickerRegistration{
+		id:      args.ID,
+		title:   args.Title,
+		action:  args.Action,
+		restore: args.Restore,
 	}
 }
 
+// PickerFactoryArgs describes a picker for RegisterPickerFactory
+type PickerFactoryArgs struct {
+	ID     string
+	Title  i18n.Key
+	Action string
+	Make   PickerFunc
+}
+
 // RegisterPickerFactory registers how to reopen a picker that needs no saved root
-func (m Model) RegisterPickerFactory(id string, title i18n.Key, makePicker PickerFunc) {
-	m.RegisterPickerRestorer(id, title, func(e *view.Editor, _ string) *Picker {
-		return makePicker(e)
+func (m Model) RegisterPickerFactory(args PickerFactoryArgs) {
+	makePicker := args.Make
+	m.RegisterPickerRestorer(PickerRestorerArgs{
+		ID:     args.ID,
+		Title:  args.Title,
+		Action: args.Action,
+		Restore: func(e *view.Editor, _ string) *Picker {
+			return makePicker(e)
+		},
 	})
 }
 
 func (m Model) registerPickerPanes() {
 	cx := m.context
 	cx.picker.restorers = map[string]pickerRegistration{}
-	m.RegisterPickerFactory(commandPaletteID, commandPaletteTitle, m.CommandPalettePicker)
-	m.RegisterPickerFactory(changedFilesPickerID, changedFilesTitle, NewChangedFilePicker)
-	m.RegisterPickerFactory(
-		lspWorkspaceSymbolsPickerID, lspWorkspaceSymbolsTitle, newLSPWorkspaceSymbolPicker,
-	)
-	m.RegisterPickerFactory(
-		lspWorkspaceCommandPickerID, lspWorkspaceCommandTitle, LSPWorkspaceCommandPicker,
-	)
+	m.RegisterPickerFactory(PickerFactoryArgs{
+		ID:     commandPaletteID,
+		Title:  commandPaletteTitle,
+		Action: commandPaletteAction,
+		Make:   m.CommandPalettePicker,
+	})
+	m.RegisterPickerFactory(PickerFactoryArgs{
+		ID:     changedFilesPickerID,
+		Title:  changedFilesTitle,
+		Action: changedFilesAction,
+		Make:   NewChangedFilePicker,
+	})
+	m.RegisterPickerFactory(PickerFactoryArgs{
+		ID:     lspWorkspaceSymbolsPickerID,
+		Title:  lspWorkspaceSymbolsTitle,
+		Action: lspWorkspaceSymbolsAction,
+		Make:   newLSPWorkspaceSymbolPicker,
+	})
+	m.RegisterPickerFactory(PickerFactoryArgs{
+		ID:     lspWorkspaceCommandPickerID,
+		Title:  lspWorkspaceCommandTitle,
+		Action: lspWorkspaceCommandAction,
+		Make:   LSPWorkspaceCommandPicker,
+	})
 	cx.Editor.RegisterPaneRestorer(pickerSessionKind,
 		func(_ *view.Editor, s *view.PaneSession) (view.Pane, error) {
 			raw, ok := s.Value(pickerSessionStateKey)

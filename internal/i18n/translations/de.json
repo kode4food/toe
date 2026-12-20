@@ -57,7 +57,7 @@
   "toast.title": "Meldungen",
   "title.commandPalette": "Befehlspalette",
   "title.changedFiles": "Geänderte Dateien",
-  "title.lspCommands": "Sprachserver-Befehle",
+  "title.lspCommands": "Arbeitsbereichsbefehle",
   "title.locations": "Positionen",
   "title.documentSymbols": "Dokumentsymbole",
   "title.workspaceSymbols": "Arbeitsbereichssymbole"

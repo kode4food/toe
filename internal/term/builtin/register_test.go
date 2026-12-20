@@ -228,10 +228,11 @@ func TestDefaults(t *testing.T) {
 		}
 
 		assert.Equal(t, []string{
-			"w", "z", "Y", "h", "a", "k", "r", "s", "S",
+			"w", "z", "Y",
+			"h", "a", "k", "r", "s", "S", "c",
 			"f", "F", "e", ".", "b", "j",
-			"d", "D", "/", "?", "'",
-			"A-c", "C", "g",
+			"d", "D", "/", "?", "'", "g",
+			"A-c", "C",
 		}, keys)
 	})
 
@@ -294,7 +295,7 @@ func TestDefaults(t *testing.T) {
 		// pane-management commands shared with every other pane
 		assert.Equal(t, "Create a new scratch buffer", labels["n"])
 		assert.Equal(t,
-			"Vertical right split. Opens the given files in the split",
+			"Split right. Opens the given files in the new pane",
 			labels["v"],
 		)
 	})
@@ -422,7 +423,7 @@ func TestDefaults(t *testing.T) {
 		assert.Equal(t, "Window", title)
 		assert.Contains(t, hints, command.KeyHint{
 			Key:   "v",
-			Label: "Vertical right split. Opens the given files in the split",
+			Label: "Split right. Opens the given files in the new pane",
 		})
 		assert.Contains(t, hints, command.KeyHint{
 			Key:   "q",

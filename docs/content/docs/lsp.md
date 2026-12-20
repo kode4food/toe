@@ -58,6 +58,7 @@ In trusted workspaces, toe merges `.toe/languages.toml` over your user settings.
 | Completion | `Ctrl+x` (or auto) | `completion` |
 | Document symbols | `Space+s` | `symbol-picker` |
 | Workspace symbols | `Space+S` | `workspace-symbol-picker` |
+| Workspace commands | `Space+c` | `lsp-workspace-command` |
 
 Workspace symbol searches query every running language server, not only the server for the focused document.
 

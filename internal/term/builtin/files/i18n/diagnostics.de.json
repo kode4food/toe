@@ -1,7 +1,7 @@
 {
-  "diagnostic-picker.docstring": "Diagnose-Picker öffnen",
+  "diagnostic-picker.docstring": "Schnellauswahl für Diagnosen öffnen",
   "global-search.docstring": "Im Arbeitsbereich global suchen",
-  "workspace-diagnostics-picker.docstring": "Diagnose-Picker für den Arbeitsbereich öffnen",
+  "workspace-diagnostics-picker.docstring": "Schnellauswahl für Diagnosen des Arbeitsbereichs öffnen",
   "status.pickerErrors": "Fehler",
   "status.pickerWarnings": "Warnungen",
   "status.pickerInfo": "Informationen",

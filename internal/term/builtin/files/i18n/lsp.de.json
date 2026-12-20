@@ -13,6 +13,6 @@
   "rename-symbol.docstring": "Symbol umbenennen",
   "select-references-to-symbol-under-cursor.docstring": "Referenzen auf das Symbol unter dem Cursor auswählen",
   "signature-help.docstring": "Signaturhilfe anzeigen",
-  "symbol-picker.docstring": "Symbol-Picker öffnen",
-  "workspace-symbol-picker.docstring": "Symbol-Picker für den Arbeitsbereich öffnen"
+  "symbol-picker.docstring": "Schnellauswahl für Symbole öffnen",
+  "workspace-symbol-picker.docstring": "Schnellauswahl für Symbole des Arbeitsbereichs öffnen"
 }

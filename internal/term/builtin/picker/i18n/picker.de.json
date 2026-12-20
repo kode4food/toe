@@ -1,5 +1,5 @@
 {
   "command-palette.docstring": "Befehlspalette öffnen",
-  "last-picker.docstring": "Den letzten Picker erneut öffnen",
-  "picker-switch.docstring": "Picker auswählen"
+  "last-picker.docstring": "Letzte Schnellauswahl erneut öffnen",
+  "picker-switch.docstring": "Schnellauswahl wählen"
 }

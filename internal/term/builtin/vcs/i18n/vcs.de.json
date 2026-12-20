@@ -1,5 +1,5 @@
 {
-  "changed-file-picker.docstring": "Picker für geänderte Dateien öffnen",
+  "changed-file-picker.docstring": "Schnellauswahl für geänderte Dateien öffnen",
   "goto-first-change.docstring": "Zur ersten Änderung springen",
   "goto-last-change.docstring": "Zur letzten Änderung springen",
   "goto-next-change.docstring": "Zur nächsten Änderung springen",

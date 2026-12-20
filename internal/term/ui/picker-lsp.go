@@ -118,6 +118,9 @@ func (l *lspWorkspaceCommandSource) Load() PickerLoad {
 	}
 }
 
+// SkipPreview leaves the preview closed, as command names have nothing to preview
+func (*lspWorkspaceCommandSource) SkipPreview() {}
+
 // Accept executes the chosen server command
 func (l *lspWorkspaceCommandSource) Accept(item *PickerItem, _ PickerAcceptAction) {
 	name, ok := item.Payload.(string)

@@ -255,9 +255,8 @@ func ViewModule(model ui.Model) command.Module {
 				Keys:      kit.Window(kit.Char('/')),
 			},
 			{
-				Name: actVSplitView,
-				DocString: "Vertical right split. Opens the given files in " +
-					"the split",
+				Name:      actVSplitView,
+				DocString: "Split right. Opens the given files in the new pane",
 				Run:       splitRun(view.LayoutVertical),
 				Modes:     command.PaneModes,
 				Keys:      kit.Window(kit.Char('v')),
@@ -265,9 +264,8 @@ func ViewModule(model ui.Model) command.Module {
 				Signature: kit.FileSig(kit.MinArgs(0)),
 			},
 			{
-				Name: actHSplitView,
-				DocString: "Horizontal bottom split. Opens the given files " +
-					"in the split",
+				Name:      actHSplitView,
+				DocString: "Split down. Opens the given files in the new pane",
 				Run:       splitRun(view.LayoutHorizontal),
 				Modes:     command.PaneModes,
 				Keys:      kit.Window(kit.Char('s')),
@@ -276,7 +274,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actVSplitNew,
-				DocString: "Vertical right split scratch buffer",
+				DocString: "Split right with a new scratch buffer",
 				Run: func(e *view.Editor, _ *command.Args) command.Result {
 					e.VSplitNew()
 					return command.Result{}
@@ -286,7 +284,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actHSplitNew,
-				DocString: "Horizontal bottom split scratch buffer",
+				DocString: "Split down with a new scratch buffer",
 				Run: func(e *view.Editor, _ *command.Args) command.Result {
 					e.HSplitNew()
 					return command.Result{}
@@ -296,7 +294,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actTransposeView,
-				DocString: "Transpose splits",
+				DocString: "Transpose groups",
 				Run:       kit.Runner((*view.Editor).Transpose),
 				Modes:     command.PaneModes,
 				Keys:      kit.Window(kit.Char('t')),
@@ -340,7 +338,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actJumpViewLeft,
-				DocString: "Jump to left split",
+				DocString: "Jump to left pane",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).FocusDirection, view.DirectionLeft,
 				)),
@@ -349,7 +347,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actJumpViewDown,
-				DocString: "Jump to split below",
+				DocString: "Jump to pane below",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).FocusDirection, view.DirectionDown,
 				)),
@@ -358,7 +356,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actJumpViewUp,
-				DocString: "Jump to split above",
+				DocString: "Jump to pane above",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).FocusDirection, view.DirectionUp,
 				)),
@@ -367,7 +365,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actJumpViewRight,
-				DocString: "Jump to right split",
+				DocString: "Jump to right pane",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).FocusDirection, view.DirectionRight,
 				)),
@@ -376,7 +374,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actSwapViewLeft,
-				DocString: "Swap with left split",
+				DocString: "Swap with left pane",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).SwapSplitInDirection, view.DirectionLeft,
 				)),
@@ -385,7 +383,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actSwapViewDown,
-				DocString: "Swap with split below",
+				DocString: "Swap with pane below",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).SwapSplitInDirection, view.DirectionDown,
 				)),
@@ -394,7 +392,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actSwapViewUp,
-				DocString: "Swap with split above",
+				DocString: "Swap with pane above",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).SwapSplitInDirection, view.DirectionUp,
 				)),
@@ -403,7 +401,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actSwapViewRight,
-				DocString: "Swap with right split",
+				DocString: "Swap with right pane",
 				Run: kit.Runner(runDirAction(
 					(*view.Editor).SwapSplitInDirection, view.DirectionRight,
 				)),
@@ -412,7 +410,7 @@ func ViewModule(model ui.Model) command.Module {
 			},
 			{
 				Name:      actResizeView,
-				DocString: "Resize split",
+				DocString: "Resize pane",
 				Run:       kit.Continuation(model.ResizeViewAction),
 				Hints: func(*view.Editor) []command.KeyHint {
 					return []command.KeyHint{{Label: i18n.Text(hintResizeKey)}}

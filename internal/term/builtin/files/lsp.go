@@ -150,6 +150,7 @@ func LspModule(model ui.Model) command.Module {
 				DocString: "Execute a language server workspace command",
 				Run:       runLSPWorkspaceCommand(model),
 				Modes:     command.DocModes,
+				Keys:      kit.Leader('c'),
 				Signature: command.Signature{
 					Positionals: command.Positionals{Max: -1},
 					RawAfter:    1,

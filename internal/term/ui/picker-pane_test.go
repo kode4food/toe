@@ -595,6 +595,39 @@ func TestPinnedPicker(t *testing.T) {
 		assert.Equal(t, pinned, e.Tree().PinnedPane())
 	})
 
+	t.Run("switches pickers by leader key", func(t *testing.T) {
+		m, e := pickerPaneModel(t, t.TempDir())
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		m.View()
+
+		m = sendModified(m, 'p', tea.ModCtrl)
+		assert.Contains(t, stripANSI(viewContent(m)), "b  Buffers")
+		m = sendKey(m, 'b')
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "Buffers")
+		assert.NotContains(t, out, "Jump List")
+		assert.NotContains(t, out, "File Explorer")
+		assert.NotNil(t, e.Tree().PinnedPane())
+	})
+
+	t.Run("every picker shows its leader key", func(t *testing.T) {
+		m, _ := pickerPaneModel(t, t.TempDir())
+		m = sendKey(sendKey(m, ' '), 'e')
+		m = sendModified(m, 't', tea.ModCtrl)
+		m.View()
+
+		m = sendModified(m, 'p', tea.ModCtrl)
+		out := stripANSI(viewContent(m))
+		for _, row := range []string{
+			"?  Command Palette", "g  Changed Files", "S  Workspace Symbols",
+			"c  Workspace Commands", "f  Open File", "e  File Explorer", "b  Buffers",
+			"d  Diagnostics", "D  Workspace Diagnostics", "/  Search Workspace", "j  Jump List",
+		} {
+			assert.Contains(t, out, row)
+		}
+	})
+
 	t.Run("ctrl p refocuses the pinned picker", func(t *testing.T) {
 		m, e := pickerPaneModel(t, t.TempDir())
 		content := e.Tree().Focus()

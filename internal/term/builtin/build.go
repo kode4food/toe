@@ -51,9 +51,9 @@ func registerDefaultCommands(r *command.Registry, model ui.Model) error {
 		files.DiagnosticsModule(model),
 		config.SupportModule(model),
 		picker.Module(model),
+		vcs.Module(model),
 		editing.CommentModule(),
 		config.MacroModule(model),
-		vcs.Module(model),
 	}
 	for _, m := range modules {
 		if err := r.RegisterModule(m); err != nil {

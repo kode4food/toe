@@ -9,6 +9,7 @@ import (
 
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -18,6 +19,7 @@ type pickerSwitchMenu struct {
 	floating *PickerComponent
 	current  string
 	entries  []pickerRegistration
+	keys     []rune
 }
 
 var _ BufferOverlayComponent = (*pickerSwitchMenu)(nil)
@@ -36,8 +38,10 @@ func newPickerSwitchMenu(
 		return cmp.Compare(i18n.Text(a.title), i18n.Text(b.title))
 	})
 	labels := make(menuLabels, len(m.entries))
+	m.keys = make([]rune, len(m.entries))
 	for i, reg := range m.entries {
-		labels[i] = i18n.Text(reg.title)
+		m.keys[i] = leaderKey(cx.Keymaps.Bindings(view.ModeNormal, reg.action))
+		labels[i] = pickerSwitchLabel(m.keys[i], i18n.Text(reg.title))
 	}
 	m.listMenu = newListMenu(labels, len(labels), m.apply)
 	switch {
@@ -58,6 +62,15 @@ func (m Model) PickerSwitchAction(*view.Editor) {
 	m.component.queueNextLayer(func(cx *Context) (Component, tea.Cmd) {
 		return newPickerSwitchMenu(cx, pane, nil), nil
 	})
+}
+
+// HandleEvent selects the picker whose leader key is pressed, leaving the rest to the list menu
+func (m *pickerSwitchMenu) HandleEvent(cx *Context, msg tea.Msg) (EventResult, tea.Cmd) {
+	if idx, ok := m.keyIndex(msg); ok {
+		m.moveTo(idx)
+		return consumedWith(m.choose), nil
+	}
+	return m.listMenu.HandleEvent(cx, msg)
 }
 
 // Layout drops the menu up from the pinned picker's title, as far as the rows above it allow, or
@@ -86,6 +99,19 @@ func (m *pickerSwitchMenu) Layout(cx *Context, screen geom.Size) (geom.Area, boo
 		Y:    title.Y - size.Height,
 		Size: size,
 	}, screen), true
+}
+
+func (m *pickerSwitchMenu) keyIndex(msg tea.Msg) (int, bool) {
+	k, ok := msg.(tea.KeyPressMsg)
+	if !ok {
+		return 0, false
+	}
+	ev := FromTeaKey(k)
+	if !isPlainKey(ev) {
+		return 0, false
+	}
+	idx := slices.Index(m.keys, ev.Code.Char)
+	return idx, idx >= 0
 }
 
 func (m *pickerSwitchMenu) apply(cx *Context, comp *Compositor, idx int) tea.Cmd {
@@ -119,4 +145,25 @@ func (m *pickerSwitchMenu) apply(cx *Context, comp *Compositor, idx int) tea.Cmd
 func (p *pickerPane) openSwitchMenu(cx *Context, comp *Compositor) tea.Cmd {
 	comp.Push(newPickerSwitchMenu(cx, p, nil))
 	return nil
+}
+
+// leaderKey returns the plain key that follows Space in the first binding of that shape, or 0
+func leaderKey(bindings command.KeyBinding) rune {
+	for _, seq := range bindings {
+		if len(seq) == 2 && seq[0].Code.Char == ' ' && seq[0].Mods == 0 && isPlainKey(seq[1]) {
+			return seq[1].Code.Char
+		}
+	}
+	return 0
+}
+
+func isPlainKey(ev command.KeyEvent) bool {
+	return ev.Code.Char != 0 && ev.Mods&^command.ModShift == 0
+}
+
+func pickerSwitchLabel(key rune, title string) string {
+	if key == 0 {
+		return "   " + title
+	}
+	return string(key) + "  " + title
 }

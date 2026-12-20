@@ -49,7 +49,7 @@ You can save or restore at any time regardless of the auto-session setting:
 | Image panes | ✓ |
 | Binary panes | ✓ |
 | Terminal panes | Fresh shells |
-| Split layout | ✓ |
+| Group layout | ✓ |
 | Cursor and view state | ✓ |
 | Editor options (from `:set`) | ✓ |
 

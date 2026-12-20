@@ -2,8 +2,7 @@ package ui
 
 import (
 	_ "embed"
-
-	"github.com/kode4food/toe/internal/toml"
+	"encoding/json"
 )
 
 type pickerIconCatalog struct {
@@ -16,8 +15,8 @@ type pickerIconCatalog struct {
 }
 
 var (
-	//go:embed picker-file-icons.toml
-	pickerIconData string
+	//go:embed picker-file-icons.json
+	pickerIconData []byte
 
 	// Shared read-only by all pickers
 	pickerIcons = loadPickerIcons()
@@ -25,7 +24,7 @@ var (
 
 func loadPickerIcons() pickerIconCatalog {
 	var icons pickerIconCatalog
-	if err := toml.Decode(pickerIconData, &icons); err != nil {
+	if err := json.Unmarshal(pickerIconData, &icons); err != nil {
 		return pickerIconCatalog{err: err}
 	}
 	return icons

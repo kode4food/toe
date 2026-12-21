@@ -37,11 +37,25 @@ toe is opinionated because it is built for one tight workflow: systems programmi
 
 ## Install
 
+### Homebrew
+
 Install the latest release with Homebrew (recommended):
 
 ```sh
 brew install kode4food/tap/toe
 ```
+
+### Debian
+
+On Debian 13 (amd64 or arm64), install the `toed` package from the kode4food APT repository:
+
+```sh
+curl -fsSL https://kode4food.github.io/apt/install.sh | sudo sh -s -- toed
+```
+
+The Debian package installs the editor as `toed`, because Debian's `toe` command lists terminfo entries. Updates arrive through `sudo apt upgrade`.
+
+### From Source
 
 To build the current source:
 

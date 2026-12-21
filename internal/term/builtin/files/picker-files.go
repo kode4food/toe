@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/ignore"
 	"github.com/kode4food/toe/internal/loader"
 	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/term/ui"
@@ -46,6 +47,13 @@ type (
 	}
 
 	pickerVisitor func(file walkedFile) bool
+)
+
+const (
+	pickerFeedBufferSize = 256
+	pickerMarginRows     = 2
+	pickerHeightPercent  = 90
+	pickerFrameRows      = 4
 )
 
 // NewFilePicker opens a file picker rooted at the workspace directory
@@ -111,7 +119,7 @@ func (f *filePickerSource) ItemsForPath(path string) []*ui.PickerItem {
 		Rel:   rel,
 		Path:  path,
 		Entry: fs.FileInfoToDirEntry(info),
-		Ignores: ui.LoadIgnoreFiles(ui.IgnoreTarget{
+		Ignores: ui.LoadIgnoreFiles(ignore.Target{
 			Root: root,
 			Path: path,
 		}, ignoreOpts),
@@ -134,13 +142,13 @@ func (f *filePickerSource) Accept(item *ui.PickerItem, action ui.PickerAcceptAct
 	ui.GotoPath(f.Editor, item.Location.Target.Path, nil, action)
 }
 
-func (w *pickerWalker) walkDir(dir string) bool {
+func (p *pickerWalker) walkDir(dir string) bool {
 	realDir, err := filepath.EvalSymlinks(dir)
 	if err == nil {
-		if w.seen.Contains(realDir) {
+		if p.seen.Contains(realDir) {
 			return true
 		}
-		w.seen.Add(realDir)
+		p.seen.Add(realDir)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -148,12 +156,12 @@ func (w *pickerWalker) walkDir(dir string) bool {
 	}
 	for _, entry := range entries {
 		select {
-		case <-w.done:
+		case <-p.done:
 			return false
 		default:
 		}
 		path := filepath.Join(dir, entry.Name())
-		rel, err := filepath.Rel(w.root, path)
+		rel, err := filepath.Rel(p.root, path)
 		if err != nil {
 			continue
 		}
@@ -163,15 +171,15 @@ func (w *pickerWalker) walkDir(dir string) bool {
 			Rel:   rel,
 			Path:  path,
 			Entry: entry,
-			Ignores: ui.LoadIgnoreFiles(ui.IgnoreTarget{
-				Root: w.root,
+			Ignores: ui.LoadIgnoreFiles(ignore.Target{
+				Root: p.root,
 				Path: path,
 			}, ignoreOpts),
 			Opts: ignoreOpts,
 		}) {
 			continue
 		}
-		if !w.walkEntry(walkedFile{
+		if !p.walkEntry(walkedFile{
 			path: path,
 			rel:  rel,
 		}, entry) {
@@ -181,19 +189,19 @@ func (w *pickerWalker) walkDir(dir string) bool {
 	return true
 }
 
-func (w *pickerWalker) walkEntry(file walkedFile, entry os.DirEntry) bool {
+func (p *pickerWalker) walkEntry(file walkedFile, entry os.DirEntry) bool {
 	follow, err := pickerFollowEntry(rootedPath{
 		path: file.path,
-		root: w.rootReal,
+		root: p.rootReal,
 	}, entry)
 	if err != nil || (!follow.dir && !follow.file) {
 		return true
 	}
 	if follow.dir {
-		return w.walkDir(file.path)
+		return p.walkDir(file.path)
 	}
 	if follow.file {
-		return w.visit(file)
+		return p.visit(file)
 	}
 	return true
 }
@@ -204,7 +212,7 @@ func startFilePickerFeed(root string, count int) ui.PickerLoad {
 	var once sync.Once
 	cancel := func() { once.Do(func() { close(done) }) }
 
-	ch := make(chan *ui.PickerItem, 256)
+	ch := make(chan *ui.PickerItem, pickerFeedBufferSize)
 	go func() {
 		defer close(ch)
 		var slab ui.PickerItemSlab
@@ -274,8 +282,8 @@ func resolvePickerWalkRoot(root string) string {
 
 func pickerListRows(e *view.Editor) int {
 	h := e.ViewHeight() + 1
-	areaH := max((h-2)*90/100, 0)
-	return max(areaH-4, 1)
+	areaH := max((h-pickerMarginRows)*pickerHeightPercent/100, 0)
+	return max(areaH-pickerFrameRows, 1)
 }
 
 func walkPickerFiles(root string, done <-chan struct{}, visit pickerVisitor) {

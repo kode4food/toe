@@ -25,10 +25,21 @@ import (
 	"github.com/kode4food/toe/internal/view"
 )
 
+type docSymbolController struct {
+	locationController
+	byName map[string][]view.Symbol
+	calls  int
+}
+
 const (
 	pinnedScrollFiles     = 60
 	pinnedDumpScrollSteps = 10
 )
+
+func (d *docSymbolController) DocumentSymbols(doc *view.Document) ([]view.Symbol, error) {
+	d.calls++
+	return d.byName[filepath.Base(doc.Path())], nil
+}
 
 func TestPickerFilter(t *testing.T) {
 	for _, tc := range []struct {
@@ -105,6 +116,52 @@ func TestPinnedPicker(t *testing.T) {
 		assert.NotContains(t, status, tui.BorderBL)
 		pickerStatus := string([]rune(status)[:a.Width])
 		assert.True(t, strings.HasSuffix(strings.TrimSpace(pickerStatus), "\U000f0404"))
+	})
+
+	t.Run("symbols follow focused document", func(t *testing.T) {
+		dir := t.TempDir()
+		m, e := pickerPaneModel(t, dir)
+		alpha := filepath.Join(dir, "alpha.go")
+		beta := filepath.Join(dir, "beta.go")
+		testutil.WriteFile(t, alpha, []byte("package alpha\n"))
+		testutil.WriteFile(t, beta, []byte("package beta\n"))
+		ctl := &docSymbolController{
+			byName: map[string][]view.Symbol{
+				"alpha.go": {{
+					Name:     "AlphaFunc",
+					Kind:     "function",
+					Location: view.Location{Path: alpha},
+				}},
+				"beta.go": {{
+					Name:     "BetaFunc",
+					Kind:     "function",
+					Location: view.Location{Path: beta},
+				}},
+			},
+		}
+		e.SetLanguageServerController(ctl)
+		_, err := e.OpenFile(alpha)
+		assert.NoError(t, err)
+		m = sendKey(sendKey(m, ' '), 's')
+		assert.Equal(t, 1, ctl.calls)
+		m = sendSpecial(m, tea.KeyEscape)
+		m = sendKey(sendKey(m, ' '), 's')
+		m = sendModified(m, 't', tea.ModCtrl)
+		if !assert.NotNil(t, e.Tree().PinnedPane()) {
+			return
+		}
+		assert.Contains(t, stripANSI(viewContent(m)), "AlphaFunc")
+		assert.Equal(t, 2, ctl.calls)
+
+		m = sendWindowKey(m, tea.KeyRight)
+		_, err = e.OpenFile(beta)
+		assert.NoError(t, err)
+		m = sendWindowKey(m, tea.KeyLeft)
+
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "BetaFunc")
+		assert.NotContains(t, out, "AlphaFunc")
+		assert.Equal(t, 3, ctl.calls)
 	})
 
 	t.Run("supports the leader", func(t *testing.T) {
@@ -620,7 +677,7 @@ func TestPinnedPicker(t *testing.T) {
 		m = sendModified(m, 'p', tea.ModCtrl)
 		out := stripANSI(viewContent(m))
 		for _, row := range []string{
-			"?  Command Palette", "g  Changed Files", "S  Workspace Symbols",
+			"?  Command Palette", "g  Changed Files", "s  Document Symbols", "S  Workspace Symbols",
 			"c  Workspace Commands", "f  Open File", "e  File Explorer", "b  Buffers",
 			"d  Diagnostics", "D  Workspace Diagnostics", "/  Search Workspace", "j  Jump List",
 		} {

@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +8,7 @@ import (
 
 	"go.lsp.dev/uri"
 
+	"github.com/kode4food/toe/internal/ignore"
 	"github.com/kode4food/toe/internal/set"
 	"github.com/kode4food/toe/internal/view/language"
 )
@@ -71,46 +71,73 @@ func (s *Session) discoverWorkspaceServers() []*workspaceServer {
 		return nil
 	}
 	var out []*workspaceServer
-	_ = filepath.WalkDir(s.cwd, func(path string, entry fs.DirEntry, err error) error {
+	visit := func(path string) {
+		lang := language.ForFilename(langs, path)
+		if lang == nil {
+			return
+		}
+		root := s.cwd
+		langID := lang.Name
+		if lang.LanguageID != "" {
+			langID = lang.LanguageID
+		}
+		if resolved, ok := s.resolveWorkspaceRoot(path, lang); ok {
+			root = resolved
+		} else if len(lang.Roots) > 0 {
+			return
+		}
+		for _, name := range serverNames(lang.LanguageServers) {
+			if !remaining.Contains(name) {
+				continue
+			}
+			remaining.Remove(name)
+			out = append(out, &workspaceServer{
+				name:       name,
+				root:       root,
+				path:       path,
+				languageID: langID,
+			})
+		}
+	}
+	var walk func(string, []ignore.Rules)
+	walk = func(dir string, parents []ignore.Rules) {
+		entries, err := os.ReadDir(dir)
 		if err != nil {
-			return nil
+			return
 		}
-		if entry.IsDir() {
-			if path != s.cwd && slices.Contains(langs.ExcludedDirs, entry.Name()) {
-				return filepath.SkipDir
+		rules := append(parents, ignore.LoadDir(dir)...)
+		for _, entry := range entries {
+			if len(remaining) == 0 {
+				return
 			}
-			return nil
+			if entry.IsDir() && slices.Contains(langs.ExcludedDirs, entry.Name()) {
+				continue
+			}
+			path := filepath.Join(dir, entry.Name())
+			if s.ignoredPath(rules, path, entry.IsDir()) {
+				continue
+			}
+			if entry.IsDir() {
+				walk(path, rules)
+				continue
+			}
+			visit(path)
 		}
-		if lang := language.ForFilename(langs, path); lang != nil {
-			root := s.cwd
-			langID := lang.Name
-			if lang.LanguageID != "" {
-				langID = lang.LanguageID
-			}
-			if resolved, ok := s.resolveWorkspaceRoot(path, lang); ok {
-				root = resolved
-			} else if len(lang.Roots) > 0 {
-				return nil
-			}
-			for _, name := range serverNames(lang.LanguageServers) {
-				if !remaining.Contains(name) {
-					continue
-				}
-				remaining.Remove(name)
-				out = append(out, &workspaceServer{
-					name:       name,
-					root:       root,
-					path:       path,
-					languageID: langID,
-				})
-			}
-		}
-		if len(remaining) == 0 {
-			return fs.SkipAll
-		}
-		return nil
-	})
+	}
+	walk(s.cwd, ignore.Load(ignore.Target{
+		Root: s.cwd,
+		Path: s.cwd,
+	}, true))
 	return out
+}
+
+func (s *Session) ignoredPath(rules []ignore.Rules, path string, isDir bool) bool {
+	rel, err := filepath.Rel(s.cwd, path)
+	return err == nil && ignore.Matches(rules, ignore.Candidate{
+		Rel:   filepath.ToSlash(rel),
+		Path:  path,
+		IsDir: isDir,
+	})
 }
 
 func (w *workspaceServer) snapshot() (DocumentSnapshot, bool) {

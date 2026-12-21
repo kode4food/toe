@@ -43,6 +43,41 @@ func TestWorkspace(t *testing.T) {
 		assert.Equal(t, pkg, ws)
 	})
 
+	t.Run("earlier marker wins over nearer", func(t *testing.T) {
+		root := t.TempDir()
+		mono := filepath.Join(root, "mono")
+		engine := filepath.Join(mono, "engine")
+		writeFile(t, filepath.Join(mono, "go.work"))
+		writeFile(t, filepath.Join(engine, "go.mod"))
+		file := writeFile(t, filepath.Join(engine, "main.go"))
+
+		ws, ok := lsp.ResolveWorkspace(lsp.WorkspaceRequest{
+			FilePath:    file,
+			Workspace:   root,
+			RootMarkers: []string{"go.work", "go.mod"},
+		})
+
+		assert.True(t, ok)
+		assert.Equal(t, mono, ws)
+	})
+
+	t.Run("later marker when earlier absent", func(t *testing.T) {
+		root := t.TempDir()
+		engine := filepath.Join(root, "engine")
+		writeFile(t, filepath.Join(engine, "go.mod"))
+		file := writeFile(t, filepath.Join(engine, "main.go"))
+
+		ws, ok := lsp.ResolveWorkspace(lsp.WorkspaceRequest{
+			FilePath:       file,
+			Workspace:      root,
+			WorkspaceIsCWD: true,
+			RootMarkers:    []string{"go.work", "go.mod"},
+		})
+
+		assert.True(t, ok)
+		assert.Equal(t, engine, ws)
+	})
+
 	t.Run("workspace fallback", func(t *testing.T) {
 		root := t.TempDir()
 		file := writeFile(t, filepath.Join(root, "main.go"))

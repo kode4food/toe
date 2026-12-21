@@ -11,7 +11,6 @@ type pickerIconCatalog struct {
 	Name      map[string]pickerFileMarker
 	Extension map[string]pickerFileMarker
 	Language  map[string]pickerFileMarker
-	err       error
 }
 
 var (
@@ -25,7 +24,7 @@ var (
 func loadPickerIcons() pickerIconCatalog {
 	var icons pickerIconCatalog
 	if err := json.Unmarshal(pickerIconData, &icons); err != nil {
-		return pickerIconCatalog{err: err}
+		panic(err)
 	}
 	return icons
 }

@@ -35,6 +35,10 @@ name = "go"
 language-servers = ["gopls"]
 ```
 
+## Project Roots
+
+A language's `roots` lists the files that mark a project root, in order of preference. Go uses `roots = ["go.work", "go.mod"]`. toe starts a server in the nearest folder that holds the earliest-listed marker found above the file, so a `go.work` above a module wins over the module's own `go.mod`, and every module of that workspace shares one server.
+
 ## Workspace Config
 
 In trusted workspaces, toe merges `.toe/languages.toml` over your user settings.
@@ -61,6 +65,8 @@ In trusted workspaces, toe merges `.toe/languages.toml` over your user settings.
 | Workspace commands | `Space+c` | `lsp-workspace-command` |
 
 Workspace symbol searches query every running language server, not only the server for the focused document.
+
+A pinned document symbol picker follows focus: it lists the symbols of the document you last focused.
 
 Completion is requested three ways: `Ctrl+x` at any time, automatically after a trigger character the language server advertises (`.` for most servers), and automatically once typing pauses, see [Completion]({{< relref "/docs/configuration" >}}#completion) for the delay and trigger length.
 

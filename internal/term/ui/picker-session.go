@@ -21,7 +21,6 @@ type (
 		Collapsed set.Set[string] `json:"collapsed,omitempty"`
 		Branches  set.Set[string] `json:"branches"`
 		Locations []view.Location `json:"locations,omitempty"`
-		Symbols   []view.Symbol   `json:"symbols,omitempty"`
 		root      string
 	}
 
@@ -43,6 +42,7 @@ const (
 	// command names whose leader keys select these pickers in the switch menu
 	commandPaletteAction      = "command_palette"
 	changedFilesAction        = "changed_file_picker"
+	lspSymbolsAction          = "symbol_picker"
 	lspWorkspaceSymbolsAction = "workspace_symbol_picker"
 	lspWorkspaceCommandAction = "lsp-workspace-command"
 )
@@ -102,6 +102,12 @@ func (m Model) registerPickerPanes() {
 		Title:  changedFilesTitle,
 		Action: changedFilesAction,
 		Make:   NewChangedFilePicker,
+	})
+	m.RegisterPickerFactory(PickerFactoryArgs{
+		ID:     lspSymbolsPickerID,
+		Title:  lspSymbolsTitle,
+		Action: lspSymbolsAction,
+		Make:   newLSPSymbolPicker,
 	})
 	m.RegisterPickerFactory(PickerFactoryArgs{
 		ID:     lspWorkspaceSymbolsPickerID,
@@ -178,17 +184,11 @@ func (m Model) restorePinnedPicker() tea.Cmd {
 
 func (c *Context) restorePicker(s *pickerSession) *Picker {
 	e := c.Editor
-	docID := view.InvalidDocumentId
-	if d := e.FocusedDocument(); d != nil {
-		docID = d.ID()
-	}
 	switch s.Source {
 	case lspLocationsPickerID:
 		return newLSPLocationPicker(e, func() ([]view.Location, error) {
 			return s.Locations, nil
 		})
-	case lspSymbolsPickerID:
-		return newLSPSymbolPicker(e, docID, s.Symbols)
 	}
 	if reg, ok := c.picker.restorers[s.Source]; ok {
 		return reg.restore(e, s.root)
@@ -258,15 +258,13 @@ func (p *Picker) session() *pickerSession {
 			s.Branches.Add(sectionKey(section))
 		}
 	}
-	switch source := p.source.(type) {
+	switch p.source.(type) {
 	case *lspLocationSource:
 		for _, item := range p.list.items {
 			if loc, ok := item.Payload.(view.Location); ok {
 				s.Locations = append(s.Locations, loc)
 			}
 		}
-	case *lspSymbolSource:
-		s.Symbols = source.symbols
 	}
 	return s
 }

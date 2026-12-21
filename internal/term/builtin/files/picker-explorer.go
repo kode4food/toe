@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/kode4food/toe/internal/i18n"
+	"github.com/kode4food/toe/internal/ignore"
 	"github.com/kode4food/toe/internal/term/ui"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -138,9 +139,9 @@ func (f *fileExplorerSource) readDir(dir string) ([]*ui.PickerItem, bool) {
 		}))
 	}
 	opts := explorerIgnoreOptions(f.opts)
-	var ignores []ui.PickerIgnore
+	var ignores []ignore.Rules
 	if len(entries) > 0 {
-		ignores = ui.LoadIgnoreFiles(ui.IgnoreTarget{
+		ignores = ui.LoadIgnoreFiles(ignore.Target{
 			Root: f.root,
 			Path: filepath.Join(dir, entries[0].Name()),
 		}, opts)

@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/kode4food/toe/internal/geom"
-	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/loader"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/syntax"
@@ -34,15 +33,13 @@ const requestCellSizeOp = 16
 
 // New creates an initialized Model for the given editor and keymaps
 func New(e *view.Editor, km *command.Keymaps) Model {
-	if err := pickerIcons.err; err != nil {
-		e.SetStatusMsg(i18n.Text(i18n.ErrorMessage, i18n.Vars{"message": err}))
-	}
-	e.SetIndenter(func(doc *view.Document, line, pos int) (string, bool) {
+	e.SetIndenter(func(at view.NewlinePoint) (string, bool) {
+		doc := at.Doc
 		return syntax.IndentForNewline(syntax.IndentForNewlineArgs{
 			Text:         doc.Text(),
 			Language:     doc.Lang(),
-			Line:         line,
-			Pos:          pos,
+			Line:         at.Line,
+			Pos:          at.Pos,
 			Style:        doc.IndentStyle(),
 			OutdentWords: e.Languages().Get(doc.Lang()).Indent.OutdentWords,
 		})
@@ -170,6 +167,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.component.cancelAutoSizeFor(msg)
 		cmd := m.compositor.HandleEvent(cx, msg)
+		cx.followPinnedFocus()
 		cmd = tea.Batch(
 			cmd, feedCmd, m.restorePinnedPicker(), m.pushNextLayer(), cx.relocatePinnedCmd(),
 		)

@@ -886,7 +886,7 @@ func TestInsertNewlineContinuedComment(t *testing.T) {
 
 	t.Run("uses installed indent provider", func(t *testing.T) {
 		e := testutil.EditorWithText(t, "    else:")
-		e.SetIndenter(func(_ *view.Document, _, _ int) (string, bool) {
+		e.SetIndenter(func(view.NewlinePoint) (string, bool) {
 			return "    ", true
 		})
 		testutil.SetCursor(t, e, 9)

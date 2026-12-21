@@ -38,9 +38,13 @@ func (m Model) SymbolPickerAction(e *view.Editor) {
 		e.SetStatusMsg(i18n.Text(statusNoDocumentSymbolsKey))
 		return
 	}
-	opener := symbolPickerLayer(doc.ID(), symbols)
-	cx.lastLayer = opener
-	ec.queueNextLayer(opener(e))
+	src := newLSPSymbolSource(e)
+	src.docID = doc.ID()
+	src.initial = symbols
+	cx.lastLayer = symbolPickerLayer()
+	ec.queueNextLayer(func(cx *Context) (Component, tea.Cmd) {
+		return cx.mountPicker(NewPicker(e, src))
+	})
 }
 
 // WorkspaceSymbolPickerAction opens a picker over workspace symbols
@@ -90,9 +94,9 @@ func (m Model) CodeActionPickerAction(e *view.Editor) {
 	})
 }
 
-func symbolPickerLayer(docID view.DocumentId, symbols []view.Symbol) func(*view.Editor) layerFunc {
+func symbolPickerLayer() func(*view.Editor) layerFunc {
 	return func(e *view.Editor) layerFunc {
-		p := newLSPSymbolPicker(e, docID, symbols)
+		p := newLSPSymbolPicker(e)
 		return func(cx *Context) (Component, tea.Cmd) {
 			return cx.mountPicker(p)
 		}

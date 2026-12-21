@@ -165,8 +165,13 @@ func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
 	var restore *pickerSession
 	if saved, ok := c.picker.saved[key]; ok && saved != p {
 		p.stop()
+		if src, ok := p.source.(FocusFollowingPickerSource); ok {
+			saved.source = src
+			saved.replaceItems(src.FocusItems(), false)
+		} else {
+			refresh = c.refreshSavedPicker(saved)
+		}
 		p = saved
-		refresh = c.refreshSavedPicker(p)
 	} else if key != "" {
 		restore = c.picker.pending[key]
 		if _, ok := p.source.(NavigablePickerSource); ok {
@@ -540,18 +545,6 @@ func (p *PickerComponent) handleMouseWheel(
 	return consumed(), nil
 }
 
-// the bar sits on the pane's right edge, so only the left pad is kept
-func previewSidePad(scrollbar bool) int {
-	if scrollbar {
-		return overlayPadX
-	}
-	return 2 * overlayPadX
-}
-
-func previewInnerWidth(width int, scrollbar bool) int {
-	return max(width-previewSidePad(scrollbar), 1)
-}
-
 func (p *PickerComponent) onPreviewScrollbar(at geom.Point) bool {
 	a := p.preview.bounds
 	return p.state.editor.Options().Scrollbar &&
@@ -619,4 +612,16 @@ func (p *PickerComponent) dismiss(result EventResult) (EventResult, tea.Cmd) {
 
 func (p *PickerComponent) dismissOverlay() (EventResult, tea.Cmd) {
 	return p.dismiss(ignored())
+}
+
+// the bar sits on the pane's right edge, so only the left pad is kept
+func previewSidePad(scrollbar bool) int {
+	if scrollbar {
+		return overlayPadX
+	}
+	return 2 * overlayPadX
+}
+
+func previewInnerWidth(width int, scrollbar bool) int {
+	return max(width-previewSidePad(scrollbar), 1)
 }

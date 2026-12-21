@@ -17,7 +17,8 @@ type WorkspaceRequest struct {
 	RootDirs       []string
 }
 
-// ResolveWorkspace locates the nearest workspace root for the given file path
+// ResolveWorkspace locates the workspace root for the given file path: the nearest directory
+// holding the earliest-listed root marker found between the file and the workspace
 func ResolveWorkspace(req WorkspaceRequest) (string, bool) {
 	file, ok := workspaceFile(req.FilePath)
 	if !ok {
@@ -30,26 +31,33 @@ func ResolveWorkspace(req WorkspaceRequest) (string, bool) {
 	}) {
 		return "", false
 	}
+	found := make([]string, len(req.RootMarkers))
 	for dir := file; ; dir = filepath.Dir(dir) {
-		if dirHasAny(dir, req.RootMarkers) {
-			return dir, true
+		for i, name := range req.RootMarkers {
+			if found[i] != "" {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+				found[i] = dir
+			}
 		}
-		if matchesRootDir(matchesRootDirArgs{
+		rootDir := matchesRootDir(matchesRootDirArgs{
 			workspace: workspace,
 			dir:       dir,
 			roots:     req.RootDirs,
-		}) {
-			return workspace, true
-		}
-		if dir == workspace {
-			if !req.WorkspaceIsCWD {
+		})
+		if rootDir || dir == workspace {
+			if root, ok := firstMarker(found); ok {
+				return root, true
+			}
+			if rootDir || !req.WorkspaceIsCWD {
 				return workspace, true
 			}
 			return "", false
 		}
 		next := filepath.Dir(dir)
 		if next == dir {
-			return "", false
+			return firstMarker(found)
 		}
 	}
 }
@@ -119,13 +127,13 @@ func inside(args insideArgs) bool {
 	return !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-func dirHasAny(dir string, names []string) bool {
-	for _, name := range names {
-		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
-			return true
+func firstMarker(found []string) (string, bool) {
+	for _, dir := range found {
+		if dir != "" {
+			return dir, true
 		}
 	}
-	return false
+	return "", false
 }
 
 type matchesRootDirArgs struct {

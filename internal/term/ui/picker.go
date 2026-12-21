@@ -188,6 +188,14 @@ type (
 		Navigate(*PickerItem) PickerFunc
 	}
 
+	// FocusFollowingPickerSource lists rows for the most recently focused document, and is
+	// refreshed when another document takes focus
+	FocusFollowingPickerSource interface {
+		PickerSource
+		FocusMoved() bool
+		FocusItems() []*PickerItem
+	}
+
 	// PickerItem is a single row shown in the picker list. A Section row labels its Group,
 	// never matches and is skipped unless Collapsible. Its Heading is drawn above it
 	// whenever it differs from the previous section's
@@ -727,6 +735,19 @@ func (p *Picker) refreshSnapshot() tea.Cmd {
 	}
 	p.refreshItems(false)
 	return nil
+}
+
+func (p *Picker) followFocus() bool {
+	src, ok := p.source.(FocusFollowingPickerSource)
+	if !ok || !src.FocusMoved() {
+		return false
+	}
+	// rows from another document share nothing with these, so the cursor starts over
+	p.list.cursor = 0
+	p.clearPreviewCache()
+	p.replaceItems(src.FocusItems(), false)
+	p.ensureCursorVisible()
+	return true
 }
 
 func (p *Picker) refreshItems(keepFile bool) {

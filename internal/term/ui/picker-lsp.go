@@ -24,7 +24,8 @@ type (
 
 	lspSymbolSource struct {
 		PickerBase
-		symbols []view.Symbol
+		docID   view.DocumentId
+		initial []view.Symbol
 	}
 
 	lspWorkspaceSymbolSource struct {
@@ -44,6 +45,8 @@ const (
 	lspWorkspaceSymbolsTitle i18n.Key = "title.workspaceSymbols"
 	lspWorkspaceCommandTitle i18n.Key = "title.lspCommands"
 )
+
+var _ FocusFollowingPickerSource = (*lspSymbolSource)(nil)
 
 // LSPWorkspaceCommandPicker opens commands exposed by language servers
 func LSPWorkspaceCommandPicker(e *view.Editor) *Picker {
@@ -71,17 +74,20 @@ func newLSPLocationPicker(e *view.Editor, request locationRequest) *Picker {
 	})
 }
 
-func newLSPSymbolPicker(e *view.Editor, docID view.DocumentId, symbols []view.Symbol) *Picker {
-	return NewPicker(e, &lspSymbolSource{
+func newLSPSymbolPicker(e *view.Editor) *Picker {
+	return NewPicker(e, newLSPSymbolSource(e))
+}
+
+func newLSPSymbolSource(e *view.Editor) *lspSymbolSource {
+	return &lspSymbolSource{
 		Editor:      e,
 		Ident:       lspSymbolsPickerID,
 		Label:       i18n.Text(lspSymbolsTitle),
 		Cols:        []string{"", ""},
 		MatchCol:    1,
 		Proportions: []int{0, 1},
-		Scope:       fmt.Sprint(docID),
-		symbols:     symbols,
-	})
+		docID:       view.InvalidDocumentId,
+	}
 }
 
 func newLSPWorkspaceSymbolPicker(e *view.Editor) *Picker {
@@ -174,12 +180,31 @@ func (*lspLocationSource) Relocate(item *PickerItem, edit *PickerEdit) {
 	}
 }
 
-// Load lists the symbols in the focused document
+// Load lists the symbols in the most recently focused document
 func (l *lspSymbolSource) Load() PickerLoad {
-	nerd := l.Editor.Options().NerdFonts
-	items := make([]*PickerItem, 0, len(l.symbols))
+	return PickerLoad{
+		Items: l.FocusItems(),
+		Stop:  func() {},
+	}
+}
+
+// FocusItems reads the latest document on the UI thread
+func (l *lspSymbolSource) FocusItems() []*PickerItem {
+	e := l.Editor
+	symbols := l.initial
+	l.initial = nil
+	doc := latestDocument(e)
+	if doc == nil {
+		return nil
+	}
+	if symbols == nil || l.docID != doc.ID() {
+		symbols = documentSymbols(e, doc)
+	}
+	l.docID = doc.ID()
+	nerd := e.Options().NerdFonts
+	items := make([]*PickerItem, 0, len(symbols))
 	var slab PickerItemSlab
-	for _, sym := range l.symbols {
+	for _, sym := range symbols {
 		loc := sym.Location
 		_, lines := locationLineRange(loc)
 		kind := symbolKind(sym.Kind)
@@ -196,10 +221,13 @@ func (l *lspSymbolSource) Load() PickerLoad {
 			Payload: loc,
 		}))
 	}
-	return PickerLoad{
-		Items: items,
-		Stop:  func() {},
-	}
+	return items
+}
+
+// FocusMoved reports whether another document has taken focus since the symbols were listed
+func (l *lspSymbolSource) FocusMoved() bool {
+	doc := latestDocument(l.Editor)
+	return doc != nil && doc.ID() != l.docID
 }
 
 // Accept jumps to the chosen symbol
@@ -359,6 +387,31 @@ func symbolName(sym view.Symbol) string {
 		return sym.Name
 	}
 	return sym.Container + "." + sym.Name
+}
+
+func latestDocument(e *view.Editor) *view.Document {
+	if doc := e.FocusedDocument(); doc != nil {
+		return doc
+	}
+	if id, ok := e.Tree().LatestContentPane(); ok {
+		if v := e.View(id); v != nil {
+			return e.Document(v.DocID())
+		}
+	}
+	return nil
+}
+
+func documentSymbols(e *view.Editor, doc *view.Document) []view.Symbol {
+	ctl := e.LanguageServerController()
+	if ctl == nil {
+		e.SetStatusMsg(i18n.Text(statusLSPNoDocSymbolsKey))
+		return nil
+	}
+	symbols, err := ctl.DocumentSymbols(doc)
+	if err != nil {
+		e.SetStatusMsg(i18n.ErrorText(err))
+	}
+	return symbols
 }
 
 func symbolKind(kind string) string {

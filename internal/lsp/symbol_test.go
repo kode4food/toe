@@ -89,17 +89,14 @@ func TestSymbol(t *testing.T) {
 	})
 
 	t.Run("requests workspace symbols", func(t *testing.T) {
-		exe, err := os.Executable()
-		assert.NoError(t, err)
-
 		dir := t.TempDir()
 		source := filepath.Join(dir, "main.session")
 		target := filepath.Join(dir, "target.session")
-		writeWorkspaceSymbolLanguages(t, exe, target)
+		writeWorkspaceSymbolLanguages(t, target)
 		assert.NoError(t, os.WriteFile(source, []byte("source\n"), 0o644))
 		assert.NoError(t, os.WriteFile(target, []byte("target\n"), 0o644))
 		e := view.NewEditor(dir)
-		_, err = e.OpenFile(source)
+		_, err := e.OpenFile(source)
 		assert.NoError(t, err)
 		session := lsp.Attach(t.Context(), e)
 		defer func() { _ = session.Close() }()
@@ -164,6 +161,54 @@ func TestSymbol(t *testing.T) {
 		assert.Equal(t, string(uri.File(secondPath)), lines[0])
 		assert.Contains(t, lines, string(uri.File(secondDir)))
 	})
+
+	t.Run("discovery skips ignored trees", func(t *testing.T) {
+		exe, err := os.Executable()
+		assert.NoError(t, err)
+
+		dir := t.TempDir()
+		firstPath := filepath.Join(dir, "first.one")
+		ignoredDir := filepath.Join(dir, "a")
+		filteredDir := filepath.Join(dir, "aa")
+		nestedDir := filepath.Join(dir, "ab")
+		projectDir := filepath.Join(dir, "b")
+		ignoredPath := filepath.Join(ignoredDir, "first.two")
+		projectPath := filepath.Join(projectDir, "first.two")
+		for _, path := range []string{firstPath, ignoredPath, projectPath} {
+			writeFile(t, path)
+		}
+		writeFile(t, filepath.Join(ignoredDir, "project.root"))
+		for _, root := range []string{filteredDir, nestedDir} {
+			writeFile(t, filepath.Join(root, "project.root"))
+			writeFile(t, filepath.Join(root, "first.two"))
+		}
+		assert.NoError(t,
+			os.WriteFile(filepath.Join(nestedDir, ".gitignore"), []byte("first.two\n"), 0o644),
+		)
+		writeFile(t, filepath.Join(projectDir, "project.root"))
+		assert.NoError(t,
+			os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("a/\naa/first.two\n"), 0o644),
+		)
+		marker := writeAllWorkspaceSymbolLanguages(t, exe)
+		e := view.NewEditor(dir)
+		_, err = e.OpenFile(firstPath)
+		assert.NoError(t, err)
+		session := lsp.Attach(t.Context(), e)
+		defer func() { _ = session.Close() }()
+
+		_, _ = session.WorkspaceSymbols(e.FocusedDocument(), "main")
+
+		var data []byte
+		assert.Eventually(t, func() bool {
+			var err error
+			data, err = os.ReadFile(marker)
+			return err == nil && len(data) > 0
+		}, time.Second, 10*time.Millisecond)
+		lines := strings.Split(string(data), "\n")
+		assert.Equal(t, string(uri.File(projectPath)), lines[0])
+		assert.Contains(t, lines, string(uri.File(projectDir)))
+		assert.NotContains(t, lines, string(uri.File(ignoredDir)))
+	})
 }
 
 func TestManySymbolKinds(t *testing.T) {
@@ -192,17 +237,14 @@ func TestManySymbolKinds(t *testing.T) {
 
 func TestWorkspaceSymbolSlice(t *testing.T) {
 	t.Run("handles WorkspaceSymbolSlice result", func(t *testing.T) {
-		exe, err := os.Executable()
-		assert.NoError(t, err)
-
 		dir := t.TempDir()
 		source := filepath.Join(dir, "main.session")
 		target := filepath.Join(dir, "target.session")
-		writeWorkspaceSymbolSliceLanguages(t, exe, target)
+		writeWorkspaceSymbolSliceLanguages(t, target)
 		assert.NoError(t, os.WriteFile(source, []byte("source\n"), 0o644))
 		assert.NoError(t, os.WriteFile(target, []byte("target\n"), 0o644))
 		e := view.NewEditor(dir)
-		_, err = e.OpenFile(source)
+		_, err := e.OpenFile(source)
 		assert.NoError(t, err)
 		session := lsp.Attach(t.Context(), e)
 		defer func() { _ = session.Close() }()
@@ -255,8 +297,10 @@ language-servers = ["session-test"]
 	t.Setenv("XDG_CONFIG_HOME", root)
 }
 
-func writeWorkspaceSymbolLanguages(t *testing.T, exe, target string) {
+func writeWorkspaceSymbolLanguages(t *testing.T, target string) {
 	t.Helper()
+	exe, err := os.Executable()
+	assert.NoError(t, err)
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
 	assert.NoError(t, os.MkdirAll(dir, 0o755))
@@ -319,8 +363,10 @@ language-servers = ["session-test-two"]
 	return marker
 }
 
-func writeWorkspaceSymbolSliceLanguages(t *testing.T, exe, target string) {
+func writeWorkspaceSymbolSliceLanguages(t *testing.T, target string) {
 	t.Helper()
+	exe, err := os.Executable()
+	assert.NoError(t, err)
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
 	assert.NoError(t, os.MkdirAll(dir, 0o755))

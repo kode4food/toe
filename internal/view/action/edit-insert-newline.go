@@ -210,7 +210,7 @@ type structuralIndentArgs struct {
 }
 
 func structuralIndent(args structuralIndentArgs) string {
-	next, ok := args.editor.IndentForNewline(view.IndentForNewlineArgs{
+	next, ok := args.editor.IndentForNewline(view.NewlinePoint{
 		Doc:  args.doc,
 		Line: args.line,
 		Pos:  args.pos,

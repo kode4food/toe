@@ -181,6 +181,12 @@ func (c *Context) pinnedPicker() *pickerPane {
 	return nil
 }
 
+func (c *Context) followPinnedFocus() {
+	if p := c.pinnedPicker(); p != nil && p.component.state.followFocus() {
+		p.MarkDirty()
+	}
+}
+
 func (p *PickerComponent) togglePin(cx *Context, comp *Compositor) tea.Cmd {
 	p.drag.cancel()
 	if p.pane != nil {

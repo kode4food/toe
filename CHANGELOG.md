@@ -8,6 +8,7 @@ Notable changes to toe.
 
 - `Ctrl+p` selects a picker, as does clicking a pinned picker's title in its status bar
 - The picker list shows each picker's leader key and selects it when pressed
+- Document Symbols is in the picker list and follows focus when pinned
 - Titles and file names in a narrow status bar shorten behind `…` instead of disappearing
 - The code action menu and the picker list take the completion popup's keys, adding `Home` and `End`
 - Key bindings are simplified to one way to do each thing. Many duplicate keys are gone, so check the Key Bindings page for the current set
@@ -20,6 +21,8 @@ Notable changes to toe.
 
 - Language servers keep up with changes made outside toe, such as AI agents, commits, and branch switches, so diagnostics and symbols match the files on disk
 - A language server that restarts or crashes gets every open buffer again, unsaved edits included
+- Language servers start at the earliest-listed root marker found, not the nearest one
+- Language servers no longer start in ignored folders, such as nested worktrees
 
 ## 0.5.0
 

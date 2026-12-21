@@ -166,11 +166,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		m.component.cancelAutoSizeFor(msg)
+		previous := cx.Editor.Tree().Focus()
 		cmd := m.compositor.HandleEvent(cx, msg)
-		cx.followPinnedFocus()
-		cmd = tea.Batch(
-			cmd, feedCmd, m.restorePinnedPicker(), m.pushNextLayer(), cx.relocatePinnedCmd(),
-		)
+		restore := m.restorePinnedPicker()
+		layer := m.pushNextLayer()
+		cx.followPinnedFocus(previous)
+		cmd = tea.Batch(cmd, feedCmd, restore, layer, cx.relocatePinnedCmd())
 		discover := cx.fileWatcher.discover(cx.Editor, msg)
 		cx.fileWatcher.sync(cx.Editor)
 		return m, tea.Batch(

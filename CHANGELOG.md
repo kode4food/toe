@@ -2,13 +2,14 @@
 
 Notable changes to toe.
 
-## 0.5.1
+## 0.6.0
 
 ### Interface
 
 - `Ctrl+p` selects a picker, as does clicking a pinned picker's title in its status bar
 - The picker list shows each picker's leader key and selects it when pressed
 - Document Symbols is in the picker list and follows focus when pinned
+- When pinned, Document Symbols moves the pane to each symbol and `Esc` returns to where you were
 - Titles and file names in a narrow status bar shorten behind `…` instead of disappearing
 - The code action menu and the picker list take the completion popup's keys, adding `Home` and `End`
 - Key bindings are simplified to one way to do each thing. Many duplicate keys are gone, so check the Key Bindings page for the current set

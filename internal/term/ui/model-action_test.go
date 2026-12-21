@@ -40,6 +40,17 @@ type (
 	}
 )
 
+const (
+	browseLine       = "line\n"
+	browseLines      = 100
+	browseWidth      = 140
+	browseHeight     = 24
+	browseFirstLine  = 10
+	browseSecondLine = 60
+	browseSecondFrom = browseSecondLine * len(browseLine)
+	browseSecondTo   = browseSecondFrom + len(browseLine)
+)
+
 var gotoActionCases = []gotoActionCase{
 	{"GotoDeclarationAction", ui.Model.GotoDeclarationAction},
 	{"GotoTypeDefinitionAction", ui.Model.GotoTypeDefinitionAction},
@@ -577,6 +588,146 @@ func TestSymbolPickerAction(t *testing.T) {
 			assert.Contains(t, stripANSI(viewContent(m)), "MySymbol")
 		})
 	}
+
+	t.Run("unpinned preview leaves pane alone", func(t *testing.T) {
+		m, e := openSymbolPicker(t)
+		v := e.FocusedView()
+		doc := e.FocusedDocument()
+		before := doc.SelectionFor(v.ID())
+		offset := v.Offset()
+
+		m = sendSpecial(m, tea.KeyDown)
+		assert.Contains(t, stripANSI(viewContent(m)), "spot")
+		assert.True(t, before.Equal(doc.SelectionFor(v.ID())))
+		assert.Equal(t, offset, v.Offset())
+
+		m = sendModified(m, 't', tea.ModCtrl)
+		m = sendSpecial(m, tea.KeyUp)
+		m = sendSpecial(m, tea.KeyDown)
+		assert.NotContains(t, stripANSI(viewContent(m)), " Preview ")
+		assert.False(t, before.Equal(doc.SelectionFor(v.ID())))
+
+		m = sendModified(m, 't', tea.ModCtrl)
+		assert.Contains(t, stripANSI(viewContent(m)), "spot")
+		assert.True(t, before.Equal(doc.SelectionFor(v.ID())))
+		assert.Equal(t, offset, v.Offset())
+	})
+
+	for _, tc := range []struct {
+		name string
+		key  rune
+	}{
+		{name: "escape restores free scroll", key: tea.KeyEscape},
+		{name: "enter keeps browsed symbol", key: tea.KeyEnter},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, e := openSymbolPicker(t)
+			v := e.FocusedView()
+			doc := e.FocusedDocument()
+			before := doc.SelectionFor(v.ID())
+			offset := view.Position{Anchor: browseFirstLine * len(browseLine)}
+			v.BeginFreeScroll(doc.Revision(), before)
+			v.SetOffset(offset)
+			e.WriteRegister('/', []string{"line"})
+			doc.ShowSearchHighlights(v.ID())
+
+			m = pinAndBrowseSymbol(t, m)
+			_ = viewContent(m)
+			landed := doc.SelectionFor(v.ID())
+			want := core.Range{
+				Anchor: browseSecondTo,
+				Head:   browseSecondFrom,
+			}
+			assert.Equal(t, want, landed.Primary())
+			assert.NotEqual(t, offset, v.Offset())
+
+			m = sendSpecial(m, tc.key)
+			_ = viewContent(m)
+			assert.Same(t, v, e.FocusedView())
+			if tc.key == tea.KeyEscape {
+				assert.True(t, before.Equal(doc.SelectionFor(v.ID())))
+				assert.True(t, v.FreeScroll())
+				assert.True(t, doc.SearchHighlightsActive(v.ID()))
+				assert.Equal(t, offset, v.Offset())
+				return
+			}
+			assert.True(t, landed.Equal(doc.SelectionFor(v.ID())))
+			assert.False(t, v.FreeScroll())
+			assert.False(t, doc.SearchHighlightsActive(v.ID()))
+			if jumps := v.Jumps(); assert.NotEmpty(t, jumps) {
+				assert.Equal(t, before.Primary().Anchor, jumps[len(jumps)-1].Anchor)
+			}
+		})
+	}
+
+	t.Run("escape after switching buffers", func(t *testing.T) {
+		m, e := openSymbolPicker(t)
+		v := e.FocusedView()
+		m = pinAndBrowseSymbol(t, m)
+		picker := e.Tree().Focus()
+		e.FocusPane(v.ID())
+		landed := e.FocusedDocument().SelectionFor(v.ID())
+		path := filepath.Join(e.Cwd(), "other.go")
+		testutil.WriteFile(t, path, []byte(strings.Repeat(browseLine, browseLines)))
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		doc := e.FocusedDocument()
+		doc.SetSelectionFor(v.ID(), landed)
+		e.FocusPane(picker)
+		_ = sendSpecial(m, tea.KeyEscape)
+		assert.True(t, landed.Equal(doc.SelectionFor(v.ID())))
+	})
+
+	for _, tc := range []struct {
+		name string
+		exit func(ui.Model) ui.Model
+	}{
+		{
+			name: "close cancels browsing",
+			exit: func(m ui.Model) ui.Model {
+				return sendWindowKey(m, 'q')
+			},
+		},
+		{
+			name: "switch cancels browsing",
+			exit: func(m ui.Model) ui.Model {
+				return sendKey(sendModified(m, 'p', tea.ModCtrl), 'b')
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, e := openSymbolPicker(t)
+			v := e.FocusedView()
+			doc := e.FocusedDocument()
+			before := doc.SelectionFor(v.ID())
+			offset := v.Offset()
+			m = pinAndBrowseSymbol(t, m)
+			assert.False(t, before.Equal(doc.SelectionFor(v.ID())))
+			m = tc.exit(m)
+			_ = viewContent(m)
+			assert.True(t, before.Equal(doc.SelectionFor(v.ID())))
+			assert.Equal(t, offset, v.Offset())
+		})
+	}
+
+	t.Run("revisit preserves manual scrolling", func(t *testing.T) {
+		m, e := openSymbolPicker(t)
+		v := e.FocusedView()
+		doc := e.FocusedDocument()
+		m = pinAndBrowseSymbol(t, m)
+		landed := doc.SelectionFor(v.ID())
+		m = sendWindowKey(m, tea.KeyRight)
+		assert.Same(t, v, e.FocusedView())
+		offset := view.Position{Anchor: browseFirstLine * len(browseLine)}
+		v.BeginFreeScroll(doc.Revision(), landed)
+		v.SetOffset(offset)
+		m = sendWindowKey(m, tea.KeyLeft)
+		assert.Same(t, e.Tree().PinnedPane(), e.FocusedPane())
+		m = sendSpecial(m, tea.KeyEscape)
+		_ = viewContent(m)
+		assert.True(t, landed.Equal(doc.SelectionFor(v.ID())))
+		assert.Equal(t, offset, v.Offset())
+	})
 }
 
 func TestSelectReferencesAction(t *testing.T) {
@@ -1228,6 +1379,48 @@ func TestLSPWorkspaceCommandPicker(t *testing.T) {
 		m = sendKeyAndFeed(m, 'w')
 		sendSpecial(m, tea.KeyEnter)
 	})
+}
+
+func openSymbolPicker(t *testing.T) (ui.Model, *view.Editor) {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.go")
+	text := strings.Repeat(browseLine, browseLines)
+	text = text[:browseSecondFrom] + "spot\n" + text[browseSecondTo:]
+	testutil.WriteFile(t, path, []byte(text))
+	m, e := pickerPaneModel(t, dir)
+	_, err := e.OpenFile(path)
+	assert.NoError(t, err)
+	e.SetLanguageServerController(&locationController{
+		symbols: []view.Symbol{
+			{
+				Name: "First",
+				Kind: "function",
+				Location: view.Location{
+					Path: path,
+					From: view.ServerPosition{Line: browseFirstLine},
+					To:   view.ServerPosition{Line: browseFirstLine + 1},
+				},
+			},
+			{
+				Name: "Second",
+				Kind: "function",
+				Location: view.Location{
+					Path: path,
+					From: view.ServerPosition{Line: browseSecondLine},
+					To:   view.ServerPosition{Line: browseSecondLine + 1},
+				},
+			},
+		},
+	})
+	m = resize(m, browseWidth, browseHeight)
+	return sendKey(sendKey(m, ' '), 's'), e
+}
+
+func pinAndBrowseSymbol(t *testing.T, m ui.Model) ui.Model {
+	t.Helper()
+	m = sendModified(m, 't', tea.ModCtrl)
+	return sendSpecial(m, tea.KeyDown)
 }
 
 func codeActionModel(t *testing.T, actions []view.CodeAction) (ui.Model, *locationController) {

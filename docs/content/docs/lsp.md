@@ -64,15 +64,13 @@ In trusted workspaces, toe merges `.toe/languages.toml` over your user settings.
 | Workspace symbols | `Space+S` | `workspace-symbol-picker` |
 | Workspace commands | `Space+c` | `lsp-workspace-command` |
 
-Workspace symbol searches query every running language server, not only the server for the focused document.
+## Completion
 
-A pinned document symbol picker follows focus: it lists the symbols of the document you last focused.
+In Insert mode, press `Ctrl+x` to request completions. toe also requests them when you pause typing or type a trigger character supplied by the language server, such as `.`.
 
-Completion is requested three ways: `Ctrl+x` at any time, automatically after a trigger character the language server advertises (`.` for most servers), and automatically once typing pauses, see [Completion]({{< relref "/docs/configuration" >}}#completion) for the delay and trigger length.
+You can [configure the delay and minimum trigger length]({{< relref "/docs/configuration" >}}#completion).
 
-Diagnostics (errors and warnings) appear as underlines in the document, markers in the gutter, counts in the status bar, and a popup when the cursor rests on a diagnostic.
-
-## Completion Kinds
+### Completion Kinds
 
 The completion popup marks each candidate with its kind, colored by the theme scope in the last column. Terminals without a Nerd Font show the short label instead:
 
@@ -103,6 +101,22 @@ The completion popup marks each candidate with its kind, colored by the theme sc
 | {{< glyph "symbol-operator" "kind-operator" >}} | `operator` | `Opr` | `operator` |
 | {{< glyph "symbol-parameter" "kind-type" >}} | `type param` | `Tpm` | `type` |
 | {{< glyph "symbol-enum-member" "kind-constant" >}} | `enum member` | `Emb` | `constant` |
+
+## Document Symbols
+
+Press `Space+s` to browse symbols in the current document. The picker previews the selected symbol without moving the cursor. Press `Enter` to jump to it.
+
+Pin the picker with `Ctrl+t` to follow the last document you focused. As you move through the list, the document pane scrolls to each symbol. Press `Enter` to stay there and return to the pane. Moving focus to the document also keeps the current position.
+
+Press `Esc` to restore the original cursor, scroll position, and search highlights. Closing, unpinning, or switching pickers also cancels browsing.
+
+## Workspace Symbols
+
+Press `Space+S` to search for symbols across all running language servers.
+
+## Diagnostics
+
+toe underlines errors and warnings in the document, marks them in the gutter, and shows counts in the status bar. Rest the cursor on an underline to read the diagnostic in a popup.
 
 ## Restarting Servers
 

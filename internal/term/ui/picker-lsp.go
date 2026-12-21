@@ -26,6 +26,18 @@ type (
 		PickerBase
 		docID   view.DocumentId
 		initial []view.Symbol
+		browse  *symbolBrowse
+	}
+
+	symbolBrowse struct {
+		viewID     view.Id
+		docID      view.DocumentId
+		revision   int
+		origin     core.Selection
+		offset     view.Position
+		freeScroll bool
+		highlights bool
+		landed     core.Selection
 	}
 
 	lspWorkspaceSymbolSource struct {
@@ -46,7 +58,10 @@ const (
 	lspWorkspaceCommandTitle i18n.Key = "title.lspCommands"
 )
 
-var _ FocusFollowingPickerSource = (*lspSymbolSource)(nil)
+var (
+	_ FocusFollowingPickerSource = (*lspSymbolSource)(nil)
+	_ BrowsingPickerSource       = (*lspSymbolSource)(nil)
+)
 
 // LSPWorkspaceCommandPicker opens commands exposed by language servers
 func LSPWorkspaceCommandPicker(e *view.Editor) *Picker {
@@ -230,8 +245,73 @@ func (l *lspSymbolSource) FocusMoved() bool {
 	return doc != nil && doc.ID() != l.docID
 }
 
-// Accept jumps to the chosen symbol
+// Browse selects the symbol without leaving the pinned picker
+func (l *lspSymbolSource) Browse(item *PickerItem) {
+	e := l.Editor
+	loc, ok := item.Payload.(view.Location)
+	v := latestView(e)
+	if !ok || v == nil {
+		return
+	}
+	doc := e.Document(v.DocID())
+	if doc == nil || doc.Path() != loc.Path {
+		return
+	}
+	sel, ok := locationSelection(doc.Text(), loc)
+	if !ok {
+		return
+	}
+	if !l.browse.matches(v, doc) {
+		l.browse = &symbolBrowse{
+			viewID:     v.ID(),
+			docID:      doc.ID(),
+			revision:   doc.Revision(),
+			origin:     doc.SelectionFor(v.ID()),
+			offset:     v.Offset(),
+			freeScroll: v.FreeScroll(),
+			highlights: doc.SearchHighlightsActive(v.ID()),
+		}
+	}
+	l.browse.landed = sel
+	v.EndFreeScroll()
+	doc.SetSelectionFor(v.ID(), sel)
+	alignAcceptedView(e, v, doc)
+	alignAcceptedSelection(e, v, doc)
+}
+
+// EndBrowse keeps the current position when focus leaves the picker
+func (l *lspSymbolSource) EndBrowse() {
+	l.browse = nil
+}
+
+// RestoreBrowse returns the pane to its original selection, scroll position and search highlights
+func (l *lspSymbolSource) RestoreBrowse() {
+	b := l.browse
+	l.EndBrowse()
+	if b == nil {
+		return
+	}
+	v := l.Editor.View(b.viewID)
+	if v == nil {
+		return
+	}
+	doc := l.Editor.Document(v.DocID())
+	if doc == nil || !b.matches(v, doc) {
+		return
+	}
+	doc.SetSelectionFor(v.ID(), b.origin)
+	v.SetOffset(b.offset)
+	if b.freeScroll {
+		v.BeginFreeScroll(b.revision, b.origin)
+	}
+	if b.highlights {
+		doc.ShowSearchHighlights(v.ID())
+	}
+}
+
+// Accept jumps to the symbol and saves the starting position in the jump list
 func (l *lspSymbolSource) Accept(item *PickerItem, action PickerAcceptAction) {
+	l.RestoreBrowse()
 	acceptLocation(l.Editor, item, action)
 }
 
@@ -285,6 +365,11 @@ func (l *lspWorkspaceSymbolSource) Relocate(item *PickerItem, edit *PickerEdit) 
 		item.Columns = []string{item.Columns[0], lbl}
 		item.SecFrom = sec
 	}
+}
+
+func (s *symbolBrowse) matches(v *view.View, doc *view.Document) bool {
+	return s != nil && s.viewID == v.ID() && s.docID == doc.ID() &&
+		s.revision == doc.Revision() && s.landed.Equal(doc.SelectionFor(v.ID()))
 }
 
 func (l *lspWorkspaceSymbolSource) item(slab *PickerItemSlab, sym view.Symbol) (*PickerItem, bool) {
@@ -390,13 +475,18 @@ func symbolName(sym view.Symbol) string {
 }
 
 func latestDocument(e *view.Editor) *view.Document {
-	if doc := e.FocusedDocument(); doc != nil {
-		return doc
+	if v := latestView(e); v != nil {
+		return e.Document(v.DocID())
+	}
+	return nil
+}
+
+func latestView(e *view.Editor) *view.View {
+	if v := e.FocusedView(); v != nil {
+		return v
 	}
 	if id, ok := e.Tree().LatestContentPane(); ok {
-		if v := e.View(id); v != nil {
-			return e.Document(v.DocID())
-		}
+		return e.View(id)
 	}
 	return nil
 }

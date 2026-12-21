@@ -196,6 +196,14 @@ type (
 		FocusItems() []*PickerItem
 	}
 
+	// BrowsingPickerSource previews pinned picker selections in the document pane
+	BrowsingPickerSource interface {
+		PickerSource
+		Browse(*PickerItem)
+		EndBrowse()
+		RestoreBrowse()
+	}
+
 	// PickerItem is a single row shown in the picker list. A Section row labels its Group,
 	// never matches and is skipped unless Collapsible. Its Heading is drawn above it
 	// whenever it differs from the previous section's
@@ -1162,6 +1170,11 @@ func itemsAtPath(path string) func(*PickerItem) bool {
 func previewEnabled(source PickerSource) bool {
 	_, ok := source.(PickerPreviewSkipper)
 	return !ok
+}
+
+func pinnedPreviewEnabled(source PickerSource) bool {
+	_, ok := source.(BrowsingPickerSource)
+	return !ok && previewEnabled(source)
 }
 
 func wantsFileWatchTree(source PickerSource) bool {

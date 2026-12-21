@@ -68,6 +68,7 @@ func (p *pickerPane) Discard() {
 		return
 	}
 	cx := p.context
+	p.component.restoreBrowse()
 	cx.savePickerState(p.component.state)
 	cx.fileWatcher.setTreeWanted(cx.Editor, cx.hasCachedFilePicker())
 }
@@ -107,7 +108,7 @@ func (p *pickerPane) previewActive() bool {
 		return false
 	}
 	ps := p.component.state
-	if !previewEnabled(ps.source) {
+	if !pinnedPreviewEnabled(ps.source) {
 		return false
 	}
 	item := ps.selection()
@@ -181,8 +182,17 @@ func (c *Context) pinnedPicker() *pickerPane {
 	return nil
 }
 
-func (c *Context) followPinnedFocus() {
-	if p := c.pinnedPicker(); p != nil && p.component.state.followFocus() {
+func (c *Context) followPinnedFocus(previous view.Id) {
+	p := c.pinnedPicker()
+	if p == nil {
+		return
+	}
+	ps := p.component.state
+	left := previous == p.ID() && c.Editor.Tree().Focus() != previous
+	if src, ok := ps.source.(BrowsingPickerSource); ok && left {
+		src.EndBrowse()
+	}
+	if ps.followFocus() {
 		p.MarkDirty()
 	}
 }
@@ -190,6 +200,7 @@ func (c *Context) followPinnedFocus() {
 func (p *PickerComponent) togglePin(cx *Context, comp *Compositor) tea.Cmd {
 	p.drag.cancel()
 	if p.pane != nil {
+		p.restoreBrowse()
 		p.pane.focusTarget()
 		cx.Editor.Tree().Remove(p.pane.ID())
 		p.pane = nil
@@ -281,7 +292,17 @@ func (e *EditorComponent) handlePinnedPicker(msg tea.Msg) (EventResult, tea.Cmd)
 	default:
 		return ignored(), nil
 	}
-	return p.component.HandleEvent(cx, msg)
+	ps := p.component.state
+	src, ok := ps.source.(BrowsingPickerSource)
+	if !ok {
+		return p.component.HandleEvent(cx, msg)
+	}
+	before := ps.selection()
+	res, cmd := p.component.HandleEvent(cx, msg)
+	if item := ps.selection(); item != nil && item != before {
+		src.Browse(item)
+	}
+	return res, cmd
 }
 
 func (p *pickerPane) scrollbarImageCmd(cx *Context) tea.Cmd {

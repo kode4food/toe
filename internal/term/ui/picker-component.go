@@ -157,6 +157,10 @@ func (p *PickerComponent) Cursor(cx *Context, _ geom.Size) (cur tea.Cursor, ok b
 }
 
 func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
+	pane := c.pinnedPicker()
+	if pane != nil {
+		pane.component.restoreBrowse()
+	}
 	if _, ok := p.source.(SplitSnapshotPickerSource); ok && c.fileWatcher != nil {
 		c.fileWatcher.gitCwd = ""
 	}
@@ -187,7 +191,7 @@ func (c *Context) mountPicker(p *Picker) (Component, tea.Cmd) {
 	cmd := p.load.feedCmd
 	p.load.feedCmd = nil
 	component := newPickerComponent(c, p)
-	if pane := c.pinnedPicker(); pane != nil {
+	if pane != nil {
 		pane.replace(component)
 		c.Editor.FocusPane(pane.ID())
 		return nil, tea.Batch(cmd, refresh)
@@ -589,11 +593,18 @@ func (p *PickerComponent) scrollPreviewByWheel(button tea.MouseButton, step int)
 	}
 }
 
+func (p *PickerComponent) restoreBrowse() {
+	if src, ok := p.state.source.(BrowsingPickerSource); ok {
+		src.RestoreBrowse()
+	}
+}
+
 func (p *PickerComponent) dismiss(result EventResult) (EventResult, tea.Cmd) {
 	if p.drag.cancel() {
 		p.markDirty()
 	}
 	if p.pane != nil {
+		p.restoreBrowse()
 		result.Callback = func(cx *Context, comp *Compositor) tea.Cmd {
 			p.pane.focusTarget()
 			return comp.refreshEditorHighlight()

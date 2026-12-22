@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -70,10 +71,7 @@ func (s *Session) RenameSymbolPrefill(doc *view.Document, viewID view.Id) (strin
 		return "", nil
 	}
 	pos := documentCursor(doc, viewID)
-	clients := s.clientsForDocument(doc)
-	if len(clients) == 0 {
-		return "", view.ErrNoLanguageServer
-	}
+	clients, startErr := s.clientsForDocumentResult(doc)
 	supported := false
 	var err error
 	for _, client := range clients {
@@ -92,7 +90,7 @@ func (s *Session) RenameSymbolPrefill(doc *view.Document, viewID view.Id) (strin
 		return renamePrefillFromResult(doc, viewID, client, result)
 	}
 	if !supported {
-		return "", view.ErrNoLanguageServer
+		return "", cmp.Or(startErr, view.ErrNoLanguageServer)
 	}
 	return renamePrefillFromWord(doc, viewID), err
 }
@@ -104,10 +102,7 @@ func (s *Session) RenameSymbol(doc *view.Document, viewID view.Id, name string) 
 		return nil
 	}
 	pos := documentCursor(doc, viewID)
-	clients := s.clientsForDocument(doc)
-	if len(clients) == 0 {
-		return view.ErrNoLanguageServer
-	}
+	clients, startErr := s.clientsForDocumentResult(doc)
 	var err error
 	for _, client := range clients {
 		edit, sent, e := client.RenameSymbol(s.ctx, snap, pos, name)
@@ -124,10 +119,7 @@ func (s *Session) RenameSymbol(doc *view.Document, viewID view.Id, name string) 
 		e = s.applyWorkspaceEdit(*edit, client.OffsetEncoding())
 		return errors.Join(err, e)
 	}
-	if err != nil {
-		return err
-	}
-	return view.ErrNoLanguageServer
+	return cmp.Or(err, startErr, view.ErrNoLanguageServer)
 }
 
 func (c *Client) supportsPrepareRename() bool {

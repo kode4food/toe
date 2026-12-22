@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"errors"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/kode4food/toe/internal/i18n"
@@ -58,6 +60,10 @@ func (m Model) CodeActionPickerAction(e *view.Editor) {
 		return
 	}
 	actions, err := ls.CodeActions(doc, v.ID())
+	if errors.Is(err, view.ErrNoLanguageServer) {
+		e.SetStatusMsg(i18n.Text(statusLSPNoCodeActionsKey))
+		return
+	}
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
 		return

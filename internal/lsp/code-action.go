@@ -82,9 +82,9 @@ func (s *Session) CodeActions(doc *view.Document, viewID view.Id) ([]view.CodeAc
 		return nil, nil
 	}
 	r := doc.SelectionFor(viewID).Primary()
-	clients := s.clientsForDocument(doc)
+	clients, startErr := s.clientsForDocumentResult(doc)
 	if len(clients) == 0 {
-		return nil, view.ErrNoLanguageServer
+		return nil, cmp.Or(startErr, view.ErrNoLanguageServer)
 	}
 	var out []view.CodeAction
 	raw := map[string]codeActionCandidate{}

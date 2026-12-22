@@ -178,7 +178,7 @@ const (
 )
 
 var (
-	// ErrNoLanguageServer reports that no language server is configured for a document's language
+	// ErrNoLanguageServer reports that no language server configured for a document can answer
 	ErrNoLanguageServer = errors.New("LSP not defined for document")
 
 	// ErrUnknownLanguageServer reports that a named language server was not found among the

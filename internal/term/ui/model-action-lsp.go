@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"errors"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/kode4food/toe/internal/i18n"
@@ -32,6 +34,10 @@ func (m Model) RenameSymbolAction(e *view.Editor) {
 		return
 	}
 	prefill, err := ls.RenameSymbolPrefill(doc, v.ID())
+	if errors.Is(err, view.ErrNoLanguageServer) {
+		e.SetStatusMsg(i18n.Text(statusLSPNoRenameKey))
+		return
+	}
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
 		return

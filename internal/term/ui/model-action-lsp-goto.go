@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"errors"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/kode4food/toe/internal/core"
@@ -70,6 +72,10 @@ func (Model) SelectReferencesAction(e *view.Editor) {
 		return
 	}
 	highlights, err := ls.DocumentHighlights(doc, v.ID())
+	if errors.Is(err, view.ErrNoLanguageServer) {
+		e.SetStatusMsg(i18n.Text(statusLSPNoHighlightsKey))
+		return
+	}
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
 		return

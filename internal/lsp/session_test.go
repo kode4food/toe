@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -1729,6 +1730,39 @@ func TestSessionUnconfiguredDocument(t *testing.T) {
 	t.Run("format no server", func(t *testing.T) {
 		err := session.FormatDocument(doc, v.ID())
 		assert.ErrorIs(t, err, view.ErrNoLanguageServer)
+	})
+}
+
+func TestSessionMissingServer(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.session")
+	writeBareLanguages(t, "toe-missing-language-server")
+	assert.NoError(t, os.WriteFile(path, []byte("f(x)\n"), 0o644))
+	e := view.NewEditor(dir)
+	_, err := e.OpenFile(path)
+	assert.NoError(t, err)
+	session := lsp.Attach(t.Context(), e)
+	defer func() { _ = session.Close() }()
+	doc := e.FocusedDocument()
+	assert.NotNil(t, doc)
+	v := e.FocusedView()
+	assert.NotNil(t, v)
+
+	t.Run("code actions", func(t *testing.T) {
+		_, err := session.CodeActions(doc, v.ID())
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+	t.Run("rename prefill", func(t *testing.T) {
+		_, err := session.RenameSymbolPrefill(doc, v.ID())
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+	t.Run("rename", func(t *testing.T) {
+		err := session.RenameSymbol(doc, v.ID(), "new")
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+	t.Run("highlights", func(t *testing.T) {
+		_, err := session.DocumentHighlights(doc, v.ID())
+		assert.ErrorIs(t, err, exec.ErrNotFound)
 	})
 }
 

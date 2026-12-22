@@ -164,7 +164,12 @@ func (c *locationController) GotoReference(*view.Document, view.Id) ([]view.Loca
 }
 
 // RenameSymbolPrefill returns the word under the cursor
-func (*locationController) RenameSymbolPrefill(doc *view.Document, viewID view.Id) (string, error) {
+func (c *locationController) RenameSymbolPrefill(
+	doc *view.Document, viewID view.Id,
+) (string, error) {
+	if c.err != nil {
+		return "", c.err
+	}
 	sel := doc.SelectionFor(viewID)
 	r := core.TextObjectWord(doc.Text(), sel.Primary(), core.TextObjectInside, false)
 	return r.Fragment(doc.Text())
@@ -874,6 +879,41 @@ func TestRenameSymbolAction(t *testing.T) {
 		v := e.FocusedView()
 		_ = doc.SelectionFor(v.ID())
 	})
+}
+
+func TestUnsupportedLSPAction(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		action func(ui.Model, *view.Editor)
+		status string
+	}{
+		{
+			name:   "rename",
+			action: ui.Model.RenameSymbolAction,
+			status: "symbol renaming",
+		},
+		{
+			name:   "references",
+			action: ui.Model.SelectReferencesAction,
+			status: "document highlights",
+		},
+		{
+			name:   "code action",
+			action: ui.Model.CodeActionPickerAction,
+			status: "code actions",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := view.NewEditor(t.TempDir())
+			e.SetLanguageServerController(&locationController{err: view.ErrNoLanguageServer})
+
+			tc.action(ui.New(e, command.NewKeymaps()), e)
+
+			assert.Equal(t,
+				"No configured language server supports "+tc.status, testutil.StatusMsg(e),
+			)
+		})
+	}
 }
 
 func TestCodeActionPickerAction(t *testing.T) {

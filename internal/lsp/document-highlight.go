@@ -49,7 +49,7 @@ func (s *Session) DocumentHighlights(
 		return nil, nil
 	}
 	pos := doc.SelectionFor(viewID).Primary().Cursor(doc.Text())
-	clients := s.clientsForDocument(doc)
+	clients, startErr := s.clientsForDocumentResult(doc)
 	var out []core.Range
 	var sent bool
 	var err error
@@ -67,7 +67,7 @@ func (s *Session) DocumentHighlights(
 	}
 	if !sent {
 		doc.ClearDocumentHighlights(viewID)
-		return nil, view.ErrNoLanguageServer
+		return nil, cmp.Or(err, startErr, view.ErrNoLanguageServer)
 	}
 	merged := mergeDocumentHighlightRanges(out)
 	highlights := viewDocumentHighlights(merged)

@@ -10,7 +10,7 @@ bash = ["else", "elif", "fi", "done", "esac"]
 javascript = ["else", "case", "default"]
 typescript = ["else", "case", "default"]
 tsx = ["else", "case", "default"]
-python = ["elif", "else", "except", "finally"]
+python = []
 
 [grammar]
 bash = "tree_sitter_bash"
@@ -24,6 +24,7 @@ html = "tree_sitter_html"
 javascript = "tree_sitter_javascript"
 makefile = "tree_sitter_make"
 odin = "tree_sitter_odin"
+python = "tree_sitter_python"
 toml = "tree_sitter_toml"
 tsx = "tree_sitter_tsx"
 typescript = "tree_sitter_typescript"
@@ -45,6 +46,9 @@ zls = { command = "zls" }
 clangd = { command = "clangd" }
 c3lsp = { command = "c3lsp" }
 ols = { command = "ols" }
+pyright = { command = "pyright-langserver", args = ["--stdio"] }
+ruff = { command = "ruff", args = ["server"] }
+ty = { command = "ty", args = ["server"] }
 
 [language-server.typescript-language-server]
 command = "typescript-language-server"
@@ -257,6 +261,22 @@ block-comment-tokens = [{ start = "/*", end = "*/" }]
 language-servers = ["ols"]
 auto-format = true
 indent = { tab-width = 4, unit = "\t" }
+
+[[language]]
+name = "python"
+injection-regex = "py|python"
+file-types = ["py", "pyi", "pyw"]
+shebangs = ["python", "python3"]
+roots = [
+  "pyrightconfig.json",
+  "pyproject.toml",
+  "setup.py",
+  "setup.cfg",
+  "requirements.txt",
+]
+comment-token = "#"
+language-servers = ["pyright"]
+indent = { tab-width = 4, unit = "    " }
 
 [[language]]
 name = "protobuf"

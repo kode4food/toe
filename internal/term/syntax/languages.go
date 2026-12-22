@@ -20,6 +20,7 @@ import (
 	golang "github.com/tree-sitter/tree-sitter-go/bindings/go"
 	html "github.com/tree-sitter/tree-sitter-html/bindings/go"
 	javascript "github.com/tree-sitter/tree-sitter-javascript/bindings/go"
+	python "github.com/tree-sitter/tree-sitter-python/bindings/go"
 	typescript "github.com/tree-sitter/tree-sitter-typescript/bindings/go"
 
 	"github.com/kode4food/toe/internal/loader"
@@ -47,6 +48,7 @@ func bundledGrammars() map[string]*sitter.Language {
 		"tree_sitter_javascript": sitter.NewLanguage(javascript.Language()),
 		"tree_sitter_make":       sitter.NewLanguage(makefile.Language()),
 		"tree_sitter_odin":       sitter.NewLanguage(odin.Language()),
+		"tree_sitter_python":     sitter.NewLanguage(python.Language()),
 		"tree_sitter_toml":       sitter.NewLanguage(tomlGrammar.Language()),
 		"tree_sitter_tsx":        sitter.NewLanguage(typescript.LanguageTSX()),
 		"tree_sitter_typescript": sitter.NewLanguage(typescript.LanguageTypescript()),

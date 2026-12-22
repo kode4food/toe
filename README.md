@@ -22,7 +22,7 @@ toe is opinionated because it is built for one tight workflow: systems programmi
 
 ## Scope
 
-- **First-class languages.** Go, C, C3, Odin, and Zig each ship with a Tree-sitter grammar for highlighting and text objects and a preconfigured language server. Other languages get syntax highlighting, and many get a bundled language server config; any server can be added in `languages.toml`.
+- **First-class languages.** Go, C, C3, Odin, Python, and Zig each ship with a Tree-sitter grammar for highlighting and text objects and a preconfigured language server. Other languages get syntax highlighting, and many get a bundled language server config; any server can be added in `languages.toml`.
 - **Version control is Git.** Diff gutters, hunk navigation and reset, and the changed-file picker all run against the git binary.
 - **Terminal capability.** Image panes need a terminal that speaks the Kitty graphics protocol; other binary files open as a read-only hex dump. Nerd Font glyphs are on by default and fall back to short ASCII labels.
 - **Clipboard.** toe uses `pbcopy`/`pbpaste`, `xclip`, `xsel`, or `wl-copy`/`wl-paste` when present, with an OSC 52 fallback so copies reach the clipboard over SSH.

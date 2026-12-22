@@ -13,6 +13,7 @@ toe ships preconfigured language servers for its first-class languages. Each ser
 | C | `clangd` | No |
 | C3 | `c3lsp` | Yes, with `c3fmt` |
 | Odin | `ols` | Yes, through `ols` |
+| Python | `pyright` | No |
 | Zig | `zls` | Yes, through `zls` |
 
 Bundled configs also cover Bash, Dockerfile, GraphQL, HCL, JavaScript, TypeScript, JSON, Markdown, Protobuf, TOML, and YAML servers. Any other server can be selected and configured in `languages.toml`.
@@ -33,6 +34,17 @@ timeout = 30                     # optional, seconds
 [[language]]
 name = "go"
 language-servers = ["gopls"]
+```
+
+### Python
+
+toe also bundles configs for `ty`, a type checker that can replace Pyright, and `ruff`, which adds linting and formatting. To use Ruff alongside Pyright and format on save:
+
+```toml
+[[language]]
+name = "python"
+language-servers = ["pyright", "ruff"]
+auto-format = true
 ```
 
 ## Project Roots

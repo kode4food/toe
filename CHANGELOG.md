@@ -2,6 +2,12 @@
 
 Notable changes to toe.
 
+## 0.6.1
+
+### Language tooling
+
+- Python syntax highlighting, text objects, and `pyright` language server support, with `ty` and `ruff` also preconfigured
+
 ## 0.6.0
 
 ### Interface

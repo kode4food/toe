@@ -1420,10 +1420,10 @@ func TestDocumentDetectLang(t *testing.T) {
 	})
 
 	t.Run("chroma extension fallback", func(t *testing.T) {
-		// .py is not in bundled languages, falls back to chroma lexers.Match
+		// .rb is not in bundled languages, falls back to chroma lexers.Match
 		tmp := t.TempDir()
-		path := filepath.Join(tmp, "main.py")
-		err := os.WriteFile(path, []byte("print('hello')\n"), 0o644)
+		path := filepath.Join(tmp, "main.rb")
+		err := os.WriteFile(path, []byte("puts 'hello'\n"), 0o644)
 		assert.NoError(t, err)
 		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 		e := view.NewEditor(tmp)

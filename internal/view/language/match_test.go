@@ -48,6 +48,24 @@ func TestDetectLanguage(t *testing.T) {
 		assert.Equal(t, []string{"ols"}, r.Get("odin").LanguageServers)
 	})
 
+	t.Run("detects Python and its server", func(t *testing.T) {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		r := new(language.Registry)
+		for _, path := range []string{"main.py", "api.pyi", "app.pyw"} {
+			assert.Equal(t, "python", r.Detect(language.DetectArgs{Path: path}))
+		}
+		assert.Equal(t, "python", r.Detect(language.DetectArgs{
+			Path:    "script",
+			Content: "#!/usr/bin/env python3\n",
+		}))
+
+		langs, ok := language.LoadBundledLanguages()
+		assert.True(t, ok)
+		assert.Equal(t, "pyright-langserver", langs.LanguageServers["pyright"].Command)
+		assert.Equal(t, []string{"--stdio"}, langs.LanguageServers["pyright"].Args)
+		assert.Equal(t, []string{"pyright"}, r.Get("python").LanguageServers)
+	})
+
 	t.Run("detects clang dotfiles as yaml", func(t *testing.T) {
 		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 		r := new(language.Registry)
@@ -60,14 +78,14 @@ func TestDetectLanguage(t *testing.T) {
 	t.Run("detects language by shebang", func(t *testing.T) {
 		setUserLangs(t, `
 [[language]]
-name = "python"
-shebangs = ["python3"]
+name = "ruby"
+shebangs = ["ruby"]
 `)
 		name := new(language.Registry).Detect(language.DetectArgs{
 			Path:    "script",
-			Content: "#!/usr/bin/env python3\nprint('hi')\n",
+			Content: "#!/usr/bin/env ruby\nputs 'hi'\n",
 		})
-		assert.Equal(t, "python", name)
+		assert.Equal(t, "ruby", name)
 	})
 
 	t.Run("unknown falls back to the default", func(t *testing.T) {
@@ -278,6 +296,13 @@ func TestLoadBundledLanguages(t *testing.T) {
 				"odin": {
 					"ols.json",
 				},
+				"python": {
+					"pyrightconfig.json",
+					"pyproject.toml",
+					"setup.py",
+					"setup.cfg",
+					"requirements.txt",
+				},
 				"c3": {
 					"project.json",
 					"c3lsp.json",
@@ -349,7 +374,7 @@ injection-regex = "injlang|il"
 		setUserLangs(t, "")
 		name := new(language.Registry).Detect(language.DetectArgs{
 			Path:    "noext",
-			Content: "#!/usr/bin/env python3\nputs 1\n",
+			Content: "#!/usr/bin/env ruby\nputs 1\n",
 			Default: "fallback",
 		})
 		assert.Equal(t, "fallback", name)

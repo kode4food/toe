@@ -45,6 +45,7 @@
   "status.noImplementation": "No implementation found",
   "status.noSymbolReferences": "No symbol references found",
   "status.noTypeDefinition": "No type definition found",
+  "status.noWorkspaceCommands": "No workspace commands available",
   "status.pickerDiscard": "Discard changes to {file}?",
   "status.pickerNoResults": "No results",
   "status.pickerSearching": "Searching…",

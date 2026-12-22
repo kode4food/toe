@@ -45,6 +45,7 @@
   "status.noImplementation": "Keine Implementierung gefunden",
   "status.noSymbolReferences": "Keine Symbolreferenzen gefunden",
   "status.noTypeDefinition": "Keine Typdefinition gefunden",
+  "status.noWorkspaceCommands": "Keine Arbeitsbereichsbefehle verfügbar",
   "status.pickerDiscard": "Änderungen an {file} verwerfen?",
   "status.pickerNoResults": "Keine Ergebnisse",
   "status.pickerSearching": "Wird gesucht…",

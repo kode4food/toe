@@ -46,6 +46,7 @@
   "status.noImplementation": "Aucune implémentation trouvée",
   "status.noSymbolReferences": "Aucune référence de symbole trouvée",
   "status.noTypeDefinition": "Aucune définition de type trouvée",
+  "status.noWorkspaceCommands": "Aucune commande de l’espace de travail disponible",
   "status.pickerDiscard": "Abandonner les modifications de {file} ?",
   "status.pickerNoResults": "Aucun résultat",
   "status.pickerSearching": "Recherche en cours…",

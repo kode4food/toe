@@ -24,6 +24,118 @@ type fakeLanguageServerController struct {
 	err       error
 }
 
+// RestartLanguageServers records the servers to restart
+func (c *fakeLanguageServerController) RestartLanguageServers(
+	_ *view.Document, names []string,
+) ([]string, error) {
+	c.restarted = slices.Clone(names)
+	return names, c.err
+}
+
+// StopLanguageServers records the servers to stop
+func (c *fakeLanguageServerController) StopLanguageServers(
+	_ *view.Document, names []string,
+) ([]string, error) {
+	c.stopped = slices.Clone(names)
+	return names, c.err
+}
+
+// ExecuteWorkspaceCommand records the command and its arguments
+func (c *fakeLanguageServerController) ExecuteWorkspaceCommand(
+	_ *view.Document, name string, args []string,
+) error {
+	c.executed = name
+	c.args = slices.Clone(args)
+	return c.err
+}
+
+// WorkspaceCommands offers the test command
+func (*fakeLanguageServerController) WorkspaceCommands(*view.Document) ([]string, error) {
+	return []string{"test"}, nil
+}
+
+// GotoDeclaration records the request and returns no locations
+func (c *fakeLanguageServerController) GotoDeclaration(
+	*view.Document, view.Id,
+) ([]view.Location, error) {
+	c.location = "declaration"
+	return nil, c.err
+}
+
+// GotoDefinition records the request and returns no locations
+func (c *fakeLanguageServerController) GotoDefinition(
+	*view.Document, view.Id,
+) ([]view.Location, error) {
+	c.location = "definition"
+	return nil, c.err
+}
+
+// GotoTypeDefinition records the request and returns no locations
+func (c *fakeLanguageServerController) GotoTypeDefinition(
+	*view.Document, view.Id,
+) ([]view.Location, error) {
+	c.location = "type-definition"
+	return nil, c.err
+}
+
+// GotoImplementation records the request and returns no locations
+func (c *fakeLanguageServerController) GotoImplementation(
+	*view.Document, view.Id,
+) ([]view.Location, error) {
+	c.location = "implementation"
+	return nil, c.err
+}
+
+// GotoReference records the request and returns no locations
+func (c *fakeLanguageServerController) GotoReference(
+	*view.Document, view.Id,
+) ([]view.Location, error) {
+	c.location = "reference"
+	return nil, c.err
+}
+
+// RenameSymbolPrefill leaves the rename prompt empty
+func (c *fakeLanguageServerController) RenameSymbolPrefill(
+	*view.Document, view.Id,
+) (string, error) {
+	return "", c.err
+}
+
+// RenameSymbol records the new name
+func (c *fakeLanguageServerController) RenameSymbol(
+	_ *view.Document, _ view.Id, name string,
+) error {
+	c.renamed = name
+	return c.err
+}
+
+// CodeActions offers a single fix
+func (c *fakeLanguageServerController) CodeActions(
+	*view.Document, view.Id,
+) ([]view.CodeAction, error) {
+	return []view.CodeAction{{ID: "test:0", Title: "fix"}}, c.err
+}
+
+// ApplyCodeAction records the applied action
+func (c *fakeLanguageServerController) ApplyCodeAction(
+	_ *view.Document, _ view.Id, action view.CodeAction,
+) error {
+	c.applied = action.ID
+	return c.err
+}
+
+// DocumentSymbols returns the configured symbols
+func (c *fakeLanguageServerController) DocumentSymbols(*view.Document) ([]view.Symbol, error) {
+	return c.symbols, c.err
+}
+
+// WorkspaceSymbols returns the configured symbols
+func (c *fakeLanguageServerController) WorkspaceSymbols(
+	*view.Document, string,
+) ([]view.Symbol, error) {
+	return c.symbols, c.err
+}
+
 func TestLSPCommands(t *testing.T) {
 	t.Run("restart reports server names", func(t *testing.T) {
 		e, km, _ := test.EnvWithRegistry(t, "")
@@ -244,102 +356,4 @@ func TestLSPCommandErrors(t *testing.T) {
 		assert.Contains(t, res.Message, "executed workspace command: test")
 		assert.Nil(t, ctl.args)
 	})
-}
-
-func (c *fakeLanguageServerController) RestartLanguageServers(
-	_ *view.Document, names []string,
-) ([]string, error) {
-	c.restarted = slices.Clone(names)
-	return names, c.err
-}
-
-func (c *fakeLanguageServerController) StopLanguageServers(
-	_ *view.Document, names []string,
-) ([]string, error) {
-	c.stopped = slices.Clone(names)
-	return names, c.err
-}
-
-func (c *fakeLanguageServerController) ExecuteWorkspaceCommand(
-	_ *view.Document, name string, args []string,
-) error {
-	c.executed = name
-	c.args = slices.Clone(args)
-	return c.err
-}
-
-// WorkspaceCommands offers the test command
-func (*fakeLanguageServerController) WorkspaceCommands(*view.Document) []string {
-	return []string{"test"}
-}
-
-func (c *fakeLanguageServerController) GotoDeclaration(
-	*view.Document, view.Id,
-) ([]view.Location, error) {
-	c.location = "declaration"
-	return nil, c.err
-}
-
-func (c *fakeLanguageServerController) GotoDefinition(
-	*view.Document, view.Id,
-) ([]view.Location, error) {
-	c.location = "definition"
-	return nil, c.err
-}
-
-func (c *fakeLanguageServerController) GotoTypeDefinition(
-	*view.Document, view.Id,
-) ([]view.Location, error) {
-	c.location = "type-definition"
-	return nil, c.err
-}
-
-func (c *fakeLanguageServerController) GotoImplementation(
-	*view.Document, view.Id,
-) ([]view.Location, error) {
-	c.location = "implementation"
-	return nil, c.err
-}
-
-func (c *fakeLanguageServerController) GotoReference(
-	*view.Document, view.Id,
-) ([]view.Location, error) {
-	c.location = "reference"
-	return nil, c.err
-}
-
-func (c *fakeLanguageServerController) RenameSymbolPrefill(
-	*view.Document, view.Id,
-) (string, error) {
-	return "", c.err
-}
-
-func (c *fakeLanguageServerController) RenameSymbol(
-	_ *view.Document, _ view.Id, name string,
-) error {
-	c.renamed = name
-	return c.err
-}
-
-func (c *fakeLanguageServerController) CodeActions(
-	*view.Document, view.Id,
-) ([]view.CodeAction, error) {
-	return []view.CodeAction{{ID: "test:0", Title: "fix"}}, c.err
-}
-
-func (c *fakeLanguageServerController) ApplyCodeAction(
-	_ *view.Document, _ view.Id, action view.CodeAction,
-) error {
-	c.applied = action.ID
-	return c.err
-}
-
-func (c *fakeLanguageServerController) DocumentSymbols(*view.Document) ([]view.Symbol, error) {
-	return c.symbols, c.err
-}
-
-func (c *fakeLanguageServerController) WorkspaceSymbols(
-	*view.Document, string,
-) ([]view.Symbol, error) {
-	return c.symbols, c.err
 }

@@ -12,7 +12,8 @@ import (
 type (
 	lspWorkspaceCommandSource struct {
 		PickerBase
-		commands []string
+		docID   view.DocumentId
+		initial []string
 	}
 
 	lspLocationSource struct {
@@ -59,24 +60,23 @@ const (
 )
 
 var (
+	_ FocusFollowingPickerSource = (*lspWorkspaceCommandSource)(nil)
 	_ FocusFollowingPickerSource = (*lspSymbolSource)(nil)
 	_ BrowsingPickerSource       = (*lspSymbolSource)(nil)
 )
 
-// LSPWorkspaceCommandPicker opens commands exposed by language servers
-func LSPWorkspaceCommandPicker(e *view.Editor) *Picker {
-	ctl := e.LanguageServerController()
-	var commands []string
-	if doc := e.FocusedDocument(); doc != nil && ctl != nil {
-		commands = ctl.WorkspaceCommands(doc)
+func newLSPWorkspaceCommandPicker(e *view.Editor) *Picker {
+	return NewPicker(e, newLSPWorkspaceCommandSource(e))
+}
+
+func newLSPWorkspaceCommandSource(e *view.Editor) *lspWorkspaceCommandSource {
+	return &lspWorkspaceCommandSource{
+		Editor: e,
+		Ident:  lspWorkspaceCommandPickerID,
+		Label:  i18n.Text(lspWorkspaceCommandTitle),
+		Cols:   []string{"command"},
+		docID:  view.InvalidDocumentId,
 	}
-	return NewPicker(e, &lspWorkspaceCommandSource{
-		Editor:   e,
-		Ident:    lspWorkspaceCommandPickerID,
-		Label:    i18n.Text(lspWorkspaceCommandTitle),
-		Cols:     []string{"command"},
-		commands: commands,
-	})
 }
 
 func newLSPLocationPicker(e *view.Editor, request locationRequest) *Picker {
@@ -121,11 +121,29 @@ func (*lspLocationSource) PickerStateKey() string {
 	return ""
 }
 
-// Load lists the commands the language servers offer
+// Load lists the commands the most recently focused document's language servers offer
 func (l *lspWorkspaceCommandSource) Load() PickerLoad {
-	items := make([]*PickerItem, 0, len(l.commands))
+	return PickerLoad{
+		Items: l.FocusItems(),
+		Stop:  func() {},
+	}
+}
+
+// FocusItems reads the latest document on the UI thread
+func (l *lspWorkspaceCommandSource) FocusItems() []*PickerItem {
+	commands := l.initial
+	l.initial = nil
+	doc := latestDocument(l.Editor)
+	if doc == nil {
+		return nil
+	}
+	if commands == nil || l.docID != doc.ID() {
+		commands = workspaceCommands(l.Editor, doc)
+	}
+	l.docID = doc.ID()
+	items := make([]*PickerItem, 0, len(commands))
 	var slab PickerItemSlab
-	for _, command := range l.commands {
+	for _, command := range commands {
 		items = append(items, slab.Add(PickerItem{
 			Display: command,
 			Columns: []string{command},
@@ -133,10 +151,13 @@ func (l *lspWorkspaceCommandSource) Load() PickerLoad {
 			Payload: command,
 		}))
 	}
-	return PickerLoad{
-		Items: items,
-		Stop:  func() {},
-	}
+	return items
+}
+
+// FocusMoved reports whether another document has taken focus since the commands were listed
+func (l *lspWorkspaceCommandSource) FocusMoved() bool {
+	doc := latestDocument(l.Editor)
+	return doc != nil && doc.ID() != l.docID
 }
 
 // SkipPreview leaves the preview closed, as command names have nothing to preview
@@ -149,12 +170,16 @@ func (l *lspWorkspaceCommandSource) Accept(item *PickerItem, _ PickerAcceptActio
 		return
 	}
 	e := l.Editor
-	doc := e.FocusedDocument()
+	doc := latestDocument(e)
 	if doc == nil {
 		return
 	}
-	if ctl := e.LanguageServerController(); ctl != nil {
-		_ = ctl.ExecuteWorkspaceCommand(doc, name, nil)
+	ctl := e.LanguageServerController()
+	if ctl == nil {
+		return
+	}
+	if err := ctl.ExecuteWorkspaceCommand(doc, name, nil); err != nil {
+		e.SetStatusMsg(i18n.ErrorText(err))
 	}
 }
 
@@ -489,6 +514,18 @@ func latestView(e *view.Editor) *view.View {
 		return e.View(id)
 	}
 	return nil
+}
+
+func workspaceCommands(e *view.Editor, doc *view.Document) []string {
+	ctl := e.LanguageServerController()
+	if ctl == nil {
+		return nil
+	}
+	commands, err := ctl.WorkspaceCommands(doc)
+	if err != nil {
+		e.SetStatusMsg(i18n.ErrorText(err))
+	}
+	return commands
 }
 
 func documentSymbols(e *view.Editor, doc *view.Document) []view.Symbol {

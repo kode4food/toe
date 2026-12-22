@@ -56,8 +56,8 @@ func (*completionController) ExecuteWorkspaceCommand(*view.Document, string, []s
 }
 
 // WorkspaceCommands reports no available commands
-func (*completionController) WorkspaceCommands(*view.Document) []string {
-	return nil
+func (*completionController) WorkspaceCommands(*view.Document) ([]string, error) {
+	return nil, nil
 }
 
 // LanguageServerNames reports no active servers
@@ -65,6 +65,7 @@ func (*completionController) LanguageServerNames(*view.Document) []string {
 	return nil
 }
 
+// Completions returns the configured items, or the refreshed ones once a P is typed
 func (c *completionController) Completions(
 	doc *view.Document, _ view.Id,
 ) (view.CompletionResult, error) {
@@ -84,6 +85,7 @@ func (c *completionController) Completions(
 	}, nil
 }
 
+// TriggerCompletions returns the configured items unless automatic completion is disabled
 func (c *completionController) TriggerCompletions(
 	doc *view.Document, viewID view.Id,
 ) (view.CompletionResult, error) {
@@ -93,6 +95,7 @@ func (c *completionController) TriggerCompletions(
 	return c.Completions(doc, viewID)
 }
 
+// ResolveCompletion adds documentation to a copy of the item
 func (c *completionController) ResolveCompletion(
 	_ *view.Document, _ view.Id, item *view.CompletionItem,
 ) (*view.CompletionItem, error) {
@@ -104,6 +107,7 @@ func (c *completionController) ResolveCompletion(
 	return &out, nil
 }
 
+// ApplyCompletion records the item and inserts its text
 func (c *completionController) ApplyCompletion(
 	_ *view.Document, _ view.Id, item *view.CompletionItem,
 ) error {
@@ -121,6 +125,7 @@ func (c *completionController) ApplyCompletion(
 	return nil
 }
 
+// Hover returns the configured text or a default
 func (c *completionController) Hover(*view.Document, view.Id) (string, error) {
 	if c.hoverText != "" {
 		return c.hoverText, nil
@@ -128,6 +133,7 @@ func (c *completionController) Hover(*view.Document, view.Id) (string, error) {
 	return "hover docs", nil
 }
 
+// SignatureHelp returns the configured signature or a default
 func (c *completionController) SignatureHelp(
 	doc *view.Document, viewID view.Id,
 ) (view.SignatureHelp, error) {
@@ -163,6 +169,7 @@ func (c *completionController) SignatureHelp(
 	}, nil
 }
 
+// TriggerSignatureHelp returns signature help only right after an opening parenthesis
 func (c *completionController) TriggerSignatureHelp(
 	doc *view.Document, viewID view.Id,
 ) (view.SignatureHelp, error) {
@@ -265,6 +272,7 @@ func (*completionController) WorkspaceSymbols(*view.Document, string) ([]view.Sy
 	return nil, nil
 }
 
+// Busy reports the configured state
 func (c *completionController) Busy() bool {
 	return c.busy
 }
@@ -389,7 +397,6 @@ func TestCompletionComponent(t *testing.T) {
 		assert.NotEqual(t,
 			rawLineContaining(t, before, "Printf"),
 			rawLineContaining(t, after, "Printf"),
-			"repainted buffer must reflect the moved selection",
 		)
 	})
 
@@ -411,8 +418,8 @@ func TestCompletionComponent(t *testing.T) {
 		// like any other matched prefix, not left base
 		matchFg := fg[start]
 		assert.NotEqual(t, "", matchFg)
-		assert.Equal(t, matchFg, fg[start+1], "activation letters highlighted")
-		assert.NotEqual(t, matchFg, fg[start+2], "rest of word stays base")
+		assert.Equal(t, matchFg, fg[start+1])
+		assert.NotEqual(t, matchFg, fg[start+2])
 	})
 
 	t.Run("opens after trigger character", func(t *testing.T) {

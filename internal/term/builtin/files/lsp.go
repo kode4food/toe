@@ -3,7 +3,6 @@ package files
 import (
 	"embed"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/kode4food/toe/internal/i18n"
@@ -31,7 +30,12 @@ const (
 	actLSPWorkspaceCommand = "lsp-workspace-command"
 )
 
-const errorLSPUndefinedKey i18n.Key = "error.lspUndefined"
+const (
+	errorLSPUndefinedKey        i18n.Key = "error.lspUndefined"
+	statusLSPCommandExecutedKey i18n.Key = "status.lspCommandExecuted"
+	statusLSPRestartedKey       i18n.Key = "status.lspRestarted"
+	statusLSPStoppedKey         i18n.Key = "status.lspStopped"
+)
 
 var (
 	errLSPUndefined = i18n.NewError(errorLSPUndefinedKey)
@@ -169,7 +173,7 @@ func runLSPRestart(e *view.Editor, args *command.Args) command.Result {
 	if err != nil {
 		return lspCommandError(err)
 	}
-	return command.Result{Message: lspNamesMessage("restarted", names)}
+	return command.Result{Message: lspNamesMessage(statusLSPRestartedKey, names)}
 }
 
 func runLSPStop(e *view.Editor, args *command.Args) command.Result {
@@ -181,7 +185,7 @@ func runLSPStop(e *view.Editor, args *command.Args) command.Result {
 	if err != nil {
 		return lspCommandError(err)
 	}
-	return command.Result{Message: lspNamesMessage("stopped", names)}
+	return command.Result{Message: lspNamesMessage(statusLSPStoppedKey, names)}
 }
 
 func runLSPWorkspaceCommand(model ui.Model) command.Run {
@@ -191,14 +195,16 @@ func runLSPWorkspaceCommand(model ui.Model) command.Run {
 			return command.Result{Error: errLSPUndefined}
 		}
 		if args == nil || args.IsEmpty() {
-			return kit.Runner(model.PickerAction(ui.LSPWorkspaceCommandPicker))(e, args)
+			return kit.Runner(model.WorkspaceCommandPickerAction)(e, args)
 		}
 		name, _ := args.First()
 		err := ctl.ExecuteWorkspaceCommand(doc, name, lspCommandArgs(args))
 		if err != nil {
 			return lspCommandError(err)
 		}
-		return command.Result{Message: "executed workspace command: " + name}
+		return command.Result{
+			Message: i18n.Text(statusLSPCommandExecutedKey, i18n.Vars{"name": name}),
+		}
 	}
 }
 
@@ -224,11 +230,11 @@ func lspCommandError(err error) command.Result {
 	}
 }
 
-func lspNamesMessage(action string, names []string) string {
-	if len(names) == 0 {
-		return "no language servers " + action
-	}
-	return fmt.Sprintf("language servers %s: %s", action, strings.Join(names, ", "))
+func lspNamesMessage(key i18n.Key, names []string) string {
+	return i18n.Text(key, i18n.Vars{
+		"count": len(names),
+		"names": strings.Join(names, ", "),
+	})
 }
 
 func positionals(args *command.Args) []string {

@@ -13,6 +13,15 @@
   "rename-symbol.docstring": "Symbol umbenennen",
   "select-references-to-symbol-under-cursor.docstring": "Referenzen auf das Symbol unter dem Cursor auswählen",
   "signature-help.docstring": "Signaturhilfe anzeigen",
-  "symbol-picker.docstring": "Schnellauswahl für Symbole öffnen",
+  "status.lspCommandExecuted": "Arbeitsbereichsbefehl ausgeführt: {name}",
+  "status.lspRestarted": {
+    "zero": "Keine Sprachserver neu gestartet",
+    "other": "Sprachserver neu gestartet: {names}"
+  },
+  "status.lspStopped": {
+    "zero": "Keine Sprachserver gestoppt",
+    "other": "Sprachserver gestoppt: {names}"
+  },
+  "symbol-picker.docstring":"Schnellauswahl für Symbole öffnen",
   "workspace-symbol-picker.docstring": "Schnellauswahl für Symbole des Arbeitsbereichs öffnen"
 }

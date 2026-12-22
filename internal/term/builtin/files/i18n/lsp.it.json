@@ -13,6 +13,17 @@
   "rename-symbol.docstring": "Rinomina il simbolo",
   "select-references-to-symbol-under-cursor.docstring": "Seleziona i riferimenti al simbolo sotto il cursore",
   "signature-help.docstring": "Mostra la guida per la firma",
-  "symbol-picker.docstring": "Apri il selettore dei simboli",
+  "status.lspCommandExecuted": "comando dell'area di lavoro eseguito: {name}",
+  "status.lspRestarted": {
+    "zero": "nessun server di linguaggio riavviato",
+    "one": "server di linguaggio riavviato: {names}",
+    "other": "server di linguaggio riavviati: {names}"
+  },
+  "status.lspStopped": {
+    "zero": "nessun server di linguaggio arrestato",
+    "one": "server di linguaggio arrestato: {names}",
+    "other": "server di linguaggio arrestati: {names}"
+  },
+  "symbol-picker.docstring":"Apri il selettore dei simboli",
   "workspace-symbol-picker.docstring": "Apri il selettore dei simboli dell'area di lavoro"
 }

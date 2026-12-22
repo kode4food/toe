@@ -13,6 +13,17 @@
   "rename-symbol.docstring": "Renommer le symbole",
   "select-references-to-symbol-under-cursor.docstring": "Sélectionner les références au symbole sous le curseur",
   "signature-help.docstring": "Afficher l’aide à la signature",
-  "symbol-picker.docstring": "Ouvrir le sélecteur de symboles",
+  "status.lspCommandExecuted": "commande de l’espace de travail exécutée : {name}",
+  "status.lspRestarted": {
+    "zero": "aucun serveur de langage redémarré",
+    "one": "serveur de langage redémarré : {names}",
+    "other": "serveurs de langage redémarrés : {names}"
+  },
+  "status.lspStopped": {
+    "zero": "aucun serveur de langage arrêté",
+    "one": "serveur de langage arrêté : {names}",
+    "other": "serveurs de langage arrêtés : {names}"
+  },
+  "symbol-picker.docstring":"Ouvrir le sélecteur de symboles",
   "workspace-symbol-picker.docstring": "Ouvrir le sélecteur de symboles de l’espace de travail"
 }

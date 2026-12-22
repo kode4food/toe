@@ -100,8 +100,8 @@ func (s *Session) LanguageServerNames(doc *view.Document) []string {
 }
 
 // WorkspaceCommands returns commands advertised by attached servers
-func (s *Session) WorkspaceCommands(doc *view.Document) []string {
-	clients := s.clientsForDocument(doc)
+func (s *Session) WorkspaceCommands(doc *view.Document) ([]string, error) {
+	clients, err := s.clientsForDocumentResult(doc)
 	var out []string
 	for _, client := range clients {
 		capabilities, ok := client.Capabilities()
@@ -110,7 +110,7 @@ func (s *Session) WorkspaceCommands(doc *view.Document) []string {
 		}
 		out = append(out, capabilities.ExecuteCommandProvider.Commands...)
 	}
-	return out
+	return out, err
 }
 
 func (s *Session) languageForDocument(doc *view.Document) *language.Language {

@@ -52,9 +52,9 @@ const (
 )
 
 var gotoActionCases = []gotoActionCase{
-	{"GotoDeclarationAction", ui.Model.GotoDeclarationAction},
-	{"GotoTypeDefinitionAction", ui.Model.GotoTypeDefinitionAction},
-	{"GotoImplementationAction", ui.Model.GotoImplementationAction},
+	{desc: "GotoDeclarationAction", action: ui.Model.GotoDeclarationAction},
+	{desc: "GotoTypeDefinitionAction", action: ui.Model.GotoTypeDefinitionAction},
+	{desc: "GotoImplementationAction", action: ui.Model.GotoImplementationAction},
 }
 
 // RestartLanguageServers reports no restarted servers
@@ -67,13 +67,14 @@ func (*locationController) StopLanguageServers(*view.Document, []string) ([]stri
 	return nil, nil
 }
 
-// ExecuteWorkspaceCommand accepts a command without running it
-func (*locationController) ExecuteWorkspaceCommand(*view.Document, string, []string) error {
-	return nil
+// ExecuteWorkspaceCommand reports the configured error without running the command
+func (c *locationController) ExecuteWorkspaceCommand(*view.Document, string, []string) error {
+	return c.err
 }
 
-func (c *locationController) WorkspaceCommands(*view.Document) []string {
-	return c.commands
+// WorkspaceCommands returns the configured commands
+func (c *locationController) WorkspaceCommands(*view.Document) ([]string, error) {
+	return c.commands, c.err
 }
 
 // LanguageServerNames reports no active servers
@@ -110,6 +111,7 @@ func (*locationController) Hover(*view.Document, view.Id) (string, error) {
 	return "", nil
 }
 
+// SignatureHelp returns the configured signature help
 func (c *locationController) SignatureHelp(*view.Document, view.Id) (view.SignatureHelp, error) {
 	return c.signatureHelp, nil
 }
@@ -121,6 +123,7 @@ func (*locationController) TriggerSignatureHelp(
 	return view.SignatureHelp{}, nil
 }
 
+// GotoDeclaration returns the configured locations
 func (c *locationController) GotoDeclaration(*view.Document, view.Id) ([]view.Location, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -128,6 +131,7 @@ func (c *locationController) GotoDeclaration(*view.Document, view.Id) ([]view.Lo
 	return c.locations, nil
 }
 
+// GotoDefinition returns the configured locations
 func (c *locationController) GotoDefinition(*view.Document, view.Id) ([]view.Location, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -135,6 +139,7 @@ func (c *locationController) GotoDefinition(*view.Document, view.Id) ([]view.Loc
 	return c.locations, nil
 }
 
+// GotoTypeDefinition returns the configured locations
 func (c *locationController) GotoTypeDefinition(*view.Document, view.Id) ([]view.Location, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -142,6 +147,7 @@ func (c *locationController) GotoTypeDefinition(*view.Document, view.Id) ([]view
 	return c.locations, nil
 }
 
+// GotoImplementation returns the configured locations
 func (c *locationController) GotoImplementation(*view.Document, view.Id) ([]view.Location, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -149,6 +155,7 @@ func (c *locationController) GotoImplementation(*view.Document, view.Id) ([]view
 	return c.locations, nil
 }
 
+// GotoReference returns the configured locations
 func (c *locationController) GotoReference(*view.Document, view.Id) ([]view.Location, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -163,11 +170,13 @@ func (*locationController) RenameSymbolPrefill(doc *view.Document, viewID view.I
 	return r.Fragment(doc.Text())
 }
 
+// RenameSymbol records the new name
 func (c *locationController) RenameSymbol(_ *view.Document, _ view.Id, name string) error {
 	c.renamed = name
 	return nil
 }
 
+// CodeActions returns the configured actions
 func (c *locationController) CodeActions(*view.Document, view.Id) ([]view.CodeAction, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -175,6 +184,7 @@ func (c *locationController) CodeActions(*view.Document, view.Id) ([]view.CodeAc
 	return c.actions, nil
 }
 
+// ApplyCodeAction records the applied action
 func (c *locationController) ApplyCodeAction(
 	_ *view.Document, _ view.Id, action view.CodeAction,
 ) error {
@@ -182,6 +192,7 @@ func (c *locationController) ApplyCodeAction(
 	return nil
 }
 
+// DocumentHighlights returns the configured highlights
 func (c *locationController) DocumentHighlights(
 	*view.Document, view.Id,
 ) ([]view.DocumentHighlight, error) {
@@ -213,6 +224,7 @@ func (*locationController) FormatSelection(*view.Document, view.Id) error {
 	return nil
 }
 
+// DocumentSymbols returns the configured symbols
 func (c *locationController) DocumentSymbols(*view.Document) ([]view.Symbol, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -220,6 +232,7 @@ func (c *locationController) DocumentSymbols(*view.Document) ([]view.Symbol, err
 	return c.symbols, nil
 }
 
+// WorkspaceSymbols returns the configured symbols
 func (c *locationController) WorkspaceSymbols(*view.Document, string) ([]view.Symbol, error) {
 	if c.err != nil {
 		return nil, c.err
@@ -562,9 +575,9 @@ func TestSymbolPickerAction(t *testing.T) {
 		name string
 		kind string
 	}{
-		{"construct kind remaps to constructor", "construct"},
-		{"enummem kind remaps to enum_member", "enummem"},
-		{"typeparam kind remaps to type_param", "typeparam"},
+		{name: "construct kind remaps to constructor", kind: "construct"},
+		{name: "enummem kind remaps to enum_member", kind: "enummem"},
+		{name: "typeparam kind remaps to type_param", kind: "typeparam"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -1346,7 +1359,7 @@ func TestLSPWorkspaceCommandPicker(t *testing.T) {
 		km := command.NewKeymaps()
 		m := ui.New(e, km)
 		bindNormalTestAction(
-			km, "lsp_cmds", m.PickerAction(ui.LSPWorkspaceCommandPicker),
+			km, "lsp_cmds", m.WorkspaceCommandPickerAction,
 			[]command.KeyEvent{char('w')},
 		)
 		m = resize(m, 80, 24)
@@ -1358,7 +1371,7 @@ func TestLSPWorkspaceCommandPicker(t *testing.T) {
 		assert.Contains(t, out, "lint.run")
 	})
 
-	t.Run("accepts and executes command", func(t *testing.T) {
+	t.Run("failed command toasts its error", func(t *testing.T) {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "main.go")
 		assert.NoError(t, os.WriteFile(path, []byte("package main\n"), 0o600))
@@ -1372,12 +1385,14 @@ func TestLSPWorkspaceCommandPicker(t *testing.T) {
 		km := command.NewKeymaps()
 		m := ui.New(e, km)
 		bindNormalTestAction(
-			km, "lsp_cmds", m.PickerAction(ui.LSPWorkspaceCommandPicker),
+			km, "lsp_cmds", m.WorkspaceCommandPickerAction,
 			[]command.KeyEvent{char('w')},
 		)
-		m = resize(m, 80, 24)
+		m = settled(resize(m, 80, 24))
 		m = sendKeyAndFeed(m, 'w')
-		sendSpecial(m, tea.KeyEnter)
+		ctl.err = errors.New("command failed")
+		m = sendSpecial(m, tea.KeyEnter)
+		assert.Contains(t, stripANSI(viewContent(m)), "error: command failed")
 	})
 }
 

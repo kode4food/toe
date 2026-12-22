@@ -118,7 +118,10 @@ func TestSession(t *testing.T) {
 		dir := t.TempDir()
 		file := filepath.Join(dir, "main.session")
 		marker := filepath.Join(dir, "did-open")
-		writeWorkspaceFolderLanguages(t, exe, marker)
+		writeWorkspaceFolderLanguages(t, writeWorkspaceFolderLanguagesArgs{
+			executable: exe,
+			marker:     marker,
+		})
 		assert.NoError(t, os.WriteFile(file, []byte("hello\n"), 0o644))
 
 		e := view.NewEditor(dir)
@@ -268,7 +271,8 @@ func TestSessionMethods(t *testing.T) {
 		doc := e.FocusedDocument()
 		assert.NotNil(t, doc)
 
-		commands := session.WorkspaceCommands(doc)
+		commands, err := session.WorkspaceCommands(doc)
+		assert.NoError(t, err)
 
 		assert.Contains(t, commands, "session.afterCompletion")
 	})
@@ -593,7 +597,8 @@ func TestWorkspaceEdit(t *testing.T) {
 						Range: protocol.Range{
 							Start: protocol.Position{},
 							End: protocol.Position{
-								Line: 0, Character: 3,
+								Line:      0,
+								Character: 3,
 							},
 						},
 						NewText: "new",
@@ -958,35 +963,32 @@ func TestSessionPullDiagnostics(t *testing.T) {
 
 func TestSessionScratchDocument(t *testing.T) {
 	// Scratch documents have no URI, so requests return no server results
-	setup := func(t *testing.T) (*lsp.Session, *view.Document, view.Id) {
+	setup := func(t *testing.T) (*lsp.Session, *view.Editor) {
 		t.Helper()
 		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 		e := view.NewEditor(t.TempDir())
-		session := lsp.NewSession(t.Context(), e)
-		doc := e.FocusedDocument()
-		assert.NotNil(t, doc)
-		v := e.FocusedView()
-		assert.NotNil(t, v)
-		return session, doc, v.ID()
+		assert.NotNil(t, e.FocusedDocument())
+		assert.NotNil(t, e.FocusedView())
+		return lsp.NewSession(t.Context(), e), e
 	}
 
 	t.Run("code actions empty", func(t *testing.T) {
-		session, doc, viewID := setup(t)
-		actions, err := session.CodeActions(doc, viewID)
+		session, e := setup(t)
+		actions, err := session.CodeActions(e.FocusedDocument(), e.FocusedView().ID())
 		assert.NoError(t, err)
 		assert.Nil(t, actions)
 	})
 
 	t.Run("hover empty", func(t *testing.T) {
-		session, doc, viewID := setup(t)
-		text, err := session.Hover(doc, viewID)
+		session, e := setup(t)
+		text, err := session.Hover(e.FocusedDocument(), e.FocusedView().ID())
 		assert.NoError(t, err)
 		assert.Empty(t, text)
 	})
 
 	t.Run("highlights empty", func(t *testing.T) {
-		session, doc, viewID := setup(t)
-		highlights, err := session.DocumentHighlights(doc, viewID)
+		session, e := setup(t)
+		highlights, err := session.DocumentHighlights(e.FocusedDocument(), e.FocusedView().ID())
 		assert.NoError(t, err)
 		assert.Nil(t, highlights)
 	})
@@ -1005,28 +1007,28 @@ func TestSessionScratchDocument(t *testing.T) {
 	})
 
 	t.Run("signature help empty", func(t *testing.T) {
-		session, doc, viewID := setup(t)
-		help, err := session.SignatureHelp(doc, viewID)
+		session, e := setup(t)
+		help, err := session.SignatureHelp(e.FocusedDocument(), e.FocusedView().ID())
 		assert.NoError(t, err)
 		assert.Empty(t, help.Signatures)
 	})
 
 	t.Run("rename prefill empty", func(t *testing.T) {
-		session, doc, viewID := setup(t)
-		name, err := session.RenameSymbolPrefill(doc, viewID)
+		session, e := setup(t)
+		name, err := session.RenameSymbolPrefill(e.FocusedDocument(), e.FocusedView().ID())
 		assert.NoError(t, err)
 		assert.Empty(t, name)
 	})
 
-	t.Run("RenameSymbol returns nil for scratch doc", func(t *testing.T) {
-		session, doc, viewID := setup(t)
-		err := session.RenameSymbol(doc, viewID, "newname")
+	t.Run("rename no-op", func(t *testing.T) {
+		session, e := setup(t)
+		err := session.RenameSymbol(e.FocusedDocument(), e.FocusedView().ID(), "newname")
 		assert.NoError(t, err)
 	})
 
-	t.Run("scratch doc returns nil", func(t *testing.T) {
-		session, doc, viewID := setup(t)
-		locs, err := session.GotoDeclaration(doc, viewID)
+	t.Run("goto declaration empty", func(t *testing.T) {
+		session, e := setup(t)
+		locs, err := session.GotoDeclaration(e.FocusedDocument(), e.FocusedView().ID())
 		assert.NoError(t, err)
 		assert.Nil(t, locs)
 	})
@@ -1204,7 +1206,10 @@ func TestFileWatching(t *testing.T) {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "main.session")
 		notifyFile := filepath.Join(t.TempDir(), "watched")
-		writeFileWatchNestedLanguages(t, exe, notifyFile)
+		writeFileWatchNestedLanguages(t, writeFileWatchNestedLanguagesArgs{
+			executable: exe,
+			notifyFile: notifyFile,
+		})
 		assert.NoError(t, os.WriteFile(path, []byte("hello\n"), 0o644))
 		nested := filepath.Join(dir, "internal", "pkg")
 		assert.NoError(t, os.MkdirAll(nested, 0o755))
@@ -1602,7 +1607,8 @@ func TestSessionMultiServer(t *testing.T) {
 		doc := e.FocusedDocument()
 		assert.NotNil(t, doc)
 
-		commands := session.WorkspaceCommands(doc)
+		commands, err := session.WorkspaceCommands(doc)
+		assert.NoError(t, err)
 
 		assert.Equal(t, []string{"session.afterCompletion"}, commands)
 	})
@@ -1928,7 +1934,12 @@ language-servers = ["session-test"]
 	t.Setenv("XDG_CONFIG_HOME", root)
 }
 
-func writeFileWatchNestedLanguages(t *testing.T, exe, notifyFile string) {
+type writeFileWatchNestedLanguagesArgs struct {
+	executable string
+	notifyFile string
+}
+
+func writeFileWatchNestedLanguages(t *testing.T, args writeFileWatchNestedLanguagesArgs) {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
@@ -1944,8 +1955,8 @@ name = "session"
 language-id = "session"
 file-types = ["session"]
 language-servers = ["session-test"]
-`, exe, testServerEnv, testServerCompletionEnv, testServerFileWatchNestedEnv,
-		testServerFileWatchNotifyEnv, notifyFile)
+`, args.executable, testServerEnv, testServerCompletionEnv, testServerFileWatchNestedEnv,
+		testServerFileWatchNotifyEnv, args.notifyFile)
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "languages.toml"), []byte(text), 0o644))
 	t.Setenv("XDG_CONFIG_HOME", root)
 }
@@ -2027,7 +2038,12 @@ language-servers = ["session-test"]
 	t.Setenv("XDG_CONFIG_HOME", root)
 }
 
-func writeWorkspaceFolderLanguages(t *testing.T, exe, marker string) {
+type writeWorkspaceFolderLanguagesArgs struct {
+	executable string
+	marker     string
+}
+
+func writeWorkspaceFolderLanguages(t *testing.T, args writeWorkspaceFolderLanguagesArgs) {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
@@ -2043,7 +2059,7 @@ name = "session"
 language-id = "session"
 file-types = ["session"]
 language-servers = ["session-test"]
-`, exe, testServerEnv, testServerDidOpenFileEnv, marker,
+`, args.executable, testServerEnv, testServerDidOpenFileEnv, args.marker,
 		testServerWorkspaceFoldersEnv)
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "languages.toml"), []byte(text), 0o644))
 	t.Setenv("XDG_CONFIG_HOME", root)

@@ -122,7 +122,7 @@ type (
 		RestartLanguageServers(*Document, []string) ([]string, error)
 		StopLanguageServers(*Document, []string) ([]string, error)
 		ExecuteWorkspaceCommand(*Document, string, []string) error
-		WorkspaceCommands(*Document) []string
+		WorkspaceCommands(*Document) ([]string, error)
 		LanguageServerNames(*Document) []string
 		Completions(*Document, Id) (CompletionResult, error)
 		TriggerCompletions(*Document, Id) (CompletionResult, error)

@@ -20,7 +20,10 @@ func TestSessionConcurrentClientStart(t *testing.T) {
 
 	marker := filepath.Join(t.TempDir(), "starts")
 	dir := t.TempDir()
-	writeConcurrentStartLanguages(t, exe, marker)
+	writeConcurrentStartLanguages(t, writeConcurrentStartLanguagesArgs{
+		executable: exe,
+		marker:     marker,
+	})
 	path := filepath.Join(dir, "main.session")
 	assert.NoError(t, os.WriteFile(path, []byte("test\n"), 0o644))
 
@@ -41,7 +44,7 @@ func TestSessionConcurrentClientStart(t *testing.T) {
 			_, _ = session.DocumentLinks(doc)
 			_, _ = session.DocumentColors(doc)
 			_, _ = session.InlayHints(doc, v.ID())
-			_ = session.WorkspaceCommands(doc)
+			_, _ = session.WorkspaceCommands(doc)
 		})
 	}
 	wg.Wait()
@@ -49,10 +52,15 @@ func TestSessionConcurrentClientStart(t *testing.T) {
 	data, err := os.ReadFile(marker)
 	assert.NoError(t, err)
 	starts := strings.Count(string(data), "x\n")
-	assert.Equal(t, 1, starts, "server process should start exactly once")
+	assert.Equal(t, 1, starts)
 }
 
-func writeConcurrentStartLanguages(t *testing.T, exe, marker string) {
+type writeConcurrentStartLanguagesArgs struct {
+	executable string
+	marker     string
+}
+
+func writeConcurrentStartLanguages(t *testing.T, args writeConcurrentStartLanguagesArgs) {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, "toe")
@@ -67,7 +75,7 @@ name = "session"
 language-id = "session"
 file-types = ["session"]
 language-servers = ["session-test"]
-`, exe, testServerEnv, testServerStartMarkerEnv, marker,
+`, args.executable, testServerEnv, testServerStartMarkerEnv, args.marker,
 		testServerInitDelayMSEnv)
 	assert.NoError(t, os.WriteFile(filepath.Join(dir, "languages.toml"), []byte(text), 0o644))
 	t.Setenv("XDG_CONFIG_HOME", root)

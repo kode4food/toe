@@ -1,6 +1,7 @@
 package ui_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
+	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/term/builtin"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
@@ -25,19 +27,32 @@ import (
 	"github.com/kode4food/toe/internal/view"
 )
 
-type docSymbolController struct {
-	locationController
-	byName map[string][]view.Symbol
-	calls  int
-}
+type (
+	docSymbolController struct {
+		locationController
+		byName map[string][]view.Symbol
+		calls  int
+	}
+
+	docCommandController struct {
+		locationController
+		byName map[string][]string
+	}
+)
 
 const (
 	pinnedScrollFiles     = 60
 	pinnedDumpScrollSteps = 10
 )
 
+// DocumentSymbols counts the request and returns the symbols for the document's file name
 func (d *docSymbolController) DocumentSymbols(doc *view.Document) ([]view.Symbol, error) {
 	d.calls++
+	return d.byName[filepath.Base(doc.Path())], nil
+}
+
+// WorkspaceCommands returns the commands for the document's file name
+func (d *docCommandController) WorkspaceCommands(doc *view.Document) ([]string, error) {
 	return d.byName[filepath.Base(doc.Path())], nil
 }
 
@@ -163,6 +178,135 @@ func TestPinnedPicker(t *testing.T) {
 		assert.NotContains(t, out, "AlphaFunc")
 		assert.Equal(t, 3, ctl.calls)
 	})
+
+	t.Run("commands follow focused document", func(t *testing.T) {
+		dir := t.TempDir()
+		m, e := pickerPaneModel(t, dir)
+		alpha := filepath.Join(dir, "alpha.go")
+		beta := filepath.Join(dir, "beta.go")
+		testutil.WriteFile(t, alpha, []byte("package alpha\n"))
+		testutil.WriteFile(t, beta, []byte("package beta\n"))
+		e.SetLanguageServerController(&docCommandController{
+			byName: map[string][]string{
+				"alpha.go": {"alpha.run"},
+				"beta.go":  {"beta.run"},
+			},
+		})
+		_, err := e.OpenFile(alpha)
+		assert.NoError(t, err)
+		m = sendKey(sendKey(m, ' '), 'c')
+		assert.Contains(t, stripANSI(viewContent(m)), "alpha.run")
+		m = sendSpecial(m, tea.KeyEscape)
+
+		_, err = e.OpenFile(beta)
+		assert.NoError(t, err)
+		m = sendKey(sendKey(m, ' '), 'c')
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "beta.run")
+		assert.NotContains(t, out, "alpha.run")
+
+		m = sendModified(m, 't', tea.ModCtrl)
+		m = sendWindowKey(m, tea.KeyRight)
+		_, err = e.OpenFile(alpha)
+		assert.NoError(t, err)
+		m = sendWindowKey(m, tea.KeyLeft)
+		out = stripANSI(viewContent(m))
+		assert.Contains(t, out, "alpha.run")
+		assert.NotContains(t, out, "beta.run")
+	})
+
+	for _, tc := range []struct {
+		name   string
+		key    rune
+		title  string
+		err    error
+		pinned bool
+		status string
+	}{
+		{
+			name:   "pinned opens without symbols",
+			key:    's',
+			title:  "Document Symbols",
+			pinned: true,
+		},
+		{
+			name:   "pinned opens after a symbol error",
+			key:    's',
+			title:  "Document Symbols",
+			err:    errors.New("server failed"),
+			pinned: true,
+			status: "error: server failed",
+		},
+		{
+			name:   "popup skips empty symbols",
+			key:    's',
+			title:  "Document Symbols",
+			status: i18n.Text("status.noDocumentSymbols"),
+		},
+		{
+			name:   "popup skips a symbol error",
+			key:    's',
+			title:  "Document Symbols",
+			err:    errors.New("server failed"),
+			status: "error: server failed",
+		},
+		{
+			name:   "pinned opens without commands",
+			key:    'c',
+			title:  "Workspace Commands",
+			pinned: true,
+		},
+		{
+			name:   "pinned opens after a command error",
+			key:    'c',
+			title:  "Workspace Commands",
+			err:    errors.New("server failed"),
+			pinned: true,
+			status: "error: server failed",
+		},
+		{
+			name:   "popup skips empty commands",
+			key:    'c',
+			title:  "Workspace Commands",
+			status: i18n.Text("status.noWorkspaceCommands"),
+		},
+		{
+			name:   "popup skips a command error",
+			key:    'c',
+			title:  "Workspace Commands",
+			err:    errors.New("server failed"),
+			status: "error: server failed",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, e := pickerPaneModel(t, t.TempDir())
+			m = settled(m)
+			path := filepath.Join(e.Cwd(), "alpha.txt")
+			testutil.WriteFile(t, path, []byte("text\n"))
+			_, err := e.OpenFile(path)
+			assert.NoError(t, err)
+			e.SetLanguageServerController(&locationController{err: tc.err})
+			if tc.pinned {
+				m = sendKey(sendKey(m, ' '), 'e')
+				m = sendModified(m, 't', tea.ModCtrl)
+				m = sendWindowKey(m, tea.KeyRight)
+			}
+
+			m = sendKey(sendKey(m, ' '), tc.key)
+			out := stripANSI(viewContent(m))
+			if tc.status != "" {
+				assert.Contains(t, out, tc.status)
+			}
+			if !tc.pinned {
+				assert.NotContains(t, out, tc.title)
+				return
+			}
+			assert.Contains(t, out, tc.title)
+			assert.Contains(t, out, "No results")
+			assert.NotContains(t, out, "File Explorer")
+			assert.Equal(t, e.Tree().PinnedPane(), e.FocusedPane())
+		})
+	}
 
 	t.Run("supports the leader", func(t *testing.T) {
 		m, e := pickerPaneModel(t, t.TempDir())

@@ -1,3 +1,12 @@
 {
-  "error.lspUndefined": "LSP not defined for document"
+  "error.lspUndefined": "LSP not defined for document",
+  "status.lspCommandExecuted": "executed workspace command: {name}",
+  "status.lspRestarted": {
+    "zero": "no language servers restarted",
+    "other": "language servers restarted: {names}"
+  },
+  "status.lspStopped": {
+    "zero": "no language servers stopped",
+    "other": "language servers stopped: {names}"
+  }
 }

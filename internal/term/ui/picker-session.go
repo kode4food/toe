@@ -119,7 +119,7 @@ func (m Model) registerPickerPanes() {
 		ID:     lspWorkspaceCommandPickerID,
 		Title:  lspWorkspaceCommandTitle,
 		Action: lspWorkspaceCommandAction,
-		Make:   LSPWorkspaceCommandPicker,
+		Make:   newLSPWorkspaceCommandPicker,
 	})
 	cx.Editor.RegisterPaneRestorer(pickerSessionKind,
 		func(_ *view.Editor, s *view.PaneSession) (view.Pane, error) {

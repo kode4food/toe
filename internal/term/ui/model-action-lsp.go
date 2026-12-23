@@ -93,10 +93,11 @@ func (m Model) HoverAction(e *view.Editor) {
 	text, err := ls.Hover(doc, v.ID())
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
-		return
 	}
 	if text == "" {
-		e.SetStatusMsg(i18n.Text(statusNoHoverResultsKey))
+		if err == nil {
+			e.SetStatusMsg(i18n.Text(statusNoHoverResultsKey))
+		}
 		return
 	}
 	anchor := newHoverAnchor(doc, v)
@@ -129,7 +130,6 @@ func (m Model) SignatureHelpAction(e *view.Editor) {
 	help, err := ls.SignatureHelp(doc, v.ID())
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
-		return
 	}
 	if len(help.Signatures) == 0 {
 		return

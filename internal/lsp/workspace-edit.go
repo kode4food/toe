@@ -22,6 +22,7 @@ type workspaceDocumentEdit struct {
 var (
 	ErrWorkspaceEditUnsupported = errors.New("workspace edit unsupported")
 	ErrWorkspaceEditURI         = errors.New("workspace edit URI unsupported")
+	ErrWorkspaceEditVersion     = errors.New("workspace edit document version mismatch")
 	ErrWorkspaceEditRange       = errors.New("workspace edit range invalid")
 	ErrWorkspaceEditFile        = errors.New("workspace edit file operation failed")
 )
@@ -65,6 +66,9 @@ func (s *Session) applyWorkspaceChanges(
 func (s *Session) applyDocumentChanges(
 	changes []protocol.DocumentChange, enc protocol.PositionEncodingKind,
 ) error {
+	if err := s.checkDocumentVersions(changes); err != nil {
+		return err
+	}
 	for _, change := range changes {
 		switch c := change.(type) {
 		case *protocol.TextDocumentEdit:
@@ -89,6 +93,38 @@ func (s *Session) applyDocumentChanges(
 			}
 		default:
 			return fmt.Errorf("%w: document change", ErrWorkspaceEditUnsupported)
+		}
+	}
+	return nil
+}
+
+func (s *Session) checkDocumentVersions(changes []protocol.DocumentChange) error {
+	revisions := map[string]int{}
+	for _, doc := range s.editor.AllDocuments() {
+		revisions[doc.Path()] = doc.Revision()
+	}
+	for _, change := range changes {
+		switch c := change.(type) {
+		case *protocol.TextDocumentEdit:
+			path, err := workspaceEditPath(c.TextDocument.URI)
+			if err != nil {
+				return err
+			}
+			if v := c.TextDocument.Version; v != nil && int(*v) != revisions[path] {
+				return fmt.Errorf("%w: %s", ErrWorkspaceEditVersion, path)
+			}
+		case *protocol.RenameFile:
+			oldPath, err := workspaceEditPath(c.OldURI)
+			if err != nil {
+				return err
+			}
+			newPath, err := workspaceEditPath(c.NewURI)
+			if err != nil {
+				return err
+			}
+			if rev, ok := revisions[oldPath]; ok {
+				revisions[newPath] = rev
+			}
 		}
 	}
 	return nil

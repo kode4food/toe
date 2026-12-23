@@ -239,7 +239,7 @@ func (e *Editor) RestoreSession(path string) (map[string]string, bool, error) {
 	}
 	t.recalculate()
 
-	e.documents.byID = docIndex
+	e.documents.replace(docIndex)
 	e.panes.tree = t
 	e.documents.lastModifiedIDs = [2]DocumentId{}
 	e.markDocAccessed()

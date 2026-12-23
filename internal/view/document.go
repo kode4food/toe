@@ -89,7 +89,6 @@ type (
 	// pendingLoad defers reading a restored file until its content is first accessed
 	pendingLoad struct {
 		opts *Options
-		lang string
 	}
 
 	// DocumentId is the unique identifier for an open document
@@ -222,15 +221,17 @@ func (d *Document) ExternalState() ExternalState {
 func (d *Document) Lang() string {
 	d.content.RLock()
 	defer d.content.RUnlock()
-	return d.content.lang
+	if lang := d.format.language; lang != nil {
+		return lang.Name
+	}
+	return ""
 }
 
-// SetLang sets the language identifier and resolves its definition once so the render path reads
-// the cached *language.Language directly
+// SetLang selects the language to use across session restores
 func (d *Document) SetLang(lang string) {
-	d.format.language = d.format.registry.Get(lang)
 	d.content.Lock()
 	d.content.lang = lang
+	d.resolveLanguage(lang)
 	d.content.Unlock()
 	d.MarkDirty()
 }
@@ -427,6 +428,14 @@ func (d *DocumentOpenError) Error() string {
 // Unwrap returns the underlying filesystem error
 func (d *DocumentOpenError) Unwrap() error {
 	return d.Err
+}
+
+func (d *Document) resolveLanguage(name string) {
+	lang := d.format.registry.Get(name)
+	if lang.Name == "" {
+		lang = &language.Language{Name: name}
+	}
+	d.format.language = lang
 }
 
 func (d *Document) markViewDirty(vid Id) {

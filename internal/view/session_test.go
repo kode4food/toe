@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,6 +16,7 @@ import (
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/loader"
+	"github.com/kode4food/toe/internal/testutil"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -25,6 +27,8 @@ type fakePane struct {
 	dirty  bool
 	redraw func()
 }
+
+const sessionTestWidth = 80
 
 func TestSession(t *testing.T) {
 	t.Run("restores documents and layout", func(t *testing.T) {
@@ -750,6 +754,93 @@ func TestSession(t *testing.T) {
 		_, restored, err := e.RestoreSession(sessionPath)
 		assert.NoError(t, err)
 		assert.True(t, restored)
+	})
+
+	for _, tc := range []struct {
+		name   string
+		chosen string
+		want   string
+	}{
+		{name: "detects the language again", want: "go"},
+		{name: "keeps a matching choice", chosen: "go", want: "go"},
+		{name: "keeps a chosen language", chosen: "json", want: "json"},
+		{name: "keeps chosen plain text", chosen: "text", want: "text"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "main.go")
+			testutil.WriteFile(t, path, []byte("package main\n"))
+			e := view.NewEditor(dir)
+			_, err := e.OpenFile(path)
+			assert.NoError(t, err)
+			if tc.chosen != "" {
+				e.FocusedDocument().SetLang(tc.chosen)
+			}
+			sessionPath := filepath.Join(dir, view.SessionFile)
+			assert.NoError(t, e.SaveSession(sessionPath, nil))
+			saved := string(readSavedSession(t, sessionPath))
+			assert.Equal(t, tc.chosen != "", strings.Contains(saved, `"language"`))
+
+			restored := view.NewEditor(dir)
+			_, _, err = restored.RestoreSession(sessionPath)
+			assert.NoError(t, err)
+			doc := restored.FocusedDocument()
+			assert.NotNil(t, doc)
+			assert.Equal(t, "package main\n", doc.Text().String())
+			assert.Equal(t, tc.want, doc.Lang())
+		})
+	}
+
+	t.Run("redetects a changed shebang", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "run")
+		testutil.WriteFile(t, path, []byte("#!/bin/bash\n"))
+		e := view.NewEditor(dir)
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		assert.Equal(t, "bash", e.FocusedDocument().Lang())
+		session := filepath.Join(dir, view.SessionFile)
+		assert.NoError(t, e.SaveSession(session, nil))
+		testutil.WriteFile(t, path, []byte("plain\n"))
+		restored := view.NewEditor(dir)
+		_, ok, err := restored.RestoreSession(session)
+		assert.NoError(t, err)
+		assert.True(t, ok)
+		assert.Equal(t, view.DefaultLanguage, restored.FocusedDocument().Lang())
+	})
+
+	t.Run("applies a chosen language's settings", func(t *testing.T) {
+		root := t.TempDir()
+		writeViewLanguages(t, viewLanguagesArgs{
+			root: root,
+			toml: `
+[[language]]
+name = "plain"
+file-types = ["foo"]
+
+[[language]]
+name = "wrapped"
+soft-wrap = { enable = true }
+`,
+		})
+		t.Setenv("XDG_CONFIG_HOME", root)
+		dir := t.TempDir()
+		path := filepath.Join(dir, "main.foo")
+		testutil.WriteFile(t, path, []byte("text\n"))
+		e := view.NewEditor(dir)
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		assert.False(t, e.FocusedDocument().TextFormat(sessionTestWidth).SoftWrap)
+		e.FocusedDocument().SetLang("wrapped")
+		sessionPath := filepath.Join(dir, view.SessionFile)
+		assert.NoError(t, e.SaveSession(sessionPath, nil))
+
+		restored := view.NewEditor(dir)
+		_, _, err = restored.RestoreSession(sessionPath)
+		assert.NoError(t, err)
+		doc := restored.FocusedDocument()
+		assert.NotNil(t, doc)
+		assert.True(t, doc.TextFormat(sessionTestWidth).SoftWrap)
 	})
 
 	t.Run("restores scratch document", func(t *testing.T) {

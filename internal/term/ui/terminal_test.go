@@ -665,7 +665,7 @@ func TestTerminalPane(t *testing.T) {
 		_ = sendKey(m, 'p')
 
 		assert.Eventually(t, func() bool {
-			return strings.Contains(tp.Emulator().String(), "pasted-text")
+			return strings.Contains(stripANSI(tp.Emulator().Render()), "pasted-text")
 		}, time.Second, 5*time.Millisecond)
 	})
 
@@ -681,7 +681,7 @@ func TestTerminalPane(t *testing.T) {
 		_, _ = m.Update(tea.PasteMsg{Content: "pasted-text"})
 
 		assert.Eventually(t, func() bool {
-			return strings.Contains(tp.Emulator().String(), "pasted-text")
+			return strings.Contains(stripANSI(tp.Emulator().Render()), "pasted-text")
 		}, time.Second, 5*time.Millisecond)
 	})
 

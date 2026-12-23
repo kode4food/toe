@@ -234,7 +234,6 @@ func (ec *EditorComponent) triggerSignatureHelpLayer() Callback {
 	help, err := ls.TriggerSignatureHelp(doc, v.ID())
 	if err != nil {
 		cx.Editor.SetStatusMsg(i18n.ErrorText(err))
-		return nil
 	}
 	if len(help.Signatures) == 0 {
 		return nil

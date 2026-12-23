@@ -84,7 +84,7 @@ func (e *Editor) VSplitNew() *View {
 		return nil
 	}
 	doc := e.newDocument()
-	e.documents.byID[doc.ID()] = doc
+	e.documents.add(doc)
 	v := &View{
 		editor: e,
 		docID:  doc.ID(),
@@ -104,7 +104,7 @@ func (e *Editor) HSplitNew() *View {
 		return nil
 	}
 	doc := e.newDocument()
-	e.documents.byID[doc.ID()] = doc
+	e.documents.add(doc)
 	v := &View{
 		editor: e,
 		docID:  doc.ID(),
@@ -153,7 +153,7 @@ func (e *Editor) ClosePane(id Id) {
 	}
 	if id != e.panes.tree.pinned && e.panes.tree.contentCount() <= 1 {
 		doc := e.newDocument()
-		e.documents.byID[doc.ID()] = doc
+		e.documents.add(doc)
 		v := &View{
 			editor: e,
 			docID:  doc.ID(),
@@ -194,7 +194,7 @@ func (e *Editor) discardView(v *View) {
 		return
 	}
 	e.documentClosed(doc)
-	delete(e.documents.byID, v.docID)
+	e.documents.remove(v.docID)
 }
 
 type restorePaneArgs struct {

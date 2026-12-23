@@ -10,7 +10,7 @@ func (e *Editor) MessagesDocument() *Document {
 		return doc
 	}
 	doc := e.newMessagesDocument()
-	e.documents.byID[doc.ID()] = doc
+	e.documents.add(doc)
 	e.documentOpened(doc)
 	return doc
 }

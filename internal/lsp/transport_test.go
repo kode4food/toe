@@ -95,6 +95,8 @@ const (
 	testServerSignatureActiveOutEnv     = "TOE_LSP_SIGNATURE_ACTIVE_OUT"
 	testServerStartMarkerEnv            = "TOE_LSP_START_MARKER"
 	testServerInitDelayMSEnv            = "TOE_LSP_INIT_DELAY_MS"
+	testServerApplyEditEnv              = "TOE_LSP_APPLY_EDIT"
+	testServerEditOnOpen                = "open"
 	testServerExitCode                  = 7
 )
 
@@ -247,6 +249,7 @@ func (s *processServer) Initialize(
 	}
 	navigation := protocol.Boolean(os.Getenv(testServerNavigationEnv) == "1")
 	symbols := protocol.Boolean(os.Getenv(testServerSymbolsEnv) == "1")
+	highlights := protocol.Boolean(os.Getenv(testServerHighlightEnv) == "1")
 	workspaceSymbols := protocol.Boolean(os.Getenv(testServerWorkspaceSymbolsEnv) == "1")
 	var renameProvider protocol.RenameProvider
 	if os.Getenv(testServerRenameEnv) == "1" {
@@ -362,7 +365,7 @@ func (s *processServer) Initialize(
 			DiagnosticProvider:              diagnosticProvider,
 			DocumentFormattingProvider:      format,
 			DocumentRangeFormattingProvider: format,
-			DocumentHighlightProvider:       protocol.Boolean(os.Getenv(testServerHighlightEnv) == "1"),
+			DocumentHighlightProvider:       highlights,
 			DocumentLinkProvider:            docLinkProvider,
 			InlayHintProvider:               inlayHints,
 			ColorProvider:                   docColors,
@@ -599,8 +602,26 @@ func (*processServer) DidClose(_ context.Context, p *protocol.DidCloseTextDocume
 	return os.WriteFile(filepath.Join(dir, name+".closed"), nil, 0o600)
 }
 
-// DidOpen records the opened text
-func (s *processServer) DidOpen(_ context.Context, p *protocol.DidOpenTextDocumentParams) error {
+// DidOpen records the opened text or requests a versioned edit
+func (s *processServer) DidOpen(ctx context.Context, p *protocol.DidOpenTextDocumentParams) error {
+	if os.Getenv(testServerApplyEditEnv) == testServerEditOnOpen {
+		client, _ := protocol.ClientFromContext(ctx)
+		id := versionedTextDocumentID(p.TextDocument.URI)
+		id.Version = &p.TextDocument.Version
+		_, err := client.ApplyEdit(ctx, &protocol.ApplyWorkspaceEditParams{
+			Edit: protocol.WorkspaceEdit{
+				DocumentChanges: []protocol.DocumentChange{
+					&protocol.TextDocumentEdit{
+						TextDocument: id,
+						Edits: []protocol.TextDocumentEditElement{
+							&protocol.TextEdit{NewText: "edited "},
+						},
+					},
+				},
+			},
+		})
+		return err
+	}
 	path := os.Getenv(testServerDidOpenFileEnv)
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
 		return recordOpen(path, p)
@@ -1363,10 +1384,29 @@ func (*processServer) Diagnostic(
 	}, nil
 }
 
-// ExecuteCommand accepts commands without producing a result
+// ExecuteCommand optionally edits a file before answering
 func (*processServer) ExecuteCommand(
-	_ context.Context, _ *protocol.ExecuteCommandParams,
+	ctx context.Context, _ *protocol.ExecuteCommandParams,
 ) (protocol.LSPAny, error) {
+	path := os.Getenv(testServerApplyEditEnv)
+	if path == "" || path == testServerEditOnOpen {
+		return nil, nil
+	}
+	client, _ := protocol.ClientFromContext(ctx)
+	edit := &protocol.ApplyWorkspaceEditParams{
+		Edit: protocol.WorkspaceEdit{
+			Changes: map[uri.URI][]protocol.TextEdit{
+				uri.File(path): {{NewText: "edited "}},
+			},
+		},
+	}
+	res, err := client.ApplyEdit(ctx, edit)
+	if err != nil {
+		return nil, err
+	}
+	if !res.Applied {
+		return nil, errors.New("edit was not applied")
+	}
 	return nil, nil
 }
 

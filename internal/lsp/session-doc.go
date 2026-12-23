@@ -15,13 +15,13 @@ import (
 // DocumentOpened starts matching servers and sends didOpen notifications
 func (s *Session) DocumentOpened(doc *view.Document) {
 	s.docs.markOpened(doc.ID())
-	s.attachDocument(doc)
+	s.attachDocument(doc, s.documentViewIDs(doc))
 }
 
 // DocumentChanged sends didChange notifications to attached servers
 func (s *Session) DocumentChanged(doc *view.Document, change view.DocumentChange) {
 	s.notifyChange(doc, change)
-	s.pullDocumentState(doc)
+	s.pullDocumentState(doc, s.documentViewIDs(doc))
 }
 
 // DocumentSaved sends didSave notifications to attached servers
@@ -32,7 +32,7 @@ func (s *Session) DocumentSaved(doc *view.Document) {
 			s.checkSync(client, err)
 		}
 	}
-	s.pullDocumentState(doc)
+	s.pullDocumentState(doc, s.documentViewIDs(doc))
 	s.didChangeWatchedFile(doc.Path())
 }
 
@@ -65,9 +65,19 @@ func (s *Session) DocumentClosed(doc *view.Document) {
 	s.candidates.clearLinksForDoc(doc.ID())
 }
 
-func (s *Session) attachDocument(doc *view.Document) {
+func (s *Session) attachDocument(doc *view.Document, views []view.Id) {
 	s.clientsForDocument(doc)
-	s.pullDocumentState(doc)
+	s.pullDocumentState(doc, views)
+}
+
+func (s *Session) documentViewIDs(doc *view.Document) []view.Id {
+	var ids []view.Id
+	for _, v := range s.editor.AllViews() {
+		if v.DocID() == doc.ID() {
+			ids = append(ids, v.ID())
+		}
+	}
+	return ids
 }
 
 func (s *Session) notifyChange(doc *view.Document, change view.DocumentChange) {
@@ -205,14 +215,14 @@ func (s *Session) clearDocumentHighlightsForServers(names []string) {
 
 // a server rooted at the workspace cannot resolve documents outside it, so pulling their state only
 // costs time
-func (s *Session) pullDocumentState(doc *view.Document) {
+func (s *Session) pullDocumentState(doc *view.Document, views []view.Id) {
 	if !s.inWorkspace(doc.Path()) {
 		return
 	}
 	s.pullDiagnosticsAsync(doc)
 	s.documentLinksAsync(doc)
 	s.documentColorsAsync(doc)
-	s.inlayHintsAsync(doc)
+	s.inlayHintsAsync(doc, views)
 }
 
 func (s *Session) inWorkspace(path string) bool {

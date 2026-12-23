@@ -17,6 +17,8 @@ type fileOpController struct {
 	view.LanguageServerController
 }
 
+const documentChurn = 2000
+
 // WillCreateFile permits file creation
 func (*fileOpController) WillCreateFile(string, bool) error {
 	return nil
@@ -66,6 +68,31 @@ func TestNewEditor(t *testing.T) {
 		d := e.FocusedDocument()
 		assert.NotNil(t, d)
 		assert.NotNil(t, d)
+	})
+}
+
+func TestEditorAllDocuments(t *testing.T) {
+	t.Run("lists while documents come and go", func(t *testing.T) {
+		e := view.NewEditor(t.TempDir())
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					e.AllDocuments()
+				}
+			}
+		}()
+		for range documentChurn {
+			e.DeleteDocument(e.NewDocument().DocID())
+		}
+		close(stop)
+		<-done
+		assert.Len(t, e.AllDocuments(), 1)
 	})
 }
 

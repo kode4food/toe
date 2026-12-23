@@ -33,6 +33,9 @@ type (
 		sampleMu     sync.Mutex
 		symbolSample *workspaceServer
 
+		closing   chan struct{}
+		closeOnce sync.Once
+
 		processDone   chan struct{}
 		processErr    error
 		processExited bool
@@ -69,10 +72,11 @@ func NewClient(
 	}
 	ctx, conn, server := protocol.NewClient(ctx, handler, jsonrpc2.NewHeaderStream(rwc))
 	return ctx, &Client{
-		conn:   conn,
-		server: server,
-		state:  ClientNew,
-		offset: protocol.PositionEncodingKindUTF16,
+		conn:    conn,
+		server:  server,
+		state:   ClientNew,
+		offset:  protocol.PositionEncodingKindUTF16,
+		closing: make(chan struct{}),
 	}
 }
 
@@ -158,6 +162,9 @@ func (c *Client) Shutdown(ctx context.Context) error {
 
 // Close closes the JSON-RPC connection and stops the server process
 func (c *Client) Close() error {
+	c.closeOnce.Do(func() {
+		close(c.closing)
+	})
 	err := c.conn.Close()
 	if c.cmd == nil || c.cmd.Process == nil {
 		return err

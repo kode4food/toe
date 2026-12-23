@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -73,7 +74,8 @@ func (s *Session) signatureHelp(
 	}
 	sel := doc.SelectionFor(viewID)
 	pos := sel.Primary().Cursor(doc.Text())
-	clients := s.clientsForDocument(doc)
+	clients, startErr := s.clientsForDocumentResult(doc)
+	var answered bool
 	var err error
 	for _, client := range clients {
 		help, sent, e := client.SignatureHelp(s.ctx, snap, pos, context)
@@ -81,9 +83,13 @@ func (s *Session) signatureHelp(
 			err = errors.Join(err, s.completionError(client, e))
 			continue
 		}
+		answered = answered || sent
 		if sent && help != nil && len(help.Signatures) > 0 {
 			return normalizeSignatureHelp(help), err
 		}
+	}
+	if !answered {
+		return view.SignatureHelp{}, cmp.Or(err, startErr)
 	}
 	return view.SignatureHelp{}, err
 }

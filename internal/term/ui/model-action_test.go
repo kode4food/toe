@@ -41,6 +41,8 @@ type (
 )
 
 const (
+	actionWidth      = 80
+	actionHeight     = 24
 	browseLine       = "line\n"
 	browseLines      = 100
 	browseWidth      = 140
@@ -183,10 +185,7 @@ func (c *locationController) RenameSymbol(_ *view.Document, _ view.Id, name stri
 
 // CodeActions returns the configured actions
 func (c *locationController) CodeActions(*view.Document, view.Id) ([]view.CodeAction, error) {
-	if c.err != nil {
-		return nil, c.err
-	}
-	return c.actions, nil
+	return c.actions, c.err
 }
 
 // ApplyCodeAction records the applied action
@@ -231,10 +230,7 @@ func (*locationController) FormatSelection(*view.Document, view.Id) error {
 
 // DocumentSymbols returns the configured symbols
 func (c *locationController) DocumentSymbols(*view.Document) ([]view.Symbol, error) {
-	if c.err != nil {
-		return nil, c.err
-	}
-	return c.symbols, nil
+	return c.symbols, c.err
 }
 
 // WorkspaceSymbols returns the configured symbols
@@ -465,6 +461,33 @@ func TestSymbolPickerAction(t *testing.T) {
 		assert.NoError(t, err)
 		height := v.Area().Height - 1
 		assert.Equal(t, 30-(height-4)/2, line)
+	})
+
+	t.Run("lists symbols despite an error", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "main.go")
+		testutil.WriteFile(t, path, []byte("package main\n"))
+		e := view.NewEditor(dir)
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		e.SetLanguageServerController(&locationController{
+			symbols: []view.Symbol{
+				{Name: "answered", Location: view.Location{Path: path}},
+			},
+			err: errors.New("server failed"),
+		})
+		km := command.NewKeymaps()
+		m := ui.New(e, km)
+		bindNormalTestAction(
+			km, "symbol_picker", m.SymbolPickerAction, []command.KeyEvent{char('s')},
+		)
+		m = settled(resize(m, actionWidth, actionHeight))
+
+		m = sendKey(m, 's')
+		out := stripANSI(viewContent(m))
+
+		assert.Contains(t, out, "answered")
+		assert.Contains(t, out, "error: server failed")
 	})
 
 	t.Run("tops oversized workspace symbol", func(t *testing.T) {
@@ -917,6 +940,15 @@ func TestUnsupportedLSPAction(t *testing.T) {
 }
 
 func TestCodeActionPickerAction(t *testing.T) {
+	t.Run("lists actions despite an error", func(t *testing.T) {
+		m, ctl := codeActionModel(t, []view.CodeAction{{ID: "fix", Title: "Fix old"}})
+		ctl.err = errors.New("server failed")
+		m = sendKey(settled(m), 'a')
+		out := stripANSI(viewContent(m))
+		assert.Contains(t, out, "Fix old")
+		assert.Contains(t, out, "error: server failed")
+	})
+
 	for _, tc := range []struct {
 		name string
 		key  rune
@@ -1204,6 +1236,26 @@ func TestGotoActions(t *testing.T) {
 			assert.Equal(t, target, doc.Path())
 		})
 	}
+
+	t.Run("references report an error", func(t *testing.T) {
+		dir := t.TempDir()
+		source := filepath.Join(dir, "source.go")
+		testutil.WriteFile(t, source, []byte("source\n"))
+		e := view.NewEditor(dir)
+		_, err := e.OpenFile(source)
+		assert.NoError(t, err)
+		e.SetLanguageServerController(&locationController{err: errors.New("server failed")})
+		km := command.NewKeymaps()
+		m := ui.New(e, km)
+		bindNormalTestAction(
+			km, "goto_reference", m.GotoReferenceAction, []command.KeyEvent{char('r')},
+		)
+		m = settled(resize(m, actionWidth, actionHeight))
+
+		m = sendKeyAndFeed(m, 'r')
+
+		assert.Contains(t, stripANSI(viewContent(m)), "error: server failed")
+	})
 
 	t.Run("references list one picker hit", func(t *testing.T) {
 		dir := t.TempDir()

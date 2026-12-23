@@ -192,7 +192,10 @@ func (l *lspLocationSource) Load() PickerLoad {
 	cancel := func() { once.Do(func() { close(done) }) }
 	go func() {
 		defer close(ch)
-		locations, _ := l.request()
+		locations, err := l.request()
+		if err != nil {
+			l.Editor.SetStatusMsg(i18n.ErrorText(err))
+		}
 		var slab PickerItemSlab
 		for _, loc := range locations {
 			select {

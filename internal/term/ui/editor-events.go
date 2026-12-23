@@ -101,7 +101,6 @@ func (ec *EditorComponent) handleCompletionMsg(msg completionMsg) (EventResult, 
 	}
 	if msg.err != nil {
 		cx.Editor.SetStatusMsg(i18n.ErrorText(msg.err))
-		return consumed(), nil
 	}
 	if len(msg.items) == 0 {
 		return consumed(), nil
@@ -137,6 +136,9 @@ func (ec *EditorComponent) handleRedraw() (EventResult, tea.Cmd) {
 	ec.pollTerminals()
 	cmd := ec.redrawCmd()
 	ls := ec.context.Editor.LanguageServerController()
+	if a, ok := ls.(view.WorkspaceEditApplier); ok {
+		a.ApplyPendingEdits()
+	}
 	switch {
 	case ls != nil && ls.Busy():
 		if !ec.spinner.active {

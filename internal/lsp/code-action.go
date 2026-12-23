@@ -128,7 +128,7 @@ func (s *Session) ApplyCodeAction(_ *view.Document, _ view.Id, item view.CodeAct
 	}
 	switch action := c.item.(type) {
 	case *protocol.Command:
-		return c.client.ExecuteCommand(s.ctx, commandParams(*action))
+		return s.executeCommand(c.client, commandParams(*action))
 	case *protocol.CodeAction:
 		resolved, err := s.resolveCodeAction(c.client, action)
 		if err != nil {
@@ -140,7 +140,7 @@ func (s *Session) ApplyCodeAction(_ *view.Document, _ view.Id, item view.CodeAct
 			}
 		}
 		if resolved.Command.Command != "" {
-			return c.client.ExecuteCommand(s.ctx, commandParams(resolved.Command))
+			return s.executeCommand(c.client, commandParams(resolved.Command))
 		}
 	}
 	return nil

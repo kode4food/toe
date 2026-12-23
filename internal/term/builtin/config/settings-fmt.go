@@ -51,9 +51,6 @@ func formatCmds() []command.Command {
 					return command.Result{Message: lang}
 				}
 				lang, _ := args.First()
-				if lang == view.DefaultLanguage {
-					lang = ""
-				}
 				doc.SetLang(lang)
 				return command.Result{}
 			},

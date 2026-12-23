@@ -84,11 +84,14 @@ func (w *SessionWriter) SaveValue(key string, value any) {
 }
 
 func (*Editor) sessionDocument(d *Document, base string) sessDocument {
+	d.content.RLock()
+	lang := d.content.lang
+	d.content.RUnlock()
 	if d.Path() == "" {
 		return sessDocument{
 			Scratch:   true,
 			Text:      d.Text().String(),
-			Lang:      d.Lang(),
+			Lang:      lang,
 			Selection: sessionSelection(d.Selection()),
 		}
 	}
@@ -97,7 +100,7 @@ func (*Editor) sessionDocument(d *Document, base string) sessDocument {
 			base: base,
 			path: d.Path(),
 		}),
-		Lang:      d.Lang(),
+		Lang:      lang,
 		Selection: sessionSelection(d.Selection()),
 	}
 }

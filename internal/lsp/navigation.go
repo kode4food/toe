@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"path/filepath"
@@ -193,19 +194,25 @@ func (s *Session) locations(
 	}
 	sel := doc.SelectionFor(viewID)
 	pos := sel.Primary().Cursor(doc.Text())
+	clients, startErr := s.clientsForDocumentResult(doc)
 	var out []view.Location
+	var answered bool
 	var err error
-	for _, client := range s.clientsForDocument(doc) {
+	for _, client := range clients {
 		locations, sent, e := request(client, s.ctx, snap, pos)
 		if e != nil {
 			err = errors.Join(err, s.completionError(client, e))
 			continue
 		}
+		answered = answered || sent
 		if !sent || len(locations) == 0 {
 			continue
 		}
 		converted := s.viewLocations(client, locations)
 		out = append(out, converted...)
+	}
+	if !answered {
+		return nil, cmp.Or(err, startErr)
 	}
 	return out, err
 }

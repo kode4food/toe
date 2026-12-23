@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -43,8 +44,9 @@ func (s *Session) Hover(doc *view.Document, viewID view.Id) (string, error) {
 	}
 	sel := doc.SelectionFor(viewID)
 	pos := sel.Primary().Cursor(doc.Text())
-	clients := s.clientsForDocument(doc)
+	clients, startErr := s.clientsForDocumentResult(doc)
 	var out []string
+	var answered bool
 	var err error
 	for _, client := range clients {
 		hover, sent, e := client.Hover(s.ctx, snap, pos)
@@ -52,12 +54,16 @@ func (s *Session) Hover(doc *view.Document, viewID view.Id) (string, error) {
 			err = errors.Join(err, s.completionError(client, e))
 			continue
 		}
+		answered = answered || sent
 		if sent && hover != nil {
 			text := markupText(hover.Contents)
 			if text != "" {
 				out = append(out, text)
 			}
 		}
+	}
+	if !answered {
+		return "", cmp.Or(err, startErr)
 	}
 	return strings.Join(out, "\n\n"), err
 }

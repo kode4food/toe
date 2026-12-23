@@ -40,7 +40,7 @@ func (e *Editor) NewDocument() *View {
 	e.focusContentPane()
 	doc := e.newDocument()
 	doc.SetDisplayName(e.nextScratchName())
-	e.documents.byID[doc.ID()] = doc
+	e.documents.add(doc)
 	e.documentOpened(doc)
 	v := e.FocusedView()
 	if v != nil {
@@ -262,7 +262,7 @@ func (e *Editor) OpenFile(path string) (*View, error) {
 		return nil, err
 	}
 	e.recordPrevDoc()
-	e.documents.byID[doc.ID()] = doc
+	e.documents.add(doc)
 	e.documentOpened(doc)
 	if v := e.FocusedView(); v != nil {
 		v.switchDoc(doc.ID())
@@ -318,7 +318,7 @@ func (e *Editor) SwitchOrOpenDoc(path string) (*Document, error) {
 		return nil, err
 	}
 	if _, ok := e.documents.byID[doc.ID()]; !ok {
-		e.documents.byID[doc.ID()] = doc
+		e.documents.add(doc)
 		e.documentOpened(doc)
 	}
 	return doc, nil

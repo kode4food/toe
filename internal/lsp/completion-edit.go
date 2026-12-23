@@ -63,7 +63,7 @@ func (s *Session) applyCompletionCommand(client *Client, command protocol.Comman
 		Command:   command.Command,
 		Arguments: command.Arguments,
 	}
-	return client.ExecuteCommand(s.ctx, params)
+	return s.executeCommand(client, params)
 }
 
 type completionTransactionArgs struct {

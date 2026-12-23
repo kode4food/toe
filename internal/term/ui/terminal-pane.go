@@ -39,7 +39,7 @@ type (
 
 		area      geom.Area
 		resize    resizeState
-		dirty     bool
+		dirty     atomic.Bool
 		scrollOff int
 
 		clip   view.Clipboard
@@ -192,7 +192,7 @@ func (t *TerminalPane) Area() geom.Area {
 
 // MarkDirty flags the pane as needing a repaint on the next frame
 func (t *TerminalPane) MarkDirty() {
-	t.dirty = true
+	t.dirty.Store(true)
 }
 
 // SetRedraw installs the hook the shell calls to wake the render loop when it mutates the pane off
@@ -225,7 +225,7 @@ func (t *TerminalPane) SetArea(a geom.Area) {
 		return
 	}
 	t.area = a
-	t.dirty = true
+	t.dirty.Store(true)
 	if t.resize.held {
 		t.resize.pending = true
 		return
@@ -250,9 +250,7 @@ func (t *TerminalPane) ResumeResize() {
 
 // ConsumeDirty reports whether the pane has changed since the last call, clearing the flag
 func (t *TerminalPane) ConsumeDirty() bool {
-	d := t.dirty
-	t.dirty = false
-	return d
+	return t.dirty.Swap(false)
 }
 
 // Cursor reports the shell's cursor position, translated to screen space
@@ -324,14 +322,14 @@ func (t *TerminalPane) ScrollLines(n int) {
 	}
 	limit := t.emu.ScrollbackLen()
 	t.scrollOff = min(limit, max(0, t.scrollOff+n))
-	t.dirty = true
+	t.dirty.Store(true)
 }
 
 // ScrollToBottom returns the view to live output
 func (t *TerminalPane) ScrollToBottom() {
 	if t.scrollOff != 0 {
 		t.scrollOff = 0
-		t.dirty = true
+		t.dirty.Store(true)
 	}
 }
 
@@ -348,7 +346,7 @@ func (t *TerminalPane) SearchScrollback(pattern string) bool {
 	for i := top - 1; i >= 0; i-- {
 		if strings.Contains(strings.ToLower(sb.Line(i).String()), pattern) {
 			t.scrollOff = sbLen - 1 - i
-			t.dirty = true
+			t.dirty.Store(true)
 			return true
 		}
 	}
@@ -368,7 +366,7 @@ func (t *TerminalPane) IngestOutput(data []byte) {
 	if len(data) > 0 {
 		t.output.Store(true)
 	}
-	t.dirty = true
+	t.dirty.Store(true)
 	t.notify()
 }
 
@@ -413,14 +411,14 @@ func (t *TerminalPane) setTitle(s string) {
 	t.metadata.Lock()
 	t.metadata.title = s
 	t.metadata.Unlock()
-	t.dirty = true
+	t.dirty.Store(true)
 }
 
 func (t *TerminalPane) onBell() {
 	t.metadata.Lock()
 	t.metadata.bellRung = true
 	t.metadata.Unlock()
-	t.dirty = true
+	t.dirty.Store(true)
 }
 
 func (t *TerminalPane) setMouseMode(m ansi.Mode, on bool) {
@@ -548,7 +546,7 @@ func (t *TerminalPane) beginSelection(pos uv.Position) {
 		start: abs,
 		end:   abs,
 	}
-	t.dirty = true
+	t.dirty.Store(true)
 }
 
 func (t *TerminalPane) extendSelection(pos uv.Position) {
@@ -556,7 +554,7 @@ func (t *TerminalPane) extendSelection(pos uv.Position) {
 		return
 	}
 	t.selection.span.end = t.toAbsolute(pos)
-	t.dirty = true
+	t.dirty.Store(true)
 }
 
 func (t *TerminalPane) endSelection(pos uv.Position) string {
@@ -565,7 +563,7 @@ func (t *TerminalPane) endSelection(pos uv.Position) string {
 	}
 	t.selection.span.end = t.toAbsolute(pos)
 	t.selection.active = false
-	t.dirty = true
+	t.dirty.Store(true)
 	return t.selectionText()
 }
 

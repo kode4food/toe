@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -74,10 +75,7 @@ func (s *Session) formatDocument(doc *view.Document, r *core.Range) error {
 	if !ok {
 		return nil
 	}
-	clients := s.clientsForDocument(doc)
-	if len(clients) == 0 {
-		return view.ErrNoLanguageServer
-	}
+	clients, startErr := s.clientsForDocumentResult(doc)
 	opts := formattingOptions(doc)
 	var err error
 	for _, client := range clients {
@@ -91,10 +89,7 @@ func (s *Session) formatDocument(doc *view.Document, r *core.Range) error {
 		}
 		return errors.Join(err, s.applyFormattingEdits(doc, edits, client.OffsetEncoding()))
 	}
-	if err != nil {
-		return err
-	}
-	return view.ErrNoLanguageServer
+	return cmp.Or(err, startErr, view.ErrNoLanguageServer)
 }
 
 func (c *Client) formatRequest(

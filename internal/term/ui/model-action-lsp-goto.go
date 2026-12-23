@@ -119,11 +119,12 @@ func (ec *EditorComponent) gotoLocation(notFound string, get locationGetter) *vi
 	locations, err := get(ls, doc, v.ID())
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
-		return nil
 	}
 	switch len(locations) {
 	case 0:
-		e.SetStatusMsg(notFound)
+		if err == nil {
+			e.SetStatusMsg(notFound)
+		}
 	case 1:
 		loc := locations[0]
 		landed, _ := GotoPath(e, loc.Path, locationSelector(loc), PickerAcceptReplace)

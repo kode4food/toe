@@ -34,7 +34,7 @@ func newDocument(id DocumentId, opts *Options, registry *language.Registry) *Doc
 			hints:      map[Id][]InlayHint{},
 		},
 	}
-	d.SetLang(DefaultLanguage)
+	d.resolveLanguage(DefaultLanguage)
 	return d
 }
 
@@ -51,13 +51,15 @@ func newPendingDocument(args newPendingDocumentArgs) *Document {
 	opts := args.opts
 	d := newDocument(args.id, opts, args.langs)
 	d.SetPath(args.absPath)
-	d.content.pending = &pendingLoad{
-		opts: opts,
-		lang: lang,
-	}
+	d.content.pending = &pendingLoad{opts: opts}
 	if lang != "" {
 		d.SetLang(lang)
+		return d
 	}
+	d.resolveLanguage(args.langs.Detect(language.DetectArgs{
+		Path:    args.absPath,
+		Default: DefaultLanguage,
+	}))
 	return d
 }
 
@@ -79,6 +81,9 @@ func (d *Document) ensureLoaded() {
 		return
 	}
 	d.content.pending = nil
+	if d.content.lang != "" {
+		loaded.format.language = d.format.language
+	}
 	d.format = loaded.format
 	d.file = loaded.file
 	if !d.file.snapshot.exists {
@@ -87,10 +92,6 @@ func (d *Document) ensureLoaded() {
 	d.content.text = loaded.content.text
 	d.content.version = loaded.content.version
 	d.edits.history = loaded.edits.history
-	if p.lang == "" {
-		d.content.lang = loaded.content.lang
-		d.format.language = loaded.format.language
-	}
 	d.views.lastSelection = clampSelection(d.views.lastSelection, d.content.text.LenChars())
 }
 
@@ -114,7 +115,7 @@ func openDocument(
 			doc := newDocument(id, opts, registry)
 			doc.SetPath(absPath)
 			doc.format.editorConfig = ec
-			doc.SetLang(registry.Detect(
+			doc.resolveLanguage(registry.Detect(
 				language.DetectArgs{
 					Path:    absPath,
 					Default: DefaultLanguage,
@@ -173,7 +174,7 @@ func openDocument(
 			hints:      map[Id][]InlayHint{},
 		},
 	}
-	doc.SetLang(registry.Detect(language.DetectArgs{
+	doc.resolveLanguage(registry.Detect(language.DetectArgs{
 		Path:    absPath,
 		Content: string(data),
 		Default: DefaultLanguage,

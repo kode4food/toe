@@ -217,8 +217,6 @@ func (s *signatureHelpComponent) refresh(cx *Context, comp *Compositor) tea.Cmd 
 	help, err := ls.SignatureHelp(doc, v.ID())
 	if err != nil {
 		cx.Editor.SetStatusMsg(i18n.ErrorText(err))
-		removeSignatureHelpLayer(comp)
-		return nil
 	}
 	if len(help.Signatures) == 0 {
 		removeSignatureHelpLayer(comp)

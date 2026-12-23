@@ -10,6 +10,7 @@ import (
 
 	"github.com/kode4food/toe/internal/loader"
 	"github.com/kode4food/toe/internal/term/builtin/test"
+	"github.com/kode4food/toe/internal/testutil"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -292,11 +293,27 @@ func TestConfigThemeExtra(t *testing.T) {
 		assert.Equal(t, "mocha", e.Options().Theme)
 	})
 
-	t.Run("set_language text sets empty lang", func(t *testing.T) {
+	t.Run("set_language text survives a restore", func(t *testing.T) {
 		e, km := test.Env(t, "")
+		dir := t.TempDir()
+		path := filepath.Join(dir, "main.go")
+		testutil.WriteFile(t, path, []byte("package main\n"))
+		_, err := e.OpenFile(path)
+		assert.NoError(t, err)
+		assert.Equal(t, "go", e.FocusedDocument().Lang())
 		test.RunCmdArgs(t, km, e, "set_language", "text")
-		doc := e.FocusedDocument()
-		assert.Equal(t, "", doc.Lang())
+		assert.Equal(t, view.DefaultLanguage, e.FocusedDocument().Lang())
+		session := filepath.Join(dir, view.SessionFile)
+		assert.NoError(t, e.SaveSession(session, nil))
+
+		restored := view.NewEditor(dir)
+		_, ok, err := restored.RestoreSession(session)
+		assert.NoError(t, err)
+		assert.True(t, ok)
+		doc := restored.FocusedDocument()
+		assert.NotNil(t, doc)
+		assert.Equal(t, "package main\n", doc.Text().String())
+		assert.Equal(t, view.DefaultLanguage, doc.Lang())
 	})
 
 	t.Run("cursor-shape invalid value errors", func(t *testing.T) {

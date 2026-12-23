@@ -152,6 +152,11 @@ type (
 		Busy() bool
 	}
 
+	// WorkspaceEditApplier applies edits that language servers requested
+	WorkspaceEditApplier interface {
+		ApplyPendingEdits()
+	}
+
 	// FileRename is a path change, from OldPath to NewPath
 	FileRename struct {
 		OldPath string

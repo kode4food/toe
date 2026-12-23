@@ -34,6 +34,7 @@ type (
 	}
 
 	documentState struct {
+		sync.RWMutex
 		byID            map[DocumentId]*Document
 		nextID          DocumentId
 		messagesID      DocumentId
@@ -121,7 +122,7 @@ func NewEditor(cwd string) *Editor {
 		languages: new(language.Registry),
 	}
 	doc := e.newDocument()
-	e.documents.byID[doc.ID()] = doc
+	e.documents.add(doc)
 	v := &View{
 		editor: e,
 		docID:  doc.ID(),
@@ -223,7 +224,7 @@ func (e *Editor) Document(did DocumentId) *Document {
 // DeleteDocument removes a document without closing its views. Affected views will report no
 // focused document
 func (e *Editor) DeleteDocument(did DocumentId) {
-	delete(e.documents.byID, did)
+	e.documents.remove(did)
 	e.panes.tree.Range(func(p Pane) bool {
 		if v, ok := p.(*View); ok {
 			v.removeDocHistory(did)
@@ -337,6 +338,8 @@ func (e *Editor) UnsavedBuffers() []BufferText {
 
 // AllDocuments returns all open documents
 func (e *Editor) AllDocuments() []*Document {
+	e.documents.RLock()
+	defer e.documents.RUnlock()
 	out := make([]*Document, 0, len(e.documents.byID))
 	for _, d := range e.documents.byID {
 		out = append(out, d)
@@ -429,6 +432,24 @@ func (e *Editor) TakeStatusMsgs() []string {
 	e.messages.status = nil
 	e.messages.statusMu.Unlock()
 	return msgs
+}
+
+func (d *documentState) add(doc *Document) {
+	d.Lock()
+	defer d.Unlock()
+	d.byID[doc.ID()] = doc
+}
+
+func (d *documentState) remove(did DocumentId) {
+	d.Lock()
+	defer d.Unlock()
+	delete(d.byID, did)
+}
+
+func (d *documentState) replace(docs map[DocumentId]*Document) {
+	d.Lock()
+	defer d.Unlock()
+	d.byID = docs
 }
 
 func (d *documentState) isPinned(did DocumentId) bool {

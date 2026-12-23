@@ -16,10 +16,12 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/lsp"
+	"github.com/kode4food/toe/internal/testutil"
 	"github.com/kode4food/toe/internal/view"
 )
 
 const (
+	serverConfigDirMode   = 0o755
 	serverPollInterval    = 10 * time.Millisecond
 	watchTimeout          = 5 * time.Second
 	watchPollInterval     = 25 * time.Millisecond
@@ -1552,6 +1554,46 @@ func TestSessionUnattached(t *testing.T) {
 }
 
 func TestSessionMultiServer(t *testing.T) {
+	t.Run("hover despite a missing server", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("slow: starts a language server")
+		}
+		exe, err := os.Executable()
+		assert.NoError(t, err)
+		text := fmt.Sprintf(`
+[language-server.missing-test]
+command = "toe-missing-language-server"
+
+[language-server.session-test]
+command = %q
+args = ["-test.run=TestLSPServerProcess"]
+environment = { %s = "1", %s = "string" }
+
+[[language]]
+name = "session"
+file-types = ["session"]
+language-servers = ["missing-test", "session-test"]
+`, exe, testServerEnv, testServerHoverContentEnv)
+		writeServerConfig(t, text)
+		dir := t.TempDir()
+		path := filepath.Join(dir, "main.session")
+		testutil.WriteFile(t, path, []byte("f(x)\n"))
+		e := view.NewEditor(dir)
+		_, err = e.OpenFile(path)
+		assert.NoError(t, err)
+		session := lsp.Attach(t.Context(), e)
+		defer func() { assert.NoError(t, session.Close()) }()
+		doc := e.FocusedDocument()
+		assert.NotNil(t, doc)
+		v := e.FocusedView()
+		assert.NotNil(t, v)
+
+		hover, err := session.Hover(doc, v.ID())
+
+		assert.NoError(t, err)
+		assert.NotEmpty(t, hover)
+	})
+
 	t.Run("ambiguous workspace command", func(t *testing.T) {
 		exe, err := os.Executable()
 		assert.NoError(t, err)
@@ -1764,6 +1806,35 @@ func TestSessionMissingServer(t *testing.T) {
 		_, err := session.DocumentHighlights(doc, v.ID())
 		assert.ErrorIs(t, err, exec.ErrNotFound)
 	})
+	t.Run("hover", func(t *testing.T) {
+		_, err := session.Hover(doc, v.ID())
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+	t.Run("signature help", func(t *testing.T) {
+		_, err := session.SignatureHelp(doc, v.ID())
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+	t.Run("definition", func(t *testing.T) {
+		_, err := session.GotoDefinition(doc, v.ID())
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+	t.Run("format", func(t *testing.T) {
+		err := session.FormatDocument(doc, v.ID())
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+	t.Run("workspace command", func(t *testing.T) {
+		err := session.ExecuteWorkspaceCommand(doc, "session.run", nil)
+		assert.ErrorIs(t, err, exec.ErrNotFound)
+	})
+}
+
+func writeServerConfig(t *testing.T, text string) {
+	t.Helper()
+	root := t.TempDir()
+	dir := filepath.Join(root, "toe")
+	assert.NoError(t, os.MkdirAll(dir, serverConfigDirMode))
+	testutil.WriteFile(t, filepath.Join(dir, "languages.toml"), []byte(text))
+	t.Setenv("XDG_CONFIG_HOME", root)
 }
 
 func writeSessionLanguages(t *testing.T, marker string) {

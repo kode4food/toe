@@ -77,12 +77,8 @@ func (s *Session) InlayHints(doc *view.Document, viewID view.Id) ([]view.InlayHi
 	return out, err
 }
 
-func (s *Session) inlayHintsAsync(doc *view.Document) {
-	for _, v := range s.editor.AllViews() {
-		if v.DocID() != doc.ID() {
-			continue
-		}
-		id := v.ID()
+func (s *Session) inlayHintsAsync(doc *view.Document, views []view.Id) {
+	for _, id := range views {
 		key := refreshKey{
 			doc:  doc.ID(),
 			view: id,

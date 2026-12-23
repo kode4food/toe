@@ -13,6 +13,7 @@ import (
 
 	"github.com/kode4food/toe/internal/core"
 	"github.com/kode4food/toe/internal/lsp"
+	"github.com/kode4food/toe/internal/testutil"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -122,7 +123,9 @@ func TestWorkspaceEditDocumentChangesErrors(t *testing.T) {
 				DocumentChanges: []protocol.DocumentChange{
 					&protocol.TextDocumentEdit{
 						TextDocument: versionedTextDocumentID(uri.File(path)),
-						Edits:        []protocol.TextDocumentEditElement{&protocol.SnippetTextEdit{}},
+						Edits: []protocol.TextDocumentEditElement{
+							&protocol.SnippetTextEdit{},
+						},
 					},
 				},
 			})
@@ -153,6 +156,78 @@ func TestWorkspaceEditDocumentChangesErrors(t *testing.T) {
 				},
 			})
 		assert.True(t, errors.Is(err, lsp.ErrWorkspaceEditRange))
+	})
+}
+
+func TestWorkspaceEditVersions(t *testing.T) {
+	e, session := newEditSession(t, false)
+	t.Cleanup(func() { assert.NoError(t, session.Close()) })
+	doc := e.FocusedDocument()
+	session.DocumentOpened(doc)
+	dir := filepath.Dir(doc.Path())
+	other := filepath.Join(dir, "other.session")
+	testutil.WriteFile(t, other, []byte("other\n"))
+	apply := func(changes ...protocol.DocumentChange) error {
+		return session.ApplyWorkspaceEdit(
+			"session-test", protocol.WorkspaceEdit{DocumentChanges: changes},
+		)
+	}
+
+	t.Run("edits one document twice", func(t *testing.T) {
+		rev := doc.Revision()
+		assert.NoError(t, apply(
+			versionedInsert(doc.Path(), rev, "one "), versionedInsert(doc.Path(), rev, "two "),
+		))
+		assert.Equal(t, "two one hello\n", doc.Text().String())
+	})
+
+	t.Run("stale document changes nothing", func(t *testing.T) {
+		before := doc.Text().String()
+		otherDoc, err := e.SwitchOrOpenDoc(other)
+		assert.NoError(t, err)
+		err = apply(
+			versionedInsert(other, otherDoc.Revision(), "new "),
+			versionedInsert(doc.Path(), doc.Revision()-1, "new "),
+		)
+		assert.ErrorIs(t, err, lsp.ErrWorkspaceEditVersion)
+		assert.Equal(t, "other\n", otherDoc.Text().String())
+		assert.Equal(t, before, doc.Text().String())
+	})
+
+	t.Run("stale document creates no file", func(t *testing.T) {
+		created := filepath.Join(dir, "created.session")
+		err := apply(
+			&protocol.CreateFile{URI: uri.File(created)},
+			versionedInsert(doc.Path(), doc.Revision()-1, "new "),
+		)
+		assert.ErrorIs(t, err, lsp.ErrWorkspaceEditVersion)
+		assert.NoFileExists(t, created)
+	})
+
+	t.Run("edits a created file", func(t *testing.T) {
+		created := filepath.Join(dir, "edited.session")
+		assert.NoError(t, apply(
+			&protocol.CreateFile{URI: uri.File(created)}, versionedInsert(created, 0, "new"),
+		))
+		createdDoc, err := e.SwitchOrOpenDoc(created)
+		assert.NoError(t, err)
+		assert.Equal(t, "new", createdDoc.Text().String())
+	})
+
+	t.Run("edits a renamed document", func(t *testing.T) {
+		rev := doc.Revision()
+		assert.Positive(t, rev)
+		renamed := filepath.Join(dir, "renamed.session")
+		assert.NoError(t, apply(
+			versionedInsert(doc.Path(), rev, "three "),
+			&protocol.RenameFile{
+				OldURI: uri.File(doc.Path()),
+				NewURI: uri.File(renamed),
+			},
+			versionedInsert(renamed, rev, "four "),
+		))
+		assert.Equal(t, renamed, doc.Path())
+		assert.Equal(t, "four three two one hello\n", doc.Text().String())
 	})
 }
 
@@ -367,6 +442,15 @@ func hugeRangeEdit() protocol.TextEdit {
 			},
 		},
 		NewText: "x",
+	}
+}
+
+func versionedInsert(path string, revision int, text string) *protocol.TextDocumentEdit {
+	id := versionedTextDocumentID(uri.File(path))
+	id.Version = new(int32(revision))
+	return &protocol.TextDocumentEdit{
+		TextDocument: id,
+		Edits:        []protocol.TextDocumentEditElement{&protocol.TextEdit{NewText: text}},
 	}
 }
 

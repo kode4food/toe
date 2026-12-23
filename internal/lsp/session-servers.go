@@ -65,7 +65,7 @@ func (s *Session) StopLanguageServers(doc *view.Document, names []string) ([]str
 
 // ExecuteWorkspaceCommand runs a named workspace command on the matching server
 func (s *Session) ExecuteWorkspaceCommand(doc *view.Document, name string, args []string) error {
-	clients := s.clientsForDocument(doc)
+	clients, startErr := s.clientsForDocumentResult(doc)
 	var matches []*Client
 	for _, client := range clients {
 		if clientSupportsCommand(client, name) {
@@ -74,7 +74,7 @@ func (s *Session) ExecuteWorkspaceCommand(doc *view.Document, name string, args 
 	}
 	switch len(matches) {
 	case 0:
-		return fmt.Errorf("%w: %s", view.ErrWorkspaceCommand, name)
+		return cmp.Or(startErr, fmt.Errorf("%w: %s", view.ErrWorkspaceCommand, name))
 	case 1:
 		values, err := stringsToLSPAny(args)
 		if err != nil {
@@ -84,7 +84,7 @@ func (s *Session) ExecuteWorkspaceCommand(doc *view.Document, name string, args 
 			Command:   name,
 			Arguments: values,
 		}
-		return matches[0].ExecuteCommand(s.ctx, params)
+		return s.executeCommand(matches[0], params)
 	default:
 		return fmt.Errorf("%w: %s", view.ErrWorkspaceCommand, name)
 	}

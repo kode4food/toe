@@ -66,10 +66,11 @@ func (m Model) CodeActionPickerAction(e *view.Editor) {
 	}
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
-		return
 	}
 	if len(actions) == 0 {
-		e.SetStatusMsg(i18n.Text(statusNoCodeActionsKey))
+		if err == nil {
+			e.SetStatusMsg(i18n.Text(statusNoCodeActionsKey))
+		}
 		return
 	}
 	docID := doc.ID()
@@ -96,10 +97,11 @@ func (m Model) symbolPicker(e *view.Editor) *Picker {
 	symbols, err := ls.DocumentSymbols(doc)
 	if err != nil {
 		e.SetStatusMsg(i18n.ErrorText(err))
-		return nil
 	}
 	if len(symbols) == 0 {
-		e.SetStatusMsg(i18n.Text(statusNoDocumentSymbolsKey))
+		if err == nil {
+			e.SetStatusMsg(i18n.Text(statusNoDocumentSymbolsKey))
+		}
 		return nil
 	}
 	src := newLSPSymbolSource(e)
@@ -108,7 +110,6 @@ func (m Model) symbolPicker(e *view.Editor) *Picker {
 	return NewPicker(e, src)
 }
 
-// workspaceCommandPicker follows symbolPicker, but still opens a popup when only some servers fail
 func (m Model) workspaceCommandPicker(e *view.Editor) *Picker {
 	if m.context.pinnedPicker() != nil {
 		return newLSPWorkspaceCommandPicker(e)

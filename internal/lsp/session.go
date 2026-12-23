@@ -26,6 +26,7 @@ type (
 		candidates candidateState
 		progress   progressState
 		watch      watchState
+		edits      chan *pendingEdit
 		refresh    *debounce.Keyed[refreshKey]
 	}
 
@@ -101,6 +102,7 @@ func NewSession(ctx context.Context, e *view.Editor) *Session {
 		watch: watchState{
 			registrations: map[string]map[string][]fileWatch{},
 		},
+		edits:   make(chan *pendingEdit, maxPendingEdits),
 		refresh: debounce.NewKeyed[refreshKey](refreshDelay),
 	}
 }
@@ -112,13 +114,17 @@ func Attach(ctx context.Context, e *view.Editor) *Session {
 	e.AddDocumentObserver(s)
 	docs := e.VisibleDocuments()
 	s.docs.markPendingOpen(docs)
+	views := make(map[view.DocumentId][]view.Id, len(docs))
+	for _, v := range e.AllViews() {
+		views[v.DocID()] = append(views[v.DocID()], v.ID())
+	}
 	go func() {
 		for _, doc := range docs {
 			if !s.docs.consumePendingOpen(doc.ID()) {
 				continue
 			}
 			// A close during startup must win over this delayed attachment
-			s.attachDocument(doc)
+			s.attachDocument(doc, views[doc.ID()])
 		}
 		s.ensureWorkspaceServers()
 	}()
@@ -243,11 +249,7 @@ func (*clientHandler) Telemetry(context.Context, protocol.LSPAny) error {
 func (h *clientHandler) ApplyEdit(
 	_ context.Context, params *protocol.ApplyWorkspaceEditParams,
 ) (*protocol.ApplyWorkspaceEditResult, error) {
-	encoding := protocol.PositionEncodingKindUTF16
-	if client := h.session.servers.client(h.name); client != nil {
-		encoding = client.OffsetEncoding()
-	}
-	if err := h.session.applyWorkspaceEdit(params.Edit, encoding); err != nil {
+	if err := h.session.queueWorkspaceEdit(h.name, params.Edit); err != nil {
 		return &protocol.ApplyWorkspaceEditResult{
 			FailureReason: new(err.Error()),
 		}, nil

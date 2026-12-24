@@ -134,8 +134,8 @@ func (m Model) LastPickerAction(e *view.Editor) {
 
 // AboutAction opens the about popup
 func (m Model) AboutAction(_ *view.Editor) {
-	m.component.queueNextLayer(func(*Context) (Component, tea.Cmd) {
-		return &aboutComponent{}, nil
+	m.component.queueNextLayer(func(cx *Context) (Component, tea.Cmd) {
+		return newAboutComponent(cx.images), nil
 	})
 }
 

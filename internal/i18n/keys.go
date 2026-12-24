@@ -5,10 +5,11 @@ const (
 	ToastTitle    Key = "toast.title"
 	TitlePreview  Key = "title.preview"
 
-	ErrorMessage       Key = "error.message"
-	ErrorNoDocument    Key = "error.noDocument"
-	ErrorNoSuchCommand Key = "error.noSuchCommand"
-	ErrorInvalidKey    Key = "error.invalidKey"
+	ErrorMessage         Key = "error.message"
+	ErrorNoDocument      Key = "error.noDocument"
+	ErrorNoSuchCommand   Key = "error.noSuchCommand"
+	ErrorInvalidKey      Key = "error.invalidKey"
+	ErrorHostUnavailable Key = "error.hostUnavailable"
 
 	ErrorWorkspaceUntrustedHint Key = "error.workspaceUntrustedHint"
 

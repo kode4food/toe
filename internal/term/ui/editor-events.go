@@ -133,8 +133,7 @@ func (ec *EditorComponent) handleExternalFileChanged(
 
 func (ec *EditorComponent) handleRedraw() (EventResult, tea.Cmd) {
 	// the frame repaints on its own, so only reap closed terminals and re-arm
-	ec.pollTerminals()
-	cmd := ec.redrawCmd()
+	cmd := tea.Batch(ec.pollTerminals(), ec.redrawCmd())
 	ls := ec.context.Editor.LanguageServerController()
 	if a, ok := ls.(view.WorkspaceEditApplier); ok {
 		a.ApplyPendingEdits()

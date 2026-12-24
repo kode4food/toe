@@ -303,7 +303,7 @@ func TestSpinnerColorRender(t *testing.T) {
 		ctl := &completionController{}
 		e.SetLanguageServerController(ctl)
 		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)
-		_ = m.View()
+		assert.Nil(t, m.View().ProgressBar)
 
 		batch, ok := m.Init()().(tea.BatchMsg)
 		assert.True(t, ok)
@@ -329,6 +329,7 @@ func TestSpinnerColorRender(t *testing.T) {
 		m = next.(ui.Model)
 
 		assert.Contains(t, stripANSI(viewContent(m)), "⠋")
+		assert.Equal(t, tea.ProgressBarIndeterminate, m.View().ProgressBar.State)
 	})
 }
 

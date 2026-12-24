@@ -45,6 +45,7 @@
   "option.whitespace.render.newline.docstring": "Zeilenumbrüche anzeigen",
   "option.whitespace.render.space.docstring": "Leerzeichen anzeigen",
   "option.whitespace.render.tab.docstring": "Tabulatoren anzeigen",
+  "option.window-title.docstring": "Titel des Terminalfensters oder -tabs",
   "page-cursor-down.docstring": "Seite und Cursor nach unten bewegen",
   "page-cursor-half-down.docstring": "Seite und Cursor eine halbe Seite nach unten bewegen",
   "page-cursor-half-up.docstring": "Seite und Cursor eine halbe Seite nach oben bewegen",

@@ -27,6 +27,7 @@ type viewSection struct {
 		ColorSwatches *bool             `toml:"color-swatches"`
 		Animation     *bool             `toml:"animation"`
 		AutoSize      *bool             `toml:"auto-size"`
+		WindowTitle   string            `toml:"window-title"`
 		TextWidth     *int              `toml:"text-width"`
 		SoftWrap      language.SoftWrap `toml:"soft-wrap"`
 		Rulers        []int             `toml:"rulers"`
@@ -484,6 +485,17 @@ func ViewModule(model ui.Model) command.Module {
 					model.SetAutoSize(v)
 				},
 			).WithDoc("Widen a focused pane to fit its content"),
+			{
+				Key:       "window-title",
+				DocString: "Terminal window or tab title",
+				Get: func(*view.Editor) (string, error) {
+					return model.WindowTitle(), nil
+				},
+				Set: func(_ *view.Editor, s string) error {
+					model.SetWindowTitle(s)
+					return nil
+				},
+			},
 			kit.EditorNullableIntOption("text-width",
 				language.DefaultTextWidth,
 				func(e *view.Editor) *int {
@@ -770,6 +782,7 @@ func ViewModule(model ui.Model) command.Module {
 				opts.ColorSwatches = kit.BoolOr(cfg.Editor.ColorSwatches, true)
 				model.SetAnimation(kit.BoolOr(cfg.Editor.Animation, true))
 				model.SetAutoSize(kit.BoolOr(cfg.Editor.AutoSize, false))
+				model.SetWindowTitle(cfg.Editor.WindowTitle)
 				opts.TextWidth = cfg.Editor.TextWidth
 				opts.SoftWrap = cfg.Editor.SoftWrap
 				opts.SetRulers(cfg.Editor.Rulers)

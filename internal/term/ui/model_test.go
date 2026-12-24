@@ -12,6 +12,7 @@ import (
 	"github.com/kode4food/toe/internal/term/builtin/files"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/ui"
+	"github.com/kode4food/toe/internal/tui"
 	"github.com/kode4food/toe/internal/view"
 )
 
@@ -74,6 +75,15 @@ func TestModelLifecycle(t *testing.T) {
 		m = resize(m, 80, 24)
 		assert.NotEmpty(t, viewContent(m))
 	})
+
+	t.Run("background follows the theme", func(t *testing.T) {
+		e := view.NewEditor(t.TempDir())
+		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)
+		e.Options().Theme = "mocha"
+		assert.Equal(t, tui.ColorRGB(30, 30, 46), m.View().BackgroundColor)
+		e.Options().Theme = "latte"
+		assert.Equal(t, tui.ColorRGB(239, 241, 245), m.View().BackgroundColor)
+	})
 }
 
 func TestModelResume(t *testing.T) {
@@ -108,6 +118,26 @@ func TestModelResume(t *testing.T) {
 
 	t.Run("skips unasked terminal", func(t *testing.T) {
 		assert.NotContains(t, resume(t), setUnicodeCore)
+	})
+}
+
+func TestModelAfterInput(t *testing.T) {
+	t.Run("runs one per terminal reply", func(t *testing.T) {
+		e := view.NewEditor(t.TempDir())
+		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)
+		reply := tea.TerminalVersionMsg{Name: "ghostty"}
+		var ran []int
+
+		m.Update(reply)
+		_, cmd := m.Update(ui.AfterInputMsg{Run: func() { ran = append(ran, 1) }})
+		assert.Equal(t, tea.RequestTerminalVersion(), cmd())
+		m.Update(ui.AfterInputMsg{Run: func() { ran = append(ran, 2) }})
+		assert.Empty(t, ran)
+
+		m.Update(reply)
+		assert.Equal(t, []int{1}, ran)
+		m.Update(reply)
+		assert.Equal(t, []int{1, 2}, ran)
 	})
 }
 

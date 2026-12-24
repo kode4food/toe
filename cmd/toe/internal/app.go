@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/kode4food/toe/internal/health"
+	"github.com/kode4food/toe/internal/host"
 	"github.com/kode4food/toe/internal/i18n"
 	"github.com/kode4food/toe/internal/loader"
 	"github.com/kode4food/toe/internal/lsp"
@@ -40,6 +41,7 @@ type App struct {
 
 	keymaps  *command.Keymaps
 	baseOpts map[string]string
+	host     *host.Session
 	lsp      *lsp.Session
 	vcs      *vcs.Session
 }
@@ -76,6 +78,11 @@ func Run(args []string, out io.Writer) error {
 		return errors.Join(err, a.Stop())
 	}
 	p := tea.NewProgram(a.Model, teaOptions()...)
+	if a.host != nil {
+		a.host.Listen(func(run func()) {
+			p.Send(ui.AfterInputMsg{Run: run})
+		})
+	}
 	_, err = p.Run()
 	return errors.Join(err, a.Stop())
 }
@@ -98,6 +105,9 @@ func (a *App) Start(ctx context.Context) error {
 	if err := a.restoreSession(); err != nil {
 		return err
 	}
+	if err := a.attachHost(); err != nil {
+		return err
+	}
 	a.vcs = vcs.Attach(a.Editor)
 	a.lsp = lsp.Attach(ctx, a.Editor)
 	a.configureModel()
@@ -117,6 +127,9 @@ func (a *App) Stop() error {
 	}
 	if a.vcs != nil {
 		a.vcs.Close()
+	}
+	if a.host != nil {
+		err = errors.Join(err, a.host.Close())
 	}
 	return err
 }
@@ -284,6 +297,21 @@ func (a *App) saveSession() error {
 		return err
 	}
 	return a.Editor.SaveSession(view.WorkspaceSessionFile(a.Root), values)
+}
+
+func (a *App) attachHost() error {
+	path := os.Getenv(host.SocketEnv)
+	if path == "" {
+		return nil
+	}
+	_ = os.Unsetenv(host.SocketEnv)
+	s, err := host.Attach(a.Editor, path)
+	if err != nil {
+		a.Editor.SetStatusMsg(i18n.ErrorText(err))
+		return nil
+	}
+	a.host = s
+	return a.Reg.RegisterModule(files.HostModule(s.OpenFolder))
 }
 
 func (a *App) configureModel() {

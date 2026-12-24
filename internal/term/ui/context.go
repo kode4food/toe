@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"image/color"
+
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/term/command"
 	"github.com/kode4food/toe/internal/term/syntax"
@@ -19,10 +21,13 @@ type (
 		picker      pickerState
 		theme       themeState
 
+		fullTitle   string
 		windowTitle string
+		pathTitle   string
 		lastLayer   func(*view.Editor) layerFunc
 		images      *imageRegistry
 		fileWatcher *fileWatcher
+		afterInput  []func()
 
 		graphemeClustering bool
 	}
@@ -44,6 +49,7 @@ type (
 	themeState struct {
 		active     *theme.Theme
 		dimmed     *theme.Theme
+		background color.Color
 		name       string
 		dim        int
 		generation int
@@ -84,6 +90,7 @@ func (c *Context) ensureTheme() {
 	if name != c.theme.name {
 		c.theme.name = name
 		c.theme.active = paletteFor(loadTheme(name))
+		c.theme.background = c.theme.active.Get("ui.background").BgColor()
 	}
 	c.theme.dim = dim
 	c.theme.dimmed = paletteFor(c.theme.active.Dimmed(fullBrightness - dim))

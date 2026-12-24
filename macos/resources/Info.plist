@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Text</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.text</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Folder</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.folder</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleExecutable</key>
+	<string>toe-host</string>
+	<key>CFBundleIconFile</key>
+	<string>toe</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.github.kode4food.toe</string>
+	<key>CFBundleName</key>
+	<string>toe</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 Thomas S. Bradford</string>
+	<!-- The extensions in languages.toml that macOS does not know as text. Describing them here
+	     lists toe under Open With through public.text; claiming them as document types instead
+	     makes toe their default app, whatever its rank. .ts and .mts are left out for that reason:
+	     macOS takes them for MPEG video, so only a claim would list toe -->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.source-code</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Source code</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.github.kode4food.toe.source</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>c3</string>
+					<string>c3i</string>
+					<string>c3t</string>
+					<string>cjs</string>
+					<string>cts</string>
+					<string>go</string>
+					<string>gql</string>
+					<string>graphql</string>
+					<string>hcl</string>
+					<string>jsonc</string>
+					<string>jsx</string>
+					<string>lock</string>
+					<string>odin</string>
+					<string>proto</string>
+					<string>scm</string>
+					<string>sql</string>
+					<string>ss</string>
+					<string>tf</string>
+					<string>tfvars</string>
+					<string>tmpl</string>
+					<string>toml</string>
+					<string>tsx</string>
+					<string>zig</string>
+					<string>zon</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

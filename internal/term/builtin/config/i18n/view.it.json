@@ -45,6 +45,7 @@
   "option.whitespace.render.newline.docstring": "Mostrare i ritorni a capo",
   "option.whitespace.render.space.docstring": "Mostrare gli spazi",
   "option.whitespace.render.tab.docstring": "Mostrare le tabulazioni",
+  "option.window-title.docstring": "Titolo della finestra o scheda del terminale",
   "page-cursor-down.docstring": "Sposta la pagina e il cursore in basso",
   "page-cursor-half-down.docstring": "Sposta la pagina e il cursore di mezza pagina in basso",
   "page-cursor-half-up.docstring": "Sposta la pagina e il cursore di mezza pagina in alto",

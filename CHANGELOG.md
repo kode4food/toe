@@ -4,6 +4,10 @@ Notable changes to toe.
 
 ## 0.6.1
 
+### Interface
+
+- Added `editor.window-title` to set the terminal window title
+
 ### Language tooling
 
 - Python syntax highlighting, text objects, and `pyright` language server support, with `ty` and `ruff` also preconfigured

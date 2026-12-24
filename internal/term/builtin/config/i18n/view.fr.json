@@ -45,6 +45,7 @@
   "option.whitespace.render.newline.docstring": "Afficher les sauts de ligne",
   "option.whitespace.render.space.docstring": "Afficher les espaces",
   "option.whitespace.render.tab.docstring": "Afficher les tabulations",
+  "option.window-title.docstring": "Titre de la fenêtre ou de l'onglet du terminal",
   "page-cursor-down.docstring": "Déplacer la page et le curseur vers le bas",
   "page-cursor-half-down.docstring": "Déplacer la page et le curseur d’une demi-page vers le bas",
   "page-cursor-half-up.docstring": "Déplacer la page et le curseur d’une demi-page vers le haut",

@@ -113,6 +113,7 @@ func TestDefaults(t *testing.T) {
 			"cursorline",
 			"cursorcolumn",
 			"scrollbar",
+			"window-title",
 			"text-width",
 			"rulers",
 			"bufferline",

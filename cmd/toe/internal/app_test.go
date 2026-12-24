@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	app "github.com/kode4food/toe/cmd/toe/internal"
+	"github.com/kode4food/toe/internal/host"
 	"github.com/kode4food/toe/internal/loader"
 	"github.com/kode4food/toe/internal/view"
 )
@@ -193,6 +194,17 @@ func TestStart(t *testing.T) {
 
 		assert.Equal(t, dir, a.Root)
 		assert.False(t, a.ShowPicker)
+	})
+}
+
+func TestHost(t *testing.T) {
+	t.Run("hides the socket from child processes", func(t *testing.T) {
+		dir := workspace(t)
+		t.Setenv(host.SocketEnv, filepath.Join(dir, "none"))
+		a := start(t, dir)
+		_, ok := os.LookupEnv(host.SocketEnv)
+		assert.False(t, ok)
+		assert.NoError(t, a.Stop())
 	})
 }
 

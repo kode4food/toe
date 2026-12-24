@@ -315,7 +315,7 @@ func TestTerminalPane(t *testing.T) {
 		assert.Len(t, tp.ConsumeNotifications(), 8)
 	})
 
-	t.Run("notification becomes a toast", func(t *testing.T) {
+	t.Run("notifies by toast and terminal", func(t *testing.T) {
 		e := editorWithText(t, "hello toe")
 		m := resize(ui.New(e, command.NewKeymaps()), 80, 24)
 		m.SetAnimation(false)
@@ -344,7 +344,7 @@ func TestTerminalPane(t *testing.T) {
 		if !assert.True(t, ok) {
 			return
 		}
-		next, _ := m.Update(msg)
+		next, cmd := m.Update(msg)
 		m = next.(ui.Model)
 
 		assert.Contains(t, stripANSI(viewContent(m)), "build finished")
@@ -352,6 +352,13 @@ func TestTerminalPane(t *testing.T) {
 			highlight.LogTerminal+highlight.LogSeparator+"build finished\n",
 			e.MessagesDocument().Text().String(),
 		)
+		assert.Empty(t, rawOutput(cmd))
+
+		next, _ = m.Update(tea.BlurMsg{})
+		m = next.(ui.Model)
+		tp.IngestOutput([]byte("\x1b]9;tests passed\x07"))
+		_, cmd = m.Update(msg)
+		assert.Equal(t, []any{"\x1b]9;tests passed\x07"}, rawOutput(cmd))
 	})
 
 	t.Run("mouse wheel scrolls into scrollback", func(t *testing.T) {
@@ -1200,6 +1207,21 @@ func runWithTimeout(cmd tea.Cmd, d time.Duration) (tea.Msg, bool) {
 	case <-time.After(d):
 		return nil, false
 	}
+}
+
+func rawOutput(cmd tea.Cmd) []any {
+	msg, _ := runWithTimeout(cmd, 20*time.Millisecond)
+	switch msg := msg.(type) {
+	case tea.RawMsg:
+		return []any{msg.Msg}
+	case tea.BatchMsg:
+		var out []any
+		for _, cmd := range msg {
+			out = append(out, rawOutput(cmd)...)
+		}
+		return out
+	}
+	return nil
 }
 
 func waitForShellOutput(t *testing.T, tp *ui.TerminalPane) {

@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/kode4food/toe/internal/geom"
 	"github.com/kode4food/toe/internal/i18n"
@@ -208,13 +209,17 @@ func (t *TerminalPane) mouseArea(cx *Context) geom.Area {
 	return a
 }
 
-func (ec *EditorComponent) pollTerminals() {
+func (ec *EditorComponent) pollTerminals() tea.Cmd {
 	cx := ec.context
 	var closing []*TerminalPane
+	var cmds []tea.Cmd
 	cx.Editor.Tree().Range(func(p view.Pane) bool {
 		if tp, ok := p.(*TerminalPane); ok {
 			for _, note := range tp.ConsumeNotifications() {
 				ec.pushToast(note, toastTerminal)
+				if !ec.focused {
+					cmds = append(cmds, tea.Raw(ansi.Notify(note)))
+				}
 			}
 			select {
 			case <-tp.Closed():
@@ -228,6 +233,7 @@ func (ec *EditorComponent) pollTerminals() {
 	for _, tp := range closing {
 		closeTerminal(cx.Editor, tp)
 	}
+	return tea.Batch(cmds...)
 }
 
 func paneAt(cx *Context, at geom.Point) (view.Pane, bool) {

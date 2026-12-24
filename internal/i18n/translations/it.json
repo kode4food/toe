@@ -3,6 +3,7 @@
   "about.version": "Versione",
   "capture.no": "No",
   "capture.yes": "Sì",
+  "error.hostUnavailable": "app host non disponibile",
   "error.invalidKey": "sequenza di tasti non valida",
   "error.message": "errore: {message}",
   "error.noDocument": "nessun documento",

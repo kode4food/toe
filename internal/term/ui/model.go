@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"time"
@@ -26,10 +27,18 @@ type (
 		initCmd    tea.Cmd
 	}
 
+	// AfterInputMsg calls Run once all input typed before it was sent has been handled
+	AfterInputMsg struct {
+		Run func()
+	}
+
 	settleTimeoutMsg struct{}
 )
 
-const requestCellSizeOp = 16
+const (
+	requestCellSizeOp = 16
+	titleSuffix       = " · toe"
+)
 
 // New creates an initialized Model for the given editor and keymaps
 func New(e *view.Editor, km *command.Keymaps) Model {
@@ -45,6 +54,7 @@ func New(e *view.Editor, km *command.Keymaps) Model {
 		})
 	})
 	w := newFileWatcher()
+	title := workspaceTitle(e.Cwd())
 	cx := &Context{
 		Editor:      e,
 		Keymaps:     km,
@@ -52,7 +62,8 @@ func New(e *view.Editor, km *command.Keymaps) Model {
 		images:      newImageRegistry(),
 		picker:      pickerState{saved: map[string]*Picker{}},
 		fileWatcher: w,
-		windowTitle: workspaceTitle(e.Cwd()),
+		fullTitle:   title + titleSuffix,
+		pathTitle:   title,
 	}
 	e.AddDocumentObserver(pickerEditObserver{context: cx})
 	ec := newEditorComponent(cx)
@@ -118,6 +129,18 @@ func (m Model) SetCompletionOptions(opts CompletionOptions) {
 	m.component.completion = opts
 }
 
+// WindowTitle returns the configured terminal title, or an empty string if there is none
+func (m Model) WindowTitle() string {
+	return m.context.windowTitle
+}
+
+// SetWindowTitle configures the terminal title. An empty one shows the workspace path instead
+func (m Model) SetWindowTitle(title string) {
+	cx := m.context
+	cx.windowTitle = title
+	cx.fullTitle = cmp.Or(title, cx.pathTitle) + titleSuffix
+}
+
 // Init fires the startup cmd if one was set before the program started
 func (m Model) Init() tea.Cmd {
 	return tea.Batch(m.initCmd, m.restorePinnedPicker())
@@ -135,6 +158,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				state: msg.state,
 			}
 		})
+	case AfterInputMsg:
+		// The terminal's reply arrives behind any keys that are still waiting to be read
+		cx.afterInput = append(cx.afterInput, msg.Run)
+		return m, tea.RequestTerminalVersion
+	case tea.TerminalVersionMsg:
+		if len(cx.afterInput) > 0 {
+			run := cx.afterInput[0]
+			cx.afterInput = cx.afterInput[1:]
+			run()
+		}
+		return m, nil
 	case tea.ResumeMsg:
 		return m, m.resume()
 	case tea.ModeReportMsg:
@@ -196,11 +230,15 @@ func (m Model) View() tea.View {
 	}
 	v.AltScreen = true
 	v.KeyboardEnhancements.ReportAlternateKeys = true
-	v.WindowTitle = cx.windowTitle
+	v.WindowTitle = cx.fullTitle
+	v.BackgroundColor = cx.theme.background
 	if cx.Editor.Options().Mouse {
 		v.MouseMode = tea.MouseModeCellMotion
 	}
 	v.ReportFocus = true
+	if ls := cx.Editor.LanguageServerController(); ls != nil && ls.Busy() {
+		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarIndeterminate, 0)
+	}
 	if cur, ok := m.compositor.Cursor(cx); ok {
 		v.Cursor = &cur
 	}
@@ -307,7 +345,7 @@ func (m Model) hasScrollbarOverlay() bool {
 
 func workspaceTitle(dir string) string {
 	root, _ := loader.FindWorkspace(dir)
-	return underHome(root) + " - toe"
+	return underHome(root)
 }
 
 func underHome(path string) string {

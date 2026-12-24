@@ -113,6 +113,7 @@ theme = "mocha"   # frappe | latte | macchiato | mocha
 | `rulers` | int[] | `[]` | Column ruler positions, e.g. `[80, 120]` |
 | `bufferline` | string | `"never"` | Show buffer tabs: `never`, `always`, `multiple` |
 | `inactive-dim` | int | `10` | Percent to darken unfocused editor panes; `0` disables |
+| `window-title` | string | (workspace path) | Terminal window title |
 
 ### Scrollbar
 

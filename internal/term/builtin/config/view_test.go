@@ -170,6 +170,7 @@ func TestViewOptions(t *testing.T) {
 		{"soft-wrap.enable", "true"},
 		{"soft-wrap.wrap-at-text-width", "true"},
 		{"bufferline", "always"},
+		{"window-title", "My Project"},
 	}
 	for _, tc := range cases {
 		t.Run("set/get "+tc.key, func(t *testing.T) {

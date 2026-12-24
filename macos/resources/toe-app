@@ -1,0 +1,15 @@
+#!/bin/sh
+# Opens files and folders in toe.app: toe-app [--wait] [path...]
+# --wait returns once the window closes, for use as $EDITOR. It runs a second copy of the app
+set -eu
+
+contents=$(dirname "$(dirname "$(realpath "$0")")")
+if [ "${1-}" = --wait ]; then
+	shift
+	exec "$contents/MacOS/toe-host" "$@"
+fi
+# open refuses files that do not exist yet
+for path; do
+	[ -e "$path" ] || : >"$path"
+done
+exec open -a "$(dirname "$contents")" "$@"

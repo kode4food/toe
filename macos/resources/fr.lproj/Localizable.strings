@@ -1,0 +1,38 @@
+"About toe" = "À propos de toe";
+"Settings…" = "Réglages…";
+"Hide toe" = "Masquer toe";
+"Hide Others" = "Masquer les autres";
+"Show All" = "Tout afficher";
+"Quit toe" = "Quitter toe";
+
+"File" = "Fichier";
+"Open Folder…" = "Ouvrir un dossier…";
+"Open Folder in New Tab…" = "Ouvrir un dossier dans un nouvel onglet…";
+"Open File…" = "Ouvrir un fichier…";
+"Open Recent" = "Ouvrir l’élément récent";
+"Clear Menu" = "Effacer le menu";
+"Close" = "Fermer";
+"Close All" = "Tout fermer";
+
+"Edit" = "Édition";
+"Copy" = "Copier";
+"Paste" = "Coller";
+
+"View" = "Présentation";
+"Bigger" = "Plus grand";
+"Smaller" = "Plus petit";
+"Actual Size" = "Taille réelle";
+"Enter Full Screen" = "Activer le mode plein écran";
+
+"Window" = "Fenêtre";
+"Minimize" = "Placer dans le Dock";
+"Zoom" = "Réduire/agrandir";
+"Show Previous Tab" = "Afficher l’onglet précédent";
+"Show Next Tab" = "Afficher l’onglet suivant";
+"Bring All to Front" = "Tout ramener au premier plan";
+
+"toe is still running" = "toe est encore en cours d’exécution";
+"Unsaved changes will be discarded." = "Les modifications non enregistrées seront perdues.";
+"Cancel" = "Annuler";
+"Close Anyway" = "Fermer quand même";
+"Quit Anyway" = "Quitter quand même";

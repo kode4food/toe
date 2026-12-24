@@ -1,0 +1,38 @@
+"About toe" = "Über toe";
+"Settings…" = "Einstellungen …";
+"Hide toe" = "toe ausblenden";
+"Hide Others" = "Andere ausblenden";
+"Show All" = "Alle einblenden";
+"Quit toe" = "toe beenden";
+
+"File" = "Ablage";
+"Open Folder…" = "Ordner öffnen …";
+"Open Folder in New Tab…" = "Ordner in neuem Tab öffnen …";
+"Open File…" = "Datei öffnen …";
+"Open Recent" = "Benutzte Dokumente";
+"Clear Menu" = "Einträge löschen";
+"Close" = "Schließen";
+"Close All" = "Alle schließen";
+
+"Edit" = "Bearbeiten";
+"Copy" = "Kopieren";
+"Paste" = "Einsetzen";
+
+"View" = "Darstellung";
+"Bigger" = "Größer";
+"Smaller" = "Kleiner";
+"Actual Size" = "Originalgröße";
+"Enter Full Screen" = "Vollbildmodus ein";
+
+"Window" = "Fenster";
+"Minimize" = "Im Dock ablegen";
+"Zoom" = "Zoomen";
+"Show Previous Tab" = "Vorherigen Tab einblenden";
+"Show Next Tab" = "Nächsten Tab einblenden";
+"Bring All to Front" = "Alle nach vorne bringen";
+
+"toe is still running" = "toe läuft noch";
+"Unsaved changes will be discarded." = "Nicht gesicherte Änderungen gehen verloren.";
+"Cancel" = "Abbrechen";
+"Close Anyway" = "Trotzdem schließen";
+"Quit Anyway" = "Trotzdem beenden";

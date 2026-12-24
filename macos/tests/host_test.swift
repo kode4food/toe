@@ -58,6 +58,35 @@ extension Integration {
             }
         }
 
+        @Test func sharesTheFontSize() async throws {
+            try await TestHost.run { fixture in
+                let host = fixture.host
+                host.openFolder(try fixture.newFolder("one"))
+                host.openFolder(try fixture.newFolder("two"))
+                host.openFolder(try fixture.newFolder("three"), shown: false)
+                let sessions = host.sessions
+                let configured = sessions[0].shownFontSize
+                #expect(configured > 0)
+                #expect(host.fontSize == nil)
+
+                let view = try #require(sessions[0].window.contentView as? TerminalView)
+                view.perform(binding: "increase_font_size:1")
+                view.perform(binding: "increase_font_size:1")
+                sessions[2].show()
+                #expect(sessions.map(\.shownFontSize) == Array(repeating: configured + 2, count: 3))
+                #expect(host.fontSize == configured + 2)
+                await fixture.close(sessions[0])
+                #expect(host.fontSize == configured + 2)
+                host.openFolder(try fixture.newFolder("four"))
+                #expect(host.sessions.last?.shownFontSize == configured + 2)
+
+                let next = try #require(sessions[1].window.contentView as? TerminalView)
+                next.perform(binding: "reset_font_size")
+                #expect(host.sessions.allSatisfy { $0.shownFontSize == configured })
+                #expect(host.fontSize == nil)
+            }
+        }
+
         @Test func remembersFrames() async throws {
             try await TestHost.run { fixture in
                 let folder = try fixture.newFolder("one")

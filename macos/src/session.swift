@@ -20,6 +20,9 @@ final class Session: NSObject {
             if let background { tint(window, newColor(background)) }
         }
     }
+    var fontSize: Float? {
+        didSet { applyFontSize() }
+    }
     /// Whether toe's language servers are at work
     private(set) var busy = false
     /// Decides whether the window closes, once all of its tabs have been asked to
@@ -27,6 +30,7 @@ final class Session: NSObject {
     var onNotify: (Session, String) -> Void = { _, _ in }
     var onBackground: (Session, Int) -> Void = { _, _ in }
     var onTitle: (Session, String) -> Void = { _, _ in }
+    var onFontSize: (Session, Float?) -> Void = { _, _ in }
     var onOpenFolder: (Session, URL) -> Void = { _, _ in }
     private let toe: String
     private let urls: [URL]
@@ -36,6 +40,7 @@ final class Session: NSObject {
     private var tabObserver: NSKeyValueObservation?
     private var link: SessionLink?
     private var started = false
+    private var configuredFontSize: Float = 0
 
     /// Prepares a window for one folder or any number of files. toe starts once it is shown
     init(app: ghostty_app_t, toe: String, urls: [URL], onClose: @escaping (Session) -> Void) {
@@ -74,6 +79,11 @@ final class Session: NSObject {
         return !ghostty_surface_process_exited(surface)
     }
 
+    var shownFontSize: Float {
+        guard let surface else { return 0 }
+        return ghostty_surface_inherited_config(surface, GHOSTTY_SURFACE_CONTEXT_TAB).font_size
+    }
+
     /// Files and scratch buffers with unsaved changes, or nil if toe has not told
     var modified: [String]? { link?.modified }
 
@@ -107,12 +117,15 @@ final class Session: NSObject {
             link = nil
             return false
         }
-        started = true
         if let background {
             let config = newTerminalConfig(background: background)
             ghostty_surface_update_config(surface, config)
             ghostty_config_free(config)
         }
+        // A new configuration resets the size, so this comes after it
+        configuredFontSize = shownFontSize
+        applyFontSize()
+        started = true
         view.syncSize()
         view.syncColorScheme()
         syncDisplay()
@@ -180,6 +193,10 @@ final class Session: NSObject {
                 guard let self, modified != nil else { return }
                 onBackground(self, background)
             }
+        case GHOSTTY_ACTION_CELL_SIZE:
+            guard started else { break }
+            let size = shownFontSize
+            onFontSize(self, size == configuredFontSize ? nil : size)
         case GHOSTTY_ACTION_PROGRESS_REPORT:
             busy = action.action.progress_report.state != GHOSTTY_PROGRESS_STATE_REMOVE
             markTabs(window)
@@ -189,6 +206,10 @@ final class Session: NSObject {
             return false
         }
         return true
+    }
+
+    private func applyFontSize() {
+        view.perform(binding: fontSize.map { "set_font_size:\($0)" } ?? "reset_font_size")
     }
 
     private func newSurface(command: String, directory: String) -> ghostty_surface_t? {

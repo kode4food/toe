@@ -1,6 +1,8 @@
 import AppKit
 import GhosttyKit
 
+private let fontSizeKey = "fontSize"
+
 /// Owns the Ghostty app and opens a session window for each file or folder request
 final class Host: NSObject, NSApplicationDelegate {
     private(set) var app: ghostty_app_t!
@@ -96,6 +98,8 @@ final class Host: NSObject, NSApplicationDelegate {
         session.onBackground = { [weak self] in self?.saveBackground($1, of: $0) }
         if let title = title(of: session) { session.window.title = title }
         session.onTitle = { [weak self] in self?.saveTitle($1, of: $0) }
+        session.fontSize = fontSize
+        session.onFontSize = { [weak self] in self?.fontSizeChanged($1, in: $0) }
         guard !shown || session.start() else { return nil }
         session.onClosing = { [weak self] in self?.sessionClosing($0) }
         session.onNotify = { [weak self] session, text in
@@ -110,6 +114,15 @@ final class Host: NSObject, NSApplicationDelegate {
         parent?.addTabbedWindow(session.window, ordered: .above)
         if shown { session.show() }
         return session
+    }
+
+    var fontSize: Float? { defaults.object(forKey: fontSizeKey) as? Float }
+
+    private func fontSizeChanged(_ size: Float?, in session: Session) {
+        // The other sessions report the size they are given here as well
+        guard size != fontSize else { return }
+        defaults.set(size, forKey: fontSizeKey)
+        for other in sessions where other !== session { other.fontSize = size }
     }
 
     // MARK: Quitting

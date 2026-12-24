@@ -66,7 +66,7 @@ final class TerminalView: NSView {
         if let action = sender.representedObject as? String { perform(binding: action) }
     }
 
-    private func perform(binding action: String) {
+    func perform(binding action: String) {
         guard let surface else { return }
         _ = ghostty_surface_binding_action(surface, action, UInt(action.utf8.count))
     }
